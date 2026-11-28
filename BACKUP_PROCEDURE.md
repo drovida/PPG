@@ -1,6 +1,6 @@
 # Backup and restore procedure (Blueprint §5.2, §14)
 
-**Status:** Procedure in use since 28 November 2026. The backup frequency below is **PROPOSED** until the Product Owner approves it.
+**Status:** Procedure in use since 28 November 2026. Backup frequency approved by the Product Owner on 28 November 2026.
 
 ## What protects the project
 
@@ -31,7 +31,7 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 3. Pass only if `git fsck --full` reports no errors and the restored `HEAD` commit and its tree match the source repository.
 4. Delete the decrypted copy.
 
-## Frequency (PROPOSED)
+## Frequency (approved by the Product Owner, 28 Nov 2026)
 
 - After every merge to `main`.
 - At least weekly while development is active.
