@@ -1,0 +1,42 @@
+# PPG — files that must never be committed (SECURITY_GOVERNANCE §9, Blueprint §6)
+
+# Secrets and environment files (commit .env.example only, with placeholders)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets/
+
+# Real procurement data must never enter the repository (use synthetic data)
+real-data/
+production-exports/
+*.dump
+
+# Dependencies and build output
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Logs and local tool output
+*.log
+npm-debug.log*
+.graphify/
+graphify-out/
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
+~$*

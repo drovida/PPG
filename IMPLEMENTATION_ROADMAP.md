@@ -1,0 +1,160 @@
+# IMPLEMENTATION_ROADMAP.md
+# Partnership Procurement Governance (PPG) — Implementation Roadmap
+
+**Version:** 0.3 | **Date:** 28 November 2026 | **Status:** Proposed sequence; gated by research and approvals.
+
+**Consolidated working copy** — prepared in `PPG_Working` under approvals A-01 to A-26. Not yet signed off (independent review A-19 and Product Owner sign-off pending).  
+**Built from (A-02 clause 5):** root `IMPLEMENTATION_ROADMAP.md` labelled version 0.1, SHA-256 `a7b9fce2eac8b183adebb438d16ced80cbe273ef89556b60c526091ba24ca6dc`. The original text is kept unchanged; v0.3 adds dated notes only.  
+Software implementation has **not** started and is not authorized by this document.
+
+## Guiding rule
+Do not rush into coding before competitor research, policy validation and security foundations. The goal is a reliable governance platform, not merely a fast demo.
+
+## Phase 0 — Preserve and validate the product foundation
+**Status:** In progress.
+
+- Establish this documentation pack in the project repository.
+- Review all CONFIRMED, INITIAL PROFILE, OPEN and VALIDATION REQUIRED labels.
+- Resolve the threshold/direct-purchase conflict (OI-001).
+- Validate current FCP procurement workflow with authorized stakeholders.
+- Preserve unresolved items without inventing defaults.
+
+**Exit criteria:** Product Owner accepts the baseline; P0 policy issues have owners and a resolution plan.
+
+> **v0.3 note (28 Nov 2026):** Labels to review also include PROPOSED and the decision statuses in `PROJECT_CONSTITUTION.md` §11. P0 items now include `OI-018` (P0 for the sealed-bid module only, A-12/A-22), `OI-104` and `OI-105`, and the eight recorded conflicts in `BUSINESS_RULES.md` §18. The 14 rules marked "pending Product Owner confirmation" (A-08) and the 17 candidate issues in `OPEN_ISSUES.md` §5 (A-12) also need decisions before this phase can exit.
+
+## Phase 1 — Competitive intelligence and product gap
+**Status:** Required before final architecture/coding, per prior project decision.
+
+Investigate:
+- P2P-Tugure;
+- e-Bid Rwanda;
+- Irembo Procure;
+- UMUCYO.
+
+Compare:
+- planning and budget linkage;
+- configurable policies and thresholds;
+- roles and approvals;
+- tender publication and amendments;
+- supplier onboarding and fees;
+- sealed bids and opening;
+- eligibility and evaluation;
+- cancellation and award governance;
+- complaints and appeals;
+- contracts, delivery and quality acceptance;
+- auditability, disclosure, reporting and security;
+- operational cost, usability and integration.
+
+**Exit criteria:** Evidence-based competitor matrix, user gaps, differentiated product scope and architecture implications approved by Product Owner.
+
+> **v0.3 note (28 Nov 2026):** This phase is decision D-012 (`OI-016`). The `PPG_AI_TECHNICAL_VALIDATION_REPORT.md` is evidence only and does not complete or replace this phase (A-16).
+
+## Phase 2 — Development environment foundation
+**Status:** Blueprint prepared; installation not started.
+
+- Configure Windows 11 Home PC and Office PC consistently.
+- Establish private GitHub repository and protected main branch.
+- Establish documented branch, commit, pull and push workflow.
+- Configure Claude Code as primary developer.
+- Configure Codex as independent reviewer.
+- Install Graphify locally on each PC and verify local code graph.
+- Test MCP access for both agents.
+- Establish environment-variable and secret-handling rules.
+- Add CI checks for lint, type-check, tests and security scanning.
+
+**Exit criteria:** Both PCs can clone, build, test, update and review the same project without losing work; graph is demonstrably current.
+
+> **v0.3 note (28 Nov 2026):** Parts of this phase are superseded or corrected. The original lines above are kept as history.
+> - **One PC, not two** (D-040). "Home PC and Office PC" and "Both PCs" no longer apply. The exact PC specifications must be verified before installation.
+> - **No protected main branch on GitHub Free** for a private repository. Protection is a human rule plus local safeguards: a local pre-push hook and a checklist (D-027).
+> - **Graphify is optional** local derived context, on the one PC (D-042). The multi-PC graph question `OI-024` is closed (basis D-040); `OI-025` and `OI-026` are kept with their v0.1 wording.
+> - The setup follows the Development Environment Blueprint v1.0 (D-041).
+> - Read the exit criteria as: the one PC can clone, build, test, update and back up the project, and Codex can review it, without losing work.
+
+## Phase 3 — Policy and workflow specification
+- Finalize tenant policy profile schema.
+- Define method-selection and threshold rules.
+- Define Tender and Proforma state machines.
+- Define role-permission matrix.
+- Define fee and DAO evidence workflows.
+- Define opening, eligibility, evaluation and PF decision records.
+- Define complaints, disclosure and retention.
+- Define delivery verification and acceptance.
+- Map each confirmed rule to acceptance tests.
+
+**Exit criteria:** Authorized policy baseline and testable requirements approved for the first release.
+
+## Phase 4 — Architecture and security design
+- Confirm modular monolith or justified alternative.
+- Finalize database and tenant model.
+- Finalize sealed-bid storage and access model.
+- Define audit event architecture.
+- Define authentication, MFA and session policies.
+- Define backup, restore, monitoring and incident response.
+- Review threat model and data flows.
+
+> **v0.3 note (28 Nov 2026):** `OI-018` (sealed-bid threat model, encryption and exceptional access) is P0 for the sealed-bid module. Close it before designing or building that module (A-12, A-22).
+
+**Exit criteria:** Architecture decision record and security design reviewed and accepted.
+
+## Phase 5 — Engineering implementation
+Suggested build order:
+1. Repository quality gates and CI.
+2. Tenant, identity, membership, roles and permissions.
+3. Policy profiles and versioning.
+4. Procurement plan and internal estimates.
+5. Tender and Proforma distinct workflows.
+6. Fees and DAO verification/authorization.
+7. Supplier registration and submissions.
+8. Sealed bid storage, freeze and integrity.
+9. Opening records and objections.
+10. Eligibility and evaluation.
+11. PF oversight, cancellation review and award approval.
+12. Contract/order, delivery and two-stage acceptance.
+13. Complaints, disclosure and audit reporting.
+14. Notifications, dashboards and operational controls.
+
+Every module must include tests, permission checks, audit events and documentation.
+
+> **v0.3 note (28 Nov 2026):** Module 8 (sealed bid storage) waits for `OI-018`. Module 5 needs method selection, which waits for `OI-001` (conflict K1). Modules 6, 9 and 10 depend on `OI-101` to `OI-106`. OPEN rules stay configurable or blocked (`BUSINESS_RULES.md` §1).
+
+## Phase 6 — Independent review and hardening
+- Codex reviews each meaningful implementation milestone.
+- Claude responds to review findings and fixes accepted defects.
+- Run unit, integration, end-to-end, authorization, tenant-isolation and security tests.
+- Test edge cases and failure recovery.
+- Verify audit trail completeness.
+- Conduct independent security review before real supplier data.
+
+> **v0.3 note (28 Nov 2026):** Codex works review-only by default (D-042). For these documents, Codex review comes after Claude's consolidation and before Product Owner sign-off (A-19).
+
+**Exit criteria:** No unresolved critical/high security findings; all release acceptance criteria pass.
+
+## Phase 7 — Controlled pilot readiness
+- Obtain formal written authorization.
+- Validate policy profile and online procedure.
+- Train PDs, Accountants, PFs, opening committee members, suppliers and administrators.
+- Test support and incident procedures.
+- Use synthetic or approved test data before real procurement.
+- Pilot with approved FCP cohort only after readiness sign-off.
+
+**Exit criteria:** Formal go-live approval and documented support/rollback plan.
+
+## Phase 8 — Evaluation and expansion
+- Measure cycle time, participation, completeness, complaints, audit evidence, delivery acceptance and incidents.
+- Gather supplier and FCP feedback.
+- Prioritize improvements.
+- Add other organizations only after tenant-isolation and configurable-policy behavior are proven.
+
+## Release gate
+No phase is considered complete because code exists. It is complete only when its exit criteria, tests, evidence and approvals are recorded.
+
+---
+
+## Revision notes (root 0.1 → 0.3, 28 Nov 2026)
+
+- Version moves to 0.3 to match the other consolidated core documents (A-02).
+- Phase 2: recorded the single-PC decision D-040, the branch-protection correction D-027, optional Graphify D-042 and the Blueprint D-041. Original lines kept.
+- Phases 0, 1, 4, 5 and 6: added dated notes on the D-012 gate, the evidence-only Technical Validation Report (A-16), `OI-018` as P0 for the sealed-bid module (A-22), and the Codex review step (A-19).
+- No original sentence was changed or removed.

@@ -1,0 +1,49 @@
+#!/bin/sh
+# PPG local pre-push safeguard (D-027).
+# GitHub Free has no branch protection on private repositories, so this hook
+# plus MERGE_CHECKLIST.md is the protection. It is a guard rail, not a
+# security boundary: never bypass it with --no-verify.
+#
+# 1. Blocks a push to main unless the Product Owner approved it:
+#      PowerShell:  $env:PPG_MAIN_PUSH_APPROVED = "yes"; git push origin main
+# 2. Blocks pushes whose new commits add secret-looking files or private keys.
+
+remote="$1"
+zero=0000000000000000000000000000000000000000
+status=0
+
+while read local_ref local_sha remote_ref remote_sha
+do
+  # Deleting a remote branch: nothing to inspect.
+  [ "$local_sha" = "$zero" ] && continue
+
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "$PPG_MAIN_PUSH_APPROVED" != "yes" ]; then
+    echo "PPG BLOCKED: direct push to main needs Product Owner approval."
+    echo "  Complete MERGE_CHECKLIST.md, then set PPG_MAIN_PUSH_APPROVED=yes for that one push."
+    status=1
+  fi
+
+  if [ "$remote_sha" = "$zero" ]; then
+    commits=$(git rev-list "$local_sha" --not --remotes="$remote")
+  else
+    commits=$(git rev-list "$remote_sha..$local_sha")
+  fi
+
+  for c in $commits
+  do
+    bad_files=$(git diff-tree --no-commit-id --name-only --diff-filter=AM -r --root "$c" \
+      | grep -E '(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx)$|(^|/)id_(rsa|ed25519)' \
+      | grep -vE '(^|/)\.env\.example$')
+    if [ -n "$bad_files" ]; then
+      echo "PPG BLOCKED: commit $c adds files that look like secrets:"
+      echo "$bad_files" | sed 's/^/  /'
+      status=1
+    fi
+    if git diff-tree -p --root "$c" | grep -qE '^\+.*-----BEGIN [A-Z ]*PRIVATE KEY-----'; then
+      echo "PPG BLOCKED: commit $c contains a private key."
+      status=1
+    fi
+  done
+done
+
+exit $status

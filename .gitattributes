@@ -1,0 +1,11 @@
+# Normalise text line endings in the repository
+* text=auto
+
+# Git hooks run under sh and must keep LF line endings
+.githooks/* text eol=lf
+*.sh text eol=lf
+
+# Binary documents
+*.docx binary
+*.zip binary
+*.pdf binary

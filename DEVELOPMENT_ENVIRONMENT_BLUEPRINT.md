@@ -1,0 +1,249 @@
+# DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md
+
+**Product:** Partnership Procurement Governance (PPG)  
+**Version:** 1.0  
+**Status:** Approved operating direction; installation and hardware-specific configuration remain gated  
+**Date:** 27 November 2026  
+**Owner:** Product Director / Product Owner  
+
+## 1. Purpose and engineering standard
+
+This blueprint defines a cost-conscious, secure, maintainable, single-workstation engineering environment for PPG. The objective is not to maximize the number of tools or use the most expensive model for every task. The objective is to build dependable software with traceable decisions, tested business rules, strong tenant isolation, protected procurement records, controlled operating cost, and a recovery path if the workstation fails.
+
+The product must be designed for an initial Rwanda FCP pilot while retaining a credible path to hundreds of FCPs, multiple countries, and other organizations. A small pilot is not permission to ignore tenant isolation, auditability, security, or migration discipline.
+
+## 2. Current facts, assumptions, and gates
+
+### Confirmed project decisions
+- Product name: **Partnership Procurement Governance (PPG)**.
+- One development PC will be used. The former two-PC synchronization workflow is retired.
+- Claude Code is the primary implementation agent.
+- Codex is the independent, read-only reviewer by default.
+- Graphify is a candidate local code-knowledge graph, not the project source of truth.
+- `PROJECT_CONSTITUTION.md` is the highest project-level authority. Approved organizational policy and applicable law remain above it.
+- No local LLM is required for the initial toolchain.
+- The user is not a native programmer; setup and daily operation must be guided step-by-step, with understandable explanations and approval gates.
+
+### Must be re-verified before installation
+- Exact PC make/model, CPU, RAM, storage capacity/free space, Windows edition/build, administrator rights, and backup options.
+- Whether the active machine is still the previously recorded HP EliteBook 820 G4 (i5-7300U, 8 GB RAM). Do not assume it is; the user has not reconfirmed the current machine.
+- Current Claude plan, Claude Code availability, Codex access, and current usage limits/pricing.
+- Current versions, installation commands, licenses, and security posture of Graphify and any optional Skills.
+
+**Gate:** Do not install heavy tools, choose hardware-dependent settings, or purchase subscriptions until the actual workstation is inventoried.
+
+## 3. Target operating model
+
+| Layer | Selected direction | Guardrail |
+|---|---|---|
+| Workstation | One Windows PC if confirmed; native Windows first where supported | Verify OS and hardware before setup; avoid unnecessary WSL2 overhead |
+| Project source | One private Git repository | Git is the source/version history, not a live cloud-sync folder |
+| Primary developer | Claude Code | One bounded task at a time; plan before broad changes |
+| Independent reviewer | OpenAI Codex | Review-only by default; no simultaneous edits in the same working tree |
+| Code knowledge | Local Graphify, only after a small safe test | Derived index, never authoritative; exclude secrets and real procurement data |
+| Documentation | Markdown in repository | One authoritative home for each rule; maintain a document register |
+| Tests | Automated checks plus procurement workflow simulations | A passing build is not proof of policy or security correctness |
+| Backups | Private remote Git + separate encrypted backup | Test restoration; Git alone is not a complete backup strategy |
+| Local AI models | Not included initially | Reconsider only after measured need and hardware review |
+| Hosted MCP / cloud code graph | Deferred | Requires data-flow, privacy, tenant-isolation and vendor review |
+
+## 4. Source-of-truth and document authority
+
+The following order governs project interpretation:
+1. Applicable law, donor requirements, and formally approved Compassion/FCP/organization policy.
+2. `PROJECT_CONSTITUTION.md` for project-level principles and agent boundaries.
+3. Approved `BUSINESS_RULES.md` and `SECURITY_GOVERNANCE.md`.
+4. Approved `SYSTEM_ARCHITECTURE.md` and accepted technical decisions.
+5. `DECISION_LOG.md` and `OPEN_ISSUES.md` for status, rationale, and unresolved matters.
+6. `IMPLEMENTATION_ROADMAP.md` and approved task specifications.
+7. Code, tests, generated plans, Graphify output, agent notes, and chat history.
+
+If two sources conflict, stop the affected work, quote the exact sections, describe the consequence, and request a human decision. Never infer that a later file date alone makes its contents authoritative. Never turn a `PROPOSED`, `OPEN`, `INITIAL PROFILE`, or `VALIDATION REQUIRED` item into a hard-coded rule without approval.
+
+## 5. Single-PC workstation policy
+
+### 5.1 Operating system and resource strategy
+- Prefer native Windows 11 and PowerShell for supported tools. Use WSL2 only if a required tool cannot run reliably on native Windows or a validated workflow requires it.
+- Do not run local LLMs initially.
+- Avoid running Claude Code, Codex, Graphify indexing, multiple browser-heavy research sessions, and large builds simultaneously on constrained hardware.
+- Measure RAM, CPU, disk and indexing time during setup. If the PC is underpowered, simplify the workflow before buying hardware.
+- Keep source code and working files on a reliable local SSD with adequate free space; exact minimum capacity is to be determined after hardware inventory.
+
+### 5.2 Single-PC failure protection
+A single workstation creates a single point of failure. Therefore:
+- Push approved source/document changes to a private remote Git repository regularly.
+- Maintain a separate encrypted backup of the repository and essential project documents on a different physical or approved storage destination.
+- Do not treat OneDrive/Dropbox live synchronization as a substitute for Git or tested backups.
+- Define backup frequency and recovery objectives before production data is introduced.
+- Perform a restore test before declaring the environment ready.
+- Do not store production procurement records, supplier bid files, or credentials in development backups unless explicitly authorized and protected.
+
+## 6. Git and change-control workflow
+
+- Create one private repository named `partnership-procurement-governance` (availability and account ownership to be checked).
+- Keep `main` as the stable integration branch. Use short-lived task branches for implementation and review.
+- Before work: inspect current branch and working-tree changes; never overwrite uncommitted work.
+- For every task: create a checkpoint/commit before risky changes where practical; review the diff; run required checks; obtain Codex review; obtain Product Owner approval before merging.
+- Never run destructive Git commands (`reset --hard`, `clean -fd`, force push, bulk deletion) without explaining the exact effect and receiving explicit approval.
+- GitHub Free private-repository protection features must be checked at setup time. If automated branch protection is unavailable for the selected plan, enforce the merge gate manually and with local/CI checks; do not falsely claim the branch is technically protected.
+- Keep `.env`, credentials, tokens, private keys, real supplier records, bid files, payment proofs, and production database dumps out of Git. Commit `.env.example` with placeholders only.
+
+## 7. Claude Code and user interaction
+
+### 7.1 Primary interaction
+- Prefer Claude Desktop's Code experience when available and suitable, because it provides a graphical entry point and reduces the need for the user to operate Terminal directly.
+- If CLI/PowerShell is necessary, the assistant must provide one step at a time, explain what the command does in plain Kinyarwanda, identify whether it reads, writes, installs, deletes, or transmits data, and wait for the user's confirmation before consequential commands.
+- The user must never be asked to paste a command they do not understand into an administrator shell.
+- Do not grant broad auto-approval or unrestricted filesystem/network access by default. Start with the narrowest practical permissions and approve sensitive actions individually.
+
+### 7.2 Claude's operating rules
+- Claude Code is the primary implementer, not the project owner.
+- Read `CLAUDE.md`, `AGENTS.md`, the Constitution, and the task-relevant source documents before acting.
+- At the start of a task, identify objective, acceptance criteria, relevant rules, affected files, risks, and tests.
+- Propose a plan before architecture, schema, permission, workflow, data migration, or security-sensitive changes.
+- Implement one coherent task at a time. Do not expand scope silently.
+- Add or update tests and documentation with every meaningful change.
+- Report files changed, commands run, tests and results, risks, and unresolved questions.
+- Do not deploy, alter production systems, send external messages, incur paid services, or change organization policy without explicit human approval.
+
+## 8. Model-selection policy
+
+Do not hard-code a specific model name into the environment blueprint. Model names, capabilities, availability, plan entitlements, and prices change. At the start of each substantial task, select the least expensive model that meets the quality and reasoning needs, and verify the current options in the actual Claude Code account.
+
+| Work type | Default model class | Escalation |
+|---|---|---|
+| File inventory, formatting, routine docs, simple UI/code tasks | Fast/standard coding model (e.g., current Sonnet-class option if available) | Escalate only if it fails or reveals complexity |
+| Normal feature implementation and tests | Strong general coding model (usually Sonnet-class) | Use higher reasoning for cross-module changes |
+| Architecture, complex data model, concurrency, multi-tenant boundaries | Highest-reasoning available model (Opus-class or equivalent) | Independent Codex review; specialist audit if needed |
+| Critical security/threat analysis and complex incident/debugging | Highest-reasoning available model; consider a second independent analysis | Human security review; tests and evidence required |
+| Repetitive low-risk tasks | Lower-cost model if quality is demonstrated | Sample review and automated tests |
+
+A model marketed as strongest is not automatically the right choice for every task. Measure quality, time, usage and rework across representative tasks. Subscription usage limits and API token prices are different cost models; do not compare them as if they were the same.
+
+## 9. Codex independent review
+
+- Codex receives the task requirement, relevant authoritative documents, changed-file diff, and test evidence.
+- Default mode is findings-only/read-only. It must not silently modify files.
+- Review business-rule compliance, authorization, tenant isolation, sealed-bid confidentiality, audit integrity, data migration safety, privacy, dependencies, tests and maintainability.
+- Findings must identify severity, evidence, affected file/line, consequence and suggested remediation.
+- Claude addresses accepted findings; unresolved disagreement goes to the Product Owner.
+- Human approval is required before merge/release. AI review is not a security certification.
+
+## 10. Graphify and Skills policy
+
+### 10.1 Graphify
+- Begin with local/on-device Graphify only after checking the exact package, publisher, repository, license, commands and data handling.
+- Treat graph output as derived and potentially stale. Verify important findings against source code and current documents.
+- Regenerate/update the graph after material source changes; record the source commit/version used to generate it.
+- Exclude `.env`, secrets, supplier bids, bank evidence, personal data, production exports and unrelated folders from graph inputs.
+- Do not enable hosted Graphify MCP or remote HTTP sharing until data flow, access control, retention, tenant isolation and vendor terms have been reviewed and approved.
+- Distinguish local open-source Graphify tooling from any hosted Graphify.com service or subscription. Similar names/domains do not prove identical software, publisher, license or privacy behavior.
+
+### 10.2 Skills, including Hallmark
+- Add only Skills with a documented purpose, trusted source, reviewed license, bounded permissions and clear data exposure.
+- Hallmark may be tested as an experimental UI/UX design aid; it is not a required foundation component and cannot override PPG usability, accessibility, security or product requirements.
+- Skills are instructions, not security boundaries. Review their files and any scripts before installation/use.
+- Keep root `CLAUDE.md` concise; put repeatable specialist procedures in focused Skills and link them from the root instructions.
+
+## 11. Security and privacy controls
+
+Data classes:
+- **Public:** published product information and public notices.
+- **Internal:** non-public project and technical documentation.
+- **Confidential:** supplier identities, sealed bids, payment evidence, complaints, internal procurement data.
+- **Restricted:** passwords, API keys, private keys, production credentials, highly sensitive personal data.
+
+Rules:
+- Use synthetic test data by default.
+- Never place Restricted data in prompts, source control, logs, Skills, Graphify inputs, MCP tools, or handoff notes.
+- Do not send Confidential procurement records to external AI services unless the exact service, purpose, legal basis, controls and human authorization are approved.
+- Enforce authorization server-side and at database/storage layers; UI hiding is not security.
+- Require tenant-scoped access on every query and action.
+- Keep sealed bids inaccessible until the authorized opening state; privileged/admin users must not have an undocumented bypass.
+- Record actor, role, tenant, action, target, timestamp, reason, policy version and evidence reference for critical events, while minimizing sensitive data in logs.
+- Use least privilege, MFA where available, secure secrets storage, dependency review, vulnerability checks, encryption in transit/at rest and tested backups.
+
+## 12. Testing and quality gates
+
+Before a change is accepted, select the relevant checks:
+- formatting, lint and static analysis;
+- type checks and build;
+- unit tests for business rules and calculations;
+- integration tests for workflows and persistence;
+- API/database/storage authorization tests;
+- tenant-isolation tests;
+- sealed-bid pre-opening confidentiality and immutability tests;
+- approval and separation-of-duties tests;
+- audit-event completeness and tamper-evidence tests;
+- migration/rollback tests;
+- accessibility, usability and performance checks where relevant;
+- dependency and secret scanning.
+
+Critical rules must have traceable test cases. A green build, successful demo, or AI assertion is not sufficient evidence.
+
+## 13. Token and context efficiency
+
+- Use one focused task per session.
+- Keep model and stable instruction prefix consistent within a task when practical; change model when quality requires it.
+- Use `/clear` for an unrelated task; use `/compact` only when continuing the same task and the retained context is useful.
+- Persist decisions, test results, changed files and next steps in repository documents before ending a session.
+- Keep `CLAUDE.md` short; Constitution and detailed documents remain linked sources, not duplicated blocks.
+- Use subagents only for independent work whose isolation/parallelism justifies additional usage. They can increase total usage.
+- Use Graphify to locate relevant code relationships, but verify source files.
+- Track actual usage/time/rework on the first 3–5 representative tasks. Do not promise fixed token savings from caching, Graphify, compaction or subagents.
+
+Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cost`, `/doctor`, `/compact`, `/clear`, and `/help`; verify command availability in the installed version. `/doctor` checks tool health, not the correctness of project documentation.
+
+## 14. Backup, incident and recovery
+
+- Keep a private remote Git repository with restricted access and MFA.
+- Maintain a separate encrypted backup on a distinct storage destination, with a documented schedule.
+- Back up essential project documents, source, lockfiles, migration scripts, test fixtures (synthetic only), and configuration templates; never back up plaintext secrets.
+- Document how to restore the repository and rebuild tools/Graphify from clean state.
+- Test restoration before production readiness and periodically thereafter.
+- If a device is lost or compromised: revoke tokens/sessions, rotate exposed credentials, assess remote repository access, restore from a clean environment, and record the incident.
+
+## 15. Setup sequence and acceptance gates
+
+**Gate 0 — Workstation discovery:** verify exact device, OS, RAM, CPU, storage/free space, permissions and backup destination.
+
+**Gate 1 — Project repository:** create private Git repository; establish initial commit and backup; verify restore path.
+
+**Gate 2 — Beginner-friendly agent access:** install/open Claude Code through the simplest supported GUI or guided native installer; sign in; verify model and usage status. Introduce PowerShell only with guided explanation.
+
+**Gate 3 — Codex reviewer:** install/sign in; configure review-only defaults; test on a harmless documentation diff.
+
+**Gate 4 — Documentation baseline:** place the complete PPG source pack in the repository; create document register, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`; run read-only completeness and contradiction audit.
+
+**Gate 5 — Graphify pilot:** verify source/license and local-only behavior; index only the documentation/code sandbox; measure resource use; keep disabled if performance or privacy is unsatisfactory.
+
+**Gate 6 — Quality/security foundation:** establish lint, typecheck, test framework, secret scanning, dependency review, backup/restore and human approval rules.
+
+**Gate 7 — Architecture approval:** resolve blocking policy and architecture issues; complete competitor/product research required by the roadmap; obtain explicit Product Owner approval before production feature coding.
+
+## 16. Definition of environment readiness
+
+The environment is ready only when:
+- [ ] Exact PC hardware/OS facts are recorded.
+- [ ] Private repository ownership and access are verified.
+- [ ] Initial commit and independent encrypted backup exist.
+- [ ] A restore test has succeeded.
+- [ ] Claude Code can read project instructions and operate within scoped permissions.
+- [ ] Codex can review a diff without modifying it by default.
+- [ ] The complete document inventory and file-presence audit pass.
+- [ ] PPG project name and authority hierarchy are consistent.
+- [ ] Open policy/security blockers are visible and not silently implemented.
+- [ ] Secrets and real procurement data are excluded from prompts, Git, Graphify and test fixtures.
+- [ ] Required checks run successfully on the actual PC.
+- [ ] Product Owner approves the next implementation gate.
+
+## 17. Official references to re-check at setup
+
+- Claude Code first-day guide: https://support.claude.com/en/articles/14552382-your-first-day-in-claude-code
+- Claude Code FAQ: https://support.claude.com/en/articles/14554922-claude-code-user-faq
+- Codex CLI guide: https://learn.chatgpt.com/docs/cli
+- Codex source and Windows installer: https://github.com/openai/codex
+- GitHub protected branches: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
+- Graphify local tooling documentation: https://graphiffy.com/docs
+
+Re-check these references during setup. Do not treat this list as an endorsement of every third-party extension, MCP server, Skill, or hosted service with a similar name.
