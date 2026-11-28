@@ -41,7 +41,7 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 
 | Date | Commit | Archive SHA-256 | Restore test |
 |---|---|---|---|
-| 2026-11-28 | `600602a` | `0EC90255433818AE91684C684F1A09C9FD4310BD20C889C053B457905B4A4910` | Passed: HEAD and tree identical, fsck clean, 29 files |
+| 2026-11-28 | `600602a` | `0EC90255433818AE91684C684F1A09C9FD4310BD20C889C053B457905B4A4910` | Passed: HEAD and tree identical, fsck clean, 29 files. Uploaded to Google Drive by the Product Owner the same day. |
 
 Also on 2026-11-28: a restore test by cloning from GitHub passed (same commit and tree; the 24 source documents match `PPG_Working`).
 
