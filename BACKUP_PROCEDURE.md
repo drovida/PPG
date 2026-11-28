@@ -1,0 +1,52 @@
+# Backup and restore procedure (Blueprint §5.2, §14)
+
+**Status:** Procedure in use since 28 November 2026. The backup frequency below is **PROPOSED** until the Product Owner approves it.
+
+## What protects the project
+
+| Copy | Where | Protection |
+|---|---|---|
+| Working copy | `C:\Users\HP\Projects\partnership-procurement-governance` on the development PC | Windows account |
+| Remote Git | Private GitHub repository `AI-Wardrobe-coder/partnership-procurement-governance` | GitHub sign-in; private visibility |
+| Encrypted backup | A 7-Zip AES-256 archive (file names also encrypted) uploaded to the Product Owner's cloud storage | Password held only by the Product Owner in a password manager |
+
+No USB or external drive was available on 28 Nov 2026, so the separate backup lives in cloud storage from a provider other than GitHub. A physical encrypted drive can be added later.
+
+## Making a backup
+
+1. Create a full-history Git bundle in a temporary folder outside the repository:
+   `git -C <repo> bundle create <temp>\ppg-YYYY-MM-DD.bundle --all`
+2. Check it: `git -C <repo> bundle verify <temp>\ppg-YYYY-MM-DD.bundle`
+3. Encrypt it. The Product Owner types the password at the prompt; it is never written in a command, file, chat or log:
+   `7z a -t7z -mhe=on -p C:\Users\HP\Projects\ppg-backups\ppg-backup-YYYY-MM-DD.7z <temp>\ppg-YYYY-MM-DD.bundle`
+4. Delete the unencrypted bundle.
+5. Run the restore test below. 7-Zip asks for the password only once, so this test is what catches a mistyped password.
+6. The Product Owner uploads the `.7z` file to cloud storage.
+
+## Restore test
+
+1. Extract into a temporary folder (the password is typed at the prompt):
+   `7z x C:\Users\HP\Projects\ppg-backups\ppg-backup-YYYY-MM-DD.7z -o<temp>\restore`
+2. Rebuild the repository from it: `git clone <temp>\restore\ppg-YYYY-MM-DD.bundle <temp>\restore\clone`
+3. Pass only if `git fsck --full` reports no errors and the restored `HEAD` commit and its tree match the source repository.
+4. Delete the decrypted copy.
+
+## Frequency (PROPOSED)
+
+- After every merge to `main`.
+- At least weekly while development is active.
+- Keep the last 4 backups; delete older ones from cloud storage.
+
+## Record
+
+| Date | Commit | Archive SHA-256 | Restore test |
+|---|---|---|---|
+| 2026-11-28 | `600602a` | `0EC90255433818AE91684C684F1A09C9FD4310BD20C889C053B457905B4A4910` | Passed: HEAD and tree identical, fsck clean, 29 files |
+
+Also on 2026-11-28: a restore test by cloning from GitHub passed (same commit and tree; the 24 source documents match `PPG_Working`).
+
+## Never
+
+- Never back up `.env` files, credentials, real supplier records, bids, payment proofs or production data.
+- Never write the backup password in the repository, a command line, chat or any log.
+- If the password is lost, the archive cannot be recovered. Make a fresh backup with a new password.
