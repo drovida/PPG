@@ -30,6 +30,24 @@ The product must be designed for an initial Rwanda FCP pilot while retaining a c
 - Current Claude plan, Claude Code availability, Codex access, and current usage limits/pricing.
 - Current versions, installation commands, licenses, and security posture of Graphify and any optional Skills.
 
+> **Gate 0 verification (29 Nov 2026):** The development PC was checked with read-only commands. The two bullets above are kept as history.
+>
+> | Item | Verified value |
+> |---|---|
+> | Device | HP EliteBook 840 G6 |
+> | CPU | Intel Core i5-8365U @ 1.60 GHz, 4 cores / 8 threads |
+> | RAM | 8 GB installed (7.82 GB usable by Windows) |
+> | Windows | Windows 11 Pro, version 26H2, build 26300.10075, 64-bit |
+> | Disk | C: 475.7 GB total; 356.5 GB free when checked |
+> | Administrator rights | The user account belongs to the local Administrators group; the session used for the check was not elevated |
+> | Backup destination | Separate encrypted backup in cloud storage, as recorded in `BACKUP_PROCEDURE.md` |
+> | Tools on PATH | Codex CLI, Node.js and npm were not found |
+>
+> - **Correction:** the active machine is **not** the previously recorded HP EliteBook 820 G4 (i5-7300U). That record (D-014) is history only.
+> - Free memory was 0.77 GB when checked, with normal applications open. This was a single snapshot, not a benchmark. Memory pressure stays open under `OI-026`.
+> - Still to verify before installation: current Claude plan and usage limits, Codex access, and versions, licenses and security of Graphify and any optional Skills.
+> - Native Windows versus WSL2 is **not** decided by this verification. D-028 stays PROPOSED (`OI-041`).
+
 **Gate:** Do not install heavy tools, choose hardware-dependent settings, or purchase subscriptions until the actual workstation is inventoried.
 
 ## 3. Target operating model
@@ -207,6 +225,8 @@ Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cos
 
 **Gate 0 — Workstation discovery:** verify exact device, OS, RAM, CPU, storage/free space, permissions and backup destination.
 
+> **Status: COMPLETE (29 Nov 2026).** Results recorded in §2. The Product Owner approved recording them.
+
 **Gate 1 — Project repository:** create private Git repository; establish initial commit and backup; verify restore path.
 
 **Gate 2 — Beginner-friendly agent access:** install/open Claude Code through the simplest supported GUI or guided native installer; sign in; verify model and usage status. Introduce PowerShell only with guided explanation.
@@ -224,7 +244,7 @@ Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cos
 ## 16. Definition of environment readiness
 
 The environment is ready only when:
-- [ ] Exact PC hardware/OS facts are recorded.
+- [x] Exact PC hardware/OS facts are recorded. *(Gate 0, 29 Nov 2026; see §2.)*
 - [ ] Private repository ownership and access are verified.
 - [ ] Initial commit and independent encrypted backup exist.
 - [ ] A restore test has succeeded.
