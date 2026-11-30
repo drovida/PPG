@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import * as store from '../src/store.ts';
+import { resolveTenantContext } from '../src/tenancy.ts';
+import { startTestServer } from './helpers.ts';
+import type { TestServer } from './helpers.ts';
+
+// Two synthetic organizations: A (admin Alice) and B (admin Bob).
+// Every test checks that one organization cannot read or write the other's records.
+describe('tenant isolation between organizations', () => {
+  let t: TestServer;
+  let admin: string;
+  let alice: string;
+  let bob: string;
+  let orgA: string;
+  let orgB: string;
+  let unitA: string;
+  let unitB: string;
+
+  before(async () => {
+    t = await startTestServer();
+    admin = await t.login('admin@example.test');
+    alice = await t.login('alice@example.test');
+    bob = await t.login('bob@example.test');
+    const a = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org A (synthetic)', adminEmail: 'alice@example.test' } });
+    const b = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org B (synthetic)', adminEmail: 'bob@example.test' } });
+    orgA = a.json.organization.id;
+    orgB = b.json.organization.id;
+    unitA = (await t.api('POST', `/api/organizations/${orgA}/units`, { token: alice, body: { name: 'A-only FCP', code: 'A-1' } })).json.unit.id;
+    unitB = (await t.api('POST', `/api/organizations/${orgB}/units`, { token: bob, body: { name: 'B-only FCP', code: 'B-1' } })).json.unit.id;
+  });
+  after(async () => {
+    await t.close();
+  });
+
+  it('lists only the organizations the user belongs to', async () => {
+    const forAlice = await t.api('GET', '/api/organizations', { token: alice });
+    const forBob = await t.api('GET', '/api/organizations', { token: bob });
+    assert.deepEqual(forAlice.json.organizations.map((o: any) => o.id), [orgA]);
+    assert.deepEqual(forBob.json.organizations.map((o: any) => o.id), [orgB]);
+  });
+
+  it("does not let A's admin list B's FCPs (404, existence not revealed)", async () => {
+    const r = await t.api('GET', `/api/organizations/${orgB}/units`, { token: alice });
+    assert.equal(r.status, 404);
+    assert.doesNotMatch(JSON.stringify(r.json), /B-only/);
+  });
+
+  it("returns the same 404 for another organization's id and for an id that does not exist", async () => {
+    const other = await t.api('GET', `/api/organizations/${orgB}/units`, { token: alice });
+    const missing = await t.api('GET', '/api/organizations/00000000-0000-4000-8000-000000000000/units', { token: alice });
+    assert.equal(other.status, 404);
+    assert.deepEqual(other.json, missing.json);
+  });
+
+  it("does not let A's admin create an FCP inside B", async () => {
+    const r = await t.api('POST', `/api/organizations/${orgB}/units`, { token: alice, body: { name: 'Injected FCP' } });
+    assert.equal(r.status, 404);
+    const bUnits = await t.api('GET', `/api/organizations/${orgB}/units`, { token: bob });
+    assert.deepEqual(bUnits.json.units.map((u: any) => u.name), ['B-only FCP']);
+  });
+
+  it("does not let A read B's FCP through B's path", async () => {
+    const r = await t.api('GET', `/api/organizations/${orgB}/units/${unitB}`, { token: alice });
+    assert.equal(r.status, 404);
+  });
+
+  it("does not let A read B's FCP by putting B's unit id under A's own path", async () => {
+    const r = await t.api('GET', `/api/organizations/${orgA}/units/${unitB}`, { token: alice });
+    assert.equal(r.status, 404);
+    const own = await t.api('GET', `/api/organizations/${orgA}/units/${unitA}`, { token: alice });
+    assert.equal(own.status, 200);
+  });
+
+  it('rejects an organizationId smuggled into the request body', async () => {
+    const r = await t.api('POST', `/api/organizations/${orgA}/units`, {
+      token: alice,
+      body: { name: 'Smuggled FCP', organizationId: orgB },
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error.code, 'unknown_field');
+    const bUnits = await t.api('GET', `/api/organizations/${orgB}/units`, { token: bob });
+    assert.equal(bUnits.json.units.length, 1);
+  });
+
+  it("gives the platform administrator organization names only, not any organization's FCPs", async () => {
+    const list = await t.api('GET', '/api/organizations', { token: admin });
+    assert.deepEqual(
+      list.json.organizations.map((o: any) => [o.id, o.myRole]).sort(),
+      [[orgA, null], [orgB, null]].sort(),
+    );
+    assert.equal((await t.api('GET', `/api/organizations/${orgA}/units`, { token: admin })).status, 404);
+    assert.equal((await t.api('POST', `/api/organizations/${orgA}/units`, { token: admin, body: { name: 'Admin FCP' } })).status, 404);
+  });
+
+  it('logs every denied cross-organization attempt in the audit trail', () => {
+    const denied = t.db
+      .prepare("SELECT actor_user_id, organization_id FROM audit_events WHERE action = 'access.denied'")
+      .all() as { actor_user_id: string; organization_id: string | null }[];
+    assert.ok(denied.some((d) => d.actor_user_id === t.users.alice.id && d.organization_id === orgB));
+    assert.ok(denied.some((d) => d.actor_user_id === t.users.admin.id && d.organization_id === orgA));
+  });
+
+  describe('data-access layer (below the HTTP layer)', () => {
+    it("a tenant context for A never returns B's rows", () => {
+      const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA);
+      assert.ok(ctxA);
+      assert.deepEqual(store.listUnits(t.db, ctxA).map((u) => u.organizationId), [orgA]);
+      assert.equal(store.getUnit(t.db, ctxA, unitB), null);
+    });
+
+    it('no tenant context is issued to a non-member', () => {
+      assert.equal(resolveTenantContext(t.db, t.users.alice.id, orgB), null);
+      assert.equal(resolveTenantContext(t.db, t.users.admin.id, orgA), null);
+    });
+
+    it('rejects a hand-made tenant context, even one with real ids', () => {
+      const forged = { organizationId: orgB, userId: t.users.alice.id, role: 'org_admin' as const };
+      assert.throws(() => store.listUnits(t.db, forged), /TenantContext/);
+      assert.throws(() => store.createUnit(t.db, forged, { name: 'Forged', code: null }), /TenantContext/);
+    });
+
+    it("writes new FCPs into the context's organization only", () => {
+      const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA)!;
+      const unit = store.createUnit(t.db, ctxA, { name: 'Layer test FCP', code: null });
+      const row = t.db.prepare('SELECT organization_id FROM units WHERE id = ?').get(unit.id) as { organization_id: string };
+      assert.equal(row.organization_id, orgA);
+    });
+  });
+});

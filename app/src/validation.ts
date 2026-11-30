@@ -1,0 +1,73 @@
+import type { IncomingMessage } from 'node:http';
+import { HttpError } from './errors.ts';
+
+const MAX_BODY_BYTES = 16 * 1024;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const bad = (code: string, message: string) => new HttpError(400, code, message);
+
+export async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
+  if (!contentType.startsWith('application/json')) {
+    throw new HttpError(415, 'unsupported_media_type', 'Content-Type must be application/json');
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'Request body is too large');
+    chunks.push(chunk as Buffer);
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw bad('invalid_json', 'Request body is not valid JSON');
+  }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+    throw bad('invalid_body', 'Request body must be a JSON object');
+  }
+  return data as Record<string, unknown>;
+}
+
+/** Unknown fields are rejected, so a caller cannot slip in e.g. an organizationId. */
+export function onlyFields(body: Record<string, unknown>, allowed: string[]): void {
+  for (const key of Object.keys(body)) {
+    if (!allowed.includes(key)) throw bad('unknown_field', `Unknown field: ${key}`);
+  }
+}
+
+export function validName(value: unknown, field: string): string {
+  if (typeof value !== 'string') throw bad('invalid_field', `${field} is required`);
+  const s = value.trim();
+  if (s.length < 2 || s.length > 200) throw bad('invalid_field', `${field} must be 2 to 200 characters`);
+  if (CONTROL_CHARS.test(s)) throw bad('invalid_field', `${field} contains invalid characters`);
+  return s;
+}
+
+export function validCode(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') throw bad('invalid_field', 'code must be text');
+  const s = value.trim();
+  if (!/^[A-Za-z0-9._-]{1,50}$/.test(s)) {
+    throw bad('invalid_field', 'code may contain only letters, digits, dot, dash and underscore (max 50)');
+  }
+  return s;
+}
+
+export function validEmail(value: unknown, field = 'email'): string {
+  if (typeof value !== 'string') throw bad('invalid_field', `${field} is required`);
+  const s = value.trim().toLowerCase();
+  if (s.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw bad('invalid_field', `${field} is not a valid email`);
+  return s;
+}
+
+export function validLoginPassword(value: unknown): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 1024) {
+    throw bad('invalid_field', 'password is required');
+  }
+  return value;
+}
+
+export const isUuid = (value: string): boolean => UUID.test(value);

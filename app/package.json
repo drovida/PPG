@@ -1,0 +1,15 @@
+{
+  "name": "ppg-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PPG Feature 01: Organization & FCP management (development build, synthetic data only)",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "seed": "node scripts/seed-dev.ts",
+    "test": "node --test \"test/**/*.test.ts\""
+  }
+}

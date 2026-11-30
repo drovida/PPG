@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PPG — Organizations &amp; FCPs</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PPG — Organizations &amp; FCPs</h1>
+      <p class="banner">Development build · synthetic data only</p>
+    </div>
+    <div id="session" hidden>
+      <span id="who"></span>
+      <button id="logout" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <section id="login-view" hidden>
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label>Email <input name="email" type="email" required autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="orgs-view" hidden>
+      <h2>Organizations</h2>
+      <ul id="org-list"></ul>
+      <p id="org-empty" hidden>No organizations are available to you.</p>
+      <form id="org-form" hidden>
+        <h3>Create organization</h3>
+        <label>Name <input name="name" required minlength="2" maxlength="200"></label>
+        <label>Organization admin (email of an existing user) <input name="adminEmail" type="email" required></label>
+        <button type="submit">Create organization</button>
+      </form>
+    </section>
+
+    <section id="units-view" hidden>
+      <button id="back" type="button">← All organizations</button>
+      <h2 id="units-title"></h2>
+      <table>
+        <thead><tr><th>Name</th><th>Code</th><th>Created</th></tr></thead>
+        <tbody id="unit-rows"></tbody>
+      </table>
+      <p id="units-empty" hidden>No FCPs or branches yet.</p>
+      <form id="unit-form" hidden>
+        <h3>Add FCP / branch</h3>
+        <label>Name <input name="name" required minlength="2" maxlength="200"></label>
+        <label>Code (optional) <input name="code" maxlength="50" pattern="[A-Za-z0-9._\-]+"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
