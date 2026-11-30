@@ -4,7 +4,8 @@ Development build. **Synthetic data only.** Not for deployment or real records.
 
 ## What it does
 
-- A **platform administrator** creates organizations and names each organization's first **organization admin** (an existing user).
+- A **platform administrator** creates organizations and names each organization's first **organization admin** (an existing ordinary user). A platform administrator can never be an organization admin or member (Security Governance §2), at either the HTTP or the data-access layer.
+- Email input must be visible ASCII. Invisible characters (for example pasted zero-width spaces), control characters and other unsupported characters are rejected with a clear message. Error messages never repeat the submitted email address.
 - Signed-in users see **only the organizations they belong to**. A platform administrator sees every organization's name for provisioning, but not its records.
 - An **organization admin** adds FCPs / branches to their own organization. Members can view them.
 - **Organization isolation** is enforced on the server: in the HTTP layer, in a data-access layer that requires a membership-backed `TenantContext` and filters every query by organization, and in the database (every FCP row carries its `organization_id`). A non-member gets `404`, which does not reveal whether the organization exists. Denied attempts are audited.

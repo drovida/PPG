@@ -145,6 +145,13 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
     const adminEmail = validEmail(body.adminEmail, 'adminEmail');
     const admin = store.findUserByEmail(db, adminEmail);
     if (!admin) throw new HttpError(422, 'admin_user_not_found', 'No user exists with that adminEmail');
+    if (admin.isPlatformAdmin) {
+      throw new HttpError(
+        422,
+        'platform_admin_not_allowed',
+        'A platform administrator cannot be an organization admin. Choose an ordinary user.',
+      );
+    }
     try {
       return send(res, 201, { organization: store.createOrganization(db, user.id, name, admin.id) });
     } catch (err) {

@@ -135,10 +135,23 @@ export function createOrganization(
       details: { name },
     });
   });
-  return { id, name, createdAt, myRole: actorUserId === adminUserId ? 'org_admin' : null };
+  // The creating platform administrator is never a member (see insertMembership).
+  return { id, name, createdAt, myRole: null };
+}
+
+export class PlatformAdminMembershipError extends Error {
+  constructor() {
+    super('A platform administrator cannot be given routine access to an organization (Security Governance §2)');
+  }
 }
 
 function insertMembership(db: DatabaseSync, actorUserId: string, organizationId: string, userId: string, role: Role) {
+  // Security Governance §2: the Platform Administrator has no routine access to
+  // tenant business data. Any membership gives that access, so none is allowed.
+  const target = db.prepare('SELECT is_platform_admin FROM users WHERE id = ?').get(userId) as
+    | { is_platform_admin: number }
+    | undefined;
+  if (target?.is_platform_admin === 1) throw new PlatformAdminMembershipError();
   db.prepare(
     'INSERT INTO memberships (user_id, organization_id, role, created_at, created_by) VALUES (?, ?, ?, ?, ?)',
   ).run(userId, organizationId, role, now(), actorUserId);

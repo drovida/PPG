@@ -56,10 +56,22 @@ export function validCode(value: unknown): string | null {
   return s;
 }
 
+// Visible ASCII only (no spaces). This rejects invisible characters pasted from
+// formatted text (zero-width spaces, no-break spaces, direction marks, BOM),
+// control characters and look-alike letters. Error messages never repeat the
+// submitted address.
+const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
+
 export function validEmail(value: unknown, field = 'email'): string {
   if (typeof value !== 'string') throw bad('invalid_field', `${field} is required`);
-  const s = value.trim().toLowerCase();
-  if (s.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw bad('invalid_field', `${field} is not a valid email`);
+  // Only ordinary spaces are trimmed. String.trim() would also silently remove a
+  // leading byte-order mark or no-break spaces, which must be rejected instead.
+  const s = value.replace(/^ +| +$/g, '').toLowerCase();
+  if (s.length === 0) throw bad('invalid_field', `${field} is required`);
+  if (!PRINTABLE_ASCII.test(s)) {
+    throw bad('invalid_field', `${field} contains invisible or unsupported characters. Please type it again by hand.`);
+  }
+  if (s.length > 254 || !/^[^@]+@[^@]+\.[^@]+$/.test(s)) throw bad('invalid_field', `${field} is not a valid email`);
   return s;
 }
 
