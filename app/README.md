@@ -40,6 +40,14 @@ node src/server.ts           # then open http://127.0.0.1:3000 ; stop with Ctrl+
 node --test "test/**/*.test.ts"
 ```
 
+**Quality gate** (syntax check, module load check and the full test suite in one command; exits non-zero on any failure):
+
+```powershell
+node --run check
+```
+
+It parses every `.ts` file in `src/`, `scripts/` and `test/` (Node's strip-only TypeScript parser, then V8), syntax-checks `public/app.js`, imports every `src/` module except `server.ts`, then runs all tests. It does **not** type-check: a wrong type such as `const n: number = 'x'` still passes.
+
 ## API
 
 | Method | Path | Who |

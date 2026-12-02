@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node src/server.ts",
     "seed": "node scripts/seed-dev.ts",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "node --disable-warning=ExperimentalWarning scripts/check.ts"
   }
 }
