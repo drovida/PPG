@@ -128,3 +128,73 @@ describe('tenant isolation between organizations', () => {
     });
   });
 });
+
+// Regression: a signed-in user with no membership in any organization (Bob here)
+// must not reach another organization's FCPs through direct API requests.
+describe('signed-in user who belongs to zero organizations', () => {
+  let t: TestServer;
+  let alice: string;
+  let bob: string;
+  let orgA: string;
+  let unitA: string;
+
+  const notFoundBody = { error: { code: 'not_found', message: 'Not found' } };
+  const unitCount = () => (t.db.prepare('SELECT COUNT(*) AS n FROM units').get() as { n: number }).n;
+
+  before(async () => {
+    t = await startTestServer();
+    const admin = await t.login('admin@example.test');
+    alice = await t.login('alice@example.test');
+    bob = await t.login('bob@example.test');
+    orgA = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org A (synthetic)', adminEmail: 'alice@example.test' } })).json.organization.id;
+    unitA = (await t.api('POST', `/api/organizations/${orgA}/units`, { token: alice, body: { name: 'A-only FCP', code: 'A-1' } })).json.unit.id;
+    const memberships = t.db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE user_id = ?').get(t.users.bob.id) as { n: number };
+    assert.equal(memberships.n, 0, 'precondition: Bob belongs to no organization');
+  });
+  after(async () => {
+    await t.close();
+  });
+
+  it('sees an empty organization list', async () => {
+    const r = await t.api('GET', '/api/organizations', { token: bob });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json, { organizations: [] });
+  });
+
+  it("cannot list another organization's FCPs (404, nothing exposed)", async () => {
+    const r = await t.api('GET', `/api/organizations/${orgA}/units`, { token: bob });
+    assert.equal(r.status, 404);
+    assert.deepEqual(r.json, notFoundBody);
+  });
+
+  it("cannot read another organization's FCP by id (404, nothing exposed)", async () => {
+    const r = await t.api('GET', `/api/organizations/${orgA}/units/${unitA}`, { token: bob });
+    assert.equal(r.status, 404);
+    assert.deepEqual(r.json, notFoundBody);
+  });
+
+  it('cannot create an FCP inside another organization (404, no row written)', async () => {
+    const before = unitCount();
+    const r = await t.api('POST', `/api/organizations/${orgA}/units`, { token: bob, body: { name: 'Injected FCP', code: 'X-1' } });
+    assert.equal(r.status, 404);
+    assert.deepEqual(r.json, notFoundBody);
+    assert.equal(unitCount(), before);
+    const aUnits = await t.api('GET', `/api/organizations/${orgA}/units`, { token: alice });
+    assert.deepEqual(aUnits.json.units.map((u: any) => u.name), ['A-only FCP']);
+  });
+
+  it('gets the same 404 for a real organization as for one that does not exist', async () => {
+    const real = await t.api('GET', `/api/organizations/${orgA}/units`, { token: bob });
+    const missing = await t.api('GET', '/api/organizations/00000000-0000-4000-8000-000000000000/units', { token: bob });
+    assert.equal(real.status, missing.status);
+    assert.deepEqual(real.json, missing.json);
+  });
+
+  it('is never issued a tenant context and every denial is audited', () => {
+    assert.equal(resolveTenantContext(t.db, t.users.bob.id, orgA), null);
+    const denied = t.db
+      .prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'access.denied' AND actor_user_id = ? AND organization_id = ?")
+      .get(t.users.bob.id, orgA) as { n: number };
+    assert.ok(denied.n >= 3, `expected at least 3 audited denials, got ${denied.n}`);
+  });
+});
