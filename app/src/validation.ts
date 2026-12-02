@@ -2,7 +2,6 @@ import type { IncomingMessage } from 'node:http';
 import { HttpError } from './errors.ts';
 
 const MAX_BODY_BYTES = 16 * 1024;
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const bad = (code: string, message: string) => new HttpError(400, code, message);
@@ -38,11 +37,26 @@ export function onlyFields(body: Record<string, unknown>, allowed: string[]): vo
   }
 }
 
+// Characters a person cannot see or that change how a name is displayed: control
+// characters (C0 and C1), invisible formatting characters (zero-width spaces, joiners,
+// byte-order mark, direction overrides and isolates), surrogates, private-use and
+// unassigned code points, line/paragraph separators, and every space except the
+// ordinary space (for example the no-break space). Letters with accents are allowed.
+const UNSUPPORTED_NAME_CHARS = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u;
+
+/**
+ * Organization and FCP names. Checked before any trimming, so nothing invisible is
+ * removed silently. Stored in Unicode NFC form with runs of spaces collapsed, so two
+ * names that look the same are the same (duplicates are then caught by the database).
+ */
 export function validName(value: unknown, field: string): string {
   if (typeof value !== 'string') throw bad('invalid_field', `${field} is required`);
-  const s = value.trim();
+  const normalized = value.normalize('NFC');
+  if (UNSUPPORTED_NAME_CHARS.test(normalized)) {
+    throw bad('invalid_field', `${field} contains invisible or unsupported characters. Please type it again by hand.`);
+  }
+  const s = normalized.replace(/ {2,}/g, ' ').replace(/^ | $/g, '');
   if (s.length < 2 || s.length > 200) throw bad('invalid_field', `${field} must be 2 to 200 characters`);
-  if (CONTROL_CHARS.test(s)) throw bad('invalid_field', `${field} contains invalid characters`);
   return s;
 }
 
