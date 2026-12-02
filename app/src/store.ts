@@ -83,6 +83,27 @@ export function findUserById(db: DatabaseSync, id: string): User | null {
 
 // ---------- Audit (append-only; enforced by database triggers) ----------
 
+export type ActorRole = 'platform_admin' | Role;
+
+/**
+ * The actor's role when the event happens, read from the database (never from request
+ * input): platform_admin, or the actor's membership role in the event's organization.
+ * NULL means the actor has no role there (for example a denied non-member) or there is
+ * no actor.
+ */
+function actorRoleAt(db: DatabaseSync, actorUserId: string | null, organizationId: string | null): ActorRole | null {
+  if (!actorUserId) return null;
+  const user = db.prepare('SELECT is_platform_admin FROM users WHERE id = ?').get(actorUserId) as
+    | { is_platform_admin: number }
+    | undefined;
+  if (user?.is_platform_admin === 1) return 'platform_admin';
+  if (!organizationId) return null;
+  const membership = db
+    .prepare('SELECT role FROM memberships WHERE user_id = ? AND organization_id = ?')
+    .get(actorUserId, organizationId) as { role: Role } | undefined;
+  return membership?.role ?? null;
+}
+
 export function recordAudit(
   db: DatabaseSync,
   event: {
@@ -95,10 +116,11 @@ export function recordAudit(
   },
 ): void {
   db.prepare(
-    'INSERT INTO audit_events (occurred_at, actor_user_id, organization_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO audit_events (occurred_at, actor_user_id, actor_role, organization_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     now(),
     event.actorUserId,
+    actorRoleAt(db, event.actorUserId, event.organizationId),
     event.organizationId,
     event.action,
     event.targetType ?? null,

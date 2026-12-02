@@ -130,4 +130,20 @@ describe('organizations and FCPs / branches', () => {
       'membership.granted',
     ]);
   });
+
+  it("records each actor's role at the time of the event (BR-AUD-02)", () => {
+    const rows = t.db
+      .prepare('SELECT action, actor_user_id, actor_role FROM audit_events WHERE organization_id = ? ORDER BY id')
+      .all(orgId) as { action: string; actor_user_id: string; actor_role: string | null }[];
+    assert.deepEqual(
+      rows.map((r) => [r.action, r.actor_user_id, r.actor_role]),
+      [
+        ['membership.granted', t.users.admin.id, 'platform_admin'],
+        ['organization.created', t.users.admin.id, 'platform_admin'],
+        ['unit.created', t.users.alice.id, 'org_admin'],
+        ['unit.created', t.users.alice.id, 'org_admin'],
+        ['membership.granted', t.users.admin.id, 'platform_admin'],
+      ],
+    );
+  });
 });

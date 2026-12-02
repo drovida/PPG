@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import { hashPassword } from '../src/auth.ts';
 import * as store from '../src/store.ts';
-import { startTestServer } from './helpers.ts';
+import { resolveTenantContext } from '../src/tenancy.ts';
+import { PASSWORD, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 describe('adminEmail input rules', () => {
@@ -144,6 +146,25 @@ describe('Security Governance §2: no routine organization access for platform a
         .prepare('SELECT count(*) AS n FROM memberships WHERE organization_id = ? AND user_id = ?')
         .get(org.id, t.users.admin.id) as { n: number };
       assert.equal(n.n, 0);
+    });
+
+    it('denies a member who later becomes a platform administrator, at both layers', async () => {
+      const dave = store.insertUser(t.db, {
+        email: 'dave@example.test',
+        displayName: 'Dave (synthetic)',
+        passwordHash: hashPassword(PASSWORD),
+        isPlatformAdmin: false,
+      });
+      const org = store.createOrganization(t.db, t.users.admin.id, 'Promotion Rule Org', dave.id);
+      const daveToken = await t.login('dave@example.test');
+      assert.ok(resolveTenantContext(t.db, dave.id, org.id));
+      assert.equal((await t.api('GET', `/api/organizations/${org.id}/units`, { token: daveToken })).status, 200);
+
+      // Simulates a change made outside the API (no endpoint can do this in Feature 01).
+      t.db.prepare('UPDATE users SET is_platform_admin = 1 WHERE id = ?').run(dave.id);
+
+      assert.equal(resolveTenantContext(t.db, dave.id, org.id), null);
+      assert.equal((await t.api('GET', `/api/organizations/${org.id}/units`, { token: daveToken })).status, 404);
     });
   });
 });

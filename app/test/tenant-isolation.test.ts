@@ -101,6 +101,17 @@ describe('tenant isolation between organizations', () => {
     assert.ok(denied.some((d) => d.actor_user_id === t.users.admin.id && d.organization_id === orgA));
   });
 
+  it('records the denied actor\'s role in that organization: none for a non-member, platform_admin for the admin', () => {
+    const roles = (actor: string, org: string) =>
+      (
+        t.db
+          .prepare("SELECT DISTINCT actor_role FROM audit_events WHERE action = 'access.denied' AND actor_user_id = ? AND organization_id = ?")
+          .all(actor, org) as { actor_role: string | null }[]
+      ).map((r) => r.actor_role);
+    assert.deepEqual(roles(t.users.alice.id, orgB), [null]);
+    assert.deepEqual(roles(t.users.admin.id, orgA), ['platform_admin']);
+  });
+
   describe('data-access layer (below the HTTP layer)', () => {
     it("a tenant context for A never returns B's rows", () => {
       const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA);

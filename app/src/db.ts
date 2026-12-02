@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   occurred_at     TEXT NOT NULL,
   actor_user_id   TEXT,
+  actor_role      TEXT CHECK (actor_role IN ('platform_admin', 'org_admin', 'member')),
   organization_id TEXT,
   action          TEXT NOT NULL,
   target_type     TEXT,
@@ -69,7 +70,21 @@ export function openDatabase(path: string): DatabaseSync {
   db.exec('PRAGMA foreign_keys = ON;');
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  addMissingColumns(db);
   return db;
+}
+
+/**
+ * Brings a database created by an earlier build up to date. Columns are only added;
+ * existing rows are never changed (older audit events keep actor_role NULL = not recorded).
+ */
+function addMissingColumns(db: DatabaseSync): void {
+  const auditColumns = db.prepare('PRAGMA table_info(audit_events)').all() as { name: string }[];
+  if (!auditColumns.some((c) => c.name === 'actor_role')) {
+    db.exec(
+      "ALTER TABLE audit_events ADD COLUMN actor_role TEXT CHECK (actor_role IN ('platform_admin', 'org_admin', 'member'))",
+    );
+  }
 }
 
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {

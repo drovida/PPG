@@ -20,8 +20,14 @@ export function resolveTenantContext(
   userId: string,
   organizationId: string,
 ): TenantContext | null {
+  // Security Governance §2 is re-checked here on every request, not only when the
+  // membership was created: a platform administrator never gets a context, even if
+  // a membership row exists (for example after a later change to the user's flag).
   const row = db
-    .prepare('SELECT role FROM memberships WHERE user_id = ? AND organization_id = ?')
+    .prepare(
+      `SELECT m.role FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.user_id = ? AND m.organization_id = ? AND u.is_platform_admin = 0`,
+    )
     .get(userId, organizationId) as { role: Role } | undefined;
   if (!row) return null;
   const ctx: TenantContext = Object.freeze({ organizationId, userId, role: row.role });
