@@ -165,6 +165,13 @@ describe('Security Governance §2: no routine organization access for platform a
 
       assert.equal(resolveTenantContext(t.db, dave.id, org.id), null);
       assert.equal((await t.api('GET', `/api/organizations/${org.id}/units`, { token: daveToken })).status, 404);
+
+      // The organization list must not show a role that access would then refuse.
+      const listed = (await t.api('GET', '/api/organizations', { token: daveToken })).json.organizations.find(
+        (o: any) => o.id === org.id,
+      );
+      assert.ok(listed, 'a platform administrator still sees the organization name');
+      assert.equal(listed.myRole, null);
     });
   });
 });

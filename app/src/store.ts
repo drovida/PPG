@@ -198,16 +198,21 @@ export function addMembership(db: DatabaseSync, actorUserId: string, organizatio
  * not a member), but not the organization's records (Security Governance §2).
  */
 export function listOrganizationsForUser(db: DatabaseSync, user: User): Organization[] {
-  const sql = user.isPlatformAdmin
-    ? `SELECT o.id, o.name, o.created_at, m.role
-         FROM organizations o
-         LEFT JOIN memberships m ON m.organization_id = o.id AND m.user_id = ?
-        ORDER BY o.name`
-    : `SELECT o.id, o.name, o.created_at, m.role
-         FROM organizations o
-         JOIN memberships m ON m.organization_id = o.id AND m.user_id = ?
-        ORDER BY o.name`;
-  const rows = db.prepare(sql).all(user.id) as { id: string; name: string; created_at: string; role: Role | null }[];
+  type Row = { id: string; name: string; created_at: string; role: Role | null };
+  // A platform administrator never has an organization role (see resolveTenantContext),
+  // so no membership role is shown, even if a membership row exists.
+  const rows = (
+    user.isPlatformAdmin
+      ? db.prepare('SELECT o.id, o.name, o.created_at, NULL AS role FROM organizations o ORDER BY o.name').all()
+      : db
+          .prepare(
+            `SELECT o.id, o.name, o.created_at, m.role
+               FROM organizations o
+               JOIN memberships m ON m.organization_id = o.id AND m.user_id = ?
+              ORDER BY o.name`,
+          )
+          .all(user.id)
+  ) as Row[];
   return rows.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, myRole: r.role ?? null }));
 }
 
