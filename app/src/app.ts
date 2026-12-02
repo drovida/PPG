@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { createSession, deleteSession, DUMMY_PASSWORD_HASH, resolveSession, verifyPassword } from './auth.ts';
-import { isUniqueViolation } from './db.ts';
+import { isUniqueViolation, withTransaction } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import * as store from './store.ts';
 import type { User } from './store.ts';
@@ -69,7 +69,16 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
 
     if (parts.length === 1 && parts[0] === 'logout') {
       if (method !== 'POST') throw methodNotAllowed();
+      // The session always ends first: ending it never depends on the audit write.
+      // If the audit write then fails, the caller gets a 500 but stays signed out.
       deleteSession(db, auth.token);
+      store.recordAudit(db, {
+        actorUserId: auth.user.id,
+        organizationId: null,
+        action: 'auth.logout',
+        targetType: 'user',
+        targetId: auth.user.id,
+      });
       return send(res, 204);
     }
     if (parts.length === 1 && parts[0] === 'me') {
@@ -107,9 +116,36 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
     const password = validLoginPassword(body.password);
     const found = store.findUserByEmail(db, email);
     const passwordOk = verifyPassword(password, found?.passwordHash ?? DUMMY_PASSWORD_HASH);
-    if (!found || !passwordOk) throw new HttpError(401, 'invalid_credentials', 'Invalid email or password');
+    if (!found || !passwordOk) {
+      // Never stores the submitted email or password. No actor (nobody is signed in).
+      // For a known account only its user id is kept as the target, so repeated
+      // attempts against one account can be detected; an unknown email has no target.
+      // Both cases write one row and return the same 401.
+      store.recordAudit(db, {
+        actorUserId: null,
+        organizationId: null,
+        action: 'auth.login.failed',
+        targetType: found ? 'user' : undefined,
+        targetId: found?.id,
+        details: { reason: 'invalid_credentials' },
+      });
+      throw new HttpError(401, 'invalid_credentials', 'Invalid email or password');
+    }
     const { passwordHash: _omit, ...user } = found;
-    send(res, 200, { token: createSession(db, user.id, sessionTtlMs), user });
+    // Session and audit event are written together: if the audit write fails,
+    // no session exists and no token is returned.
+    const token = withTransaction(db, () => {
+      const issued = createSession(db, user.id, sessionTtlMs);
+      store.recordAudit(db, {
+        actorUserId: user.id,
+        organizationId: null,
+        action: 'auth.login.succeeded',
+        targetType: 'user',
+        targetId: user.id,
+      });
+      return issued;
+    });
+    send(res, 200, { token, user });
   }
 
   function authenticate(req: IncomingMessage): Auth {
@@ -137,6 +173,15 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
 
   async function createOrganization(req: IncomingMessage, res: ServerResponse, user: User) {
     if (!user.isPlatformAdmin) {
+      // Audited before refusing. If the audit write fails the request ends in a 500,
+      // and the organization is still not created.
+      store.recordAudit(db, {
+        actorUserId: user.id,
+        organizationId: null,
+        action: 'permission.denied',
+        targetType: 'organization',
+        details: { operation: 'organization.create' },
+      });
       throw new HttpError(403, 'forbidden', 'Only a platform administrator can create organizations');
     }
     const body = await readJson(req);
@@ -162,6 +207,14 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
 
   async function createUnit(req: IncomingMessage, res: ServerResponse, ctx: TenantContext) {
     if (ctx.role !== 'org_admin') {
+      // Audited before refusing; the actor's role is read from the database by recordAudit.
+      store.recordAudit(db, {
+        actorUserId: ctx.userId,
+        organizationId: ctx.organizationId,
+        action: 'permission.denied',
+        targetType: 'unit',
+        details: { operation: 'unit.create' },
+      });
       throw new HttpError(403, 'forbidden', 'Only an organization administrator can add FCPs or branches');
     }
     const body = await readJson(req);

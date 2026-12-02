@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+import { addMembership } from '../src/store.ts';
+import { PASSWORD, startTestServer } from './helpers.ts';
+import type { TestServer } from './helpers.ts';
+
+// Review finding L3: refused actions (403), sign-ins and logouts are audited.
+// Synthetic users and passwords only.
+
+type AuditRow = {
+  id: number;
+  occurred_at: string;
+  actor_user_id: string | null;
+  actor_role: string | null;
+  organization_id: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  details: string | null;
+};
+
+const rowsAfter = (t: TestServer, lastId: number): AuditRow[] =>
+  t.db.prepare('SELECT * FROM audit_events WHERE id > ? ORDER BY id').all(lastId) as AuditRow[];
+const lastAuditId = (t: TestServer): number =>
+  (t.db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM audit_events').get() as { id: number }).id;
+const sessionCount = (t: TestServer, userId: string): number =>
+  (t.db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get(userId) as { n: number }).n;
+
+describe('audit of refused actions, sign-ins and logouts', () => {
+  let t: TestServer;
+  let admin: string;
+  let alice: string;
+  let carol: string;
+  let orgId: string;
+
+  before(async () => {
+    t = await startTestServer();
+    admin = await t.login('admin@example.test');
+    alice = await t.login('alice@example.test');
+    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Audit Events Org', adminEmail: 'alice@example.test' } })).json.organization.id;
+    addMembership(t.db, t.users.admin.id, orgId, t.users.carol.id, 'member');
+    carol = await t.login('carol@example.test');
+  });
+  after(async () => {
+    await t.close();
+  });
+
+  describe('refused actions (403)', () => {
+    it('records a member refused from adding an FCP, with role member, and creates nothing', async () => {
+      const before = lastAuditId(t);
+      const r = await t.api('POST', `/api/organizations/${orgId}/units`, { token: carol, body: { name: 'Member Attempt FCP' } });
+      assert.equal(r.status, 403);
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.deepEqual(
+        { ...rows[0], id: 0, occurred_at: '' },
+        {
+          id: 0,
+          occurred_at: '',
+          actor_user_id: t.users.carol.id,
+          actor_role: 'member',
+          organization_id: orgId,
+          action: 'permission.denied',
+          target_type: 'unit',
+          target_id: null,
+          details: JSON.stringify({ operation: 'unit.create' }),
+        },
+      );
+      const units = t.db.prepare("SELECT COUNT(*) AS n FROM units WHERE name = 'Member Attempt FCP'").get() as { n: number };
+      assert.equal(units.n, 0);
+    });
+
+    it('records an ordinary user refused from creating an organization, with no organization and no role', async () => {
+      const before = lastAuditId(t);
+      const r = await t.api('POST', '/api/organizations', { token: alice, body: { name: 'Not Allowed Org', adminEmail: 'bob@example.test' } });
+      assert.equal(r.status, 403);
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].action, 'permission.denied');
+      assert.equal(rows[0].actor_user_id, t.users.alice.id);
+      assert.equal(rows[0].actor_role, null);
+      assert.equal(rows[0].organization_id, null);
+      assert.equal(rows[0].target_type, 'organization');
+      assert.equal(rows[0].target_id, null);
+      assert.deepEqual(JSON.parse(rows[0].details!), { operation: 'organization.create' });
+      const orgs = t.db.prepare("SELECT COUNT(*) AS n FROM organizations WHERE name = 'Not Allowed Org'").get() as { n: number };
+      assert.equal(orgs.n, 0);
+    });
+
+    it('takes the actor role from the database, not from anything the caller sends', async () => {
+      const before = lastAuditId(t);
+      const r = await t.api('POST', `/api/organizations/${orgId}/units`, {
+        token: carol,
+        body: { name: 'Role Smuggle FCP' },
+        headers: { 'x-role': 'org_admin' },
+      });
+      assert.equal(r.status, 403);
+      assert.equal(rowsAfter(t, before)[0].actor_role, 'member');
+    });
+  });
+
+  describe('sign-in and logout', () => {
+    it('records a successful sign-in with the user as actor and target', async () => {
+      const before = lastAuditId(t);
+      await t.login('bob@example.test');
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].action, 'auth.login.succeeded');
+      assert.equal(rows[0].actor_user_id, t.users.bob.id);
+      assert.equal(rows[0].actor_role, null);
+      assert.equal(rows[0].organization_id, null);
+      assert.equal(rows[0].target_type, 'user');
+      assert.equal(rows[0].target_id, t.users.bob.id);
+    });
+
+    it("records a platform administrator's sign-in with role platform_admin", async () => {
+      const before = lastAuditId(t);
+      await t.login('admin@example.test');
+      const rows = rowsAfter(t, before);
+      assert.equal(rows[0].action, 'auth.login.succeeded');
+      assert.equal(rows[0].actor_role, 'platform_admin');
+    });
+
+    it('records a wrong password for a known account with only that account id as target', async () => {
+      const before = lastAuditId(t);
+      const r = await t.api('POST', '/api/login', { body: { email: 'bob@example.test', password: 'wrong-synthetic-password' } });
+      assert.equal(r.status, 401);
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.deepEqual(
+        { ...rows[0], id: 0, occurred_at: '' },
+        {
+          id: 0,
+          occurred_at: '',
+          actor_user_id: null,
+          actor_role: null,
+          organization_id: null,
+          action: 'auth.login.failed',
+          target_type: 'user',
+          target_id: t.users.bob.id,
+          details: JSON.stringify({ reason: 'invalid_credentials' }),
+        },
+      );
+    });
+
+    it('records an unknown email with no actor and no target', async () => {
+      const before = lastAuditId(t);
+      const r = await t.api('POST', '/api/login', { body: { email: 'nobody@example.test', password: 'wrong-synthetic-password' } });
+      assert.equal(r.status, 401);
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].action, 'auth.login.failed');
+      assert.equal(rows[0].actor_user_id, null);
+      assert.equal(rows[0].actor_role, null);
+      assert.equal(rows[0].target_type, null);
+      assert.equal(rows[0].target_id, null);
+    });
+
+    it('gives the same 401 response for an unknown email and a wrong password', async () => {
+      const known = await t.api('POST', '/api/login', { body: { email: 'bob@example.test', password: 'wrong-synthetic-password' } });
+      const unknown = await t.api('POST', '/api/login', { body: { email: 'nobody@example.test', password: 'wrong-synthetic-password' } });
+      assert.equal(known.status, 401);
+      assert.equal(unknown.status, 401);
+      assert.deepEqual(known.json, unknown.json);
+    });
+
+    it('does not audit a malformed sign-in request that never reaches the password check', async () => {
+      const before = lastAuditId(t);
+      const r = await t.api('POST', '/api/login', { body: { email: 'not-an-email', password: 'x' } });
+      assert.equal(r.status, 400);
+      assert.equal(rowsAfter(t, before).length, 0);
+    });
+
+    it('records a logout and ends the session', async () => {
+      const token = await t.login('bob@example.test');
+      const before = lastAuditId(t);
+      assert.equal((await t.api('POST', '/api/logout', { token })).status, 204);
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].action, 'auth.logout');
+      assert.equal(rows[0].actor_user_id, t.users.bob.id);
+      assert.equal(rows[0].target_id, t.users.bob.id);
+      assert.equal((await t.api('GET', '/api/me', { token })).status, 401);
+    });
+  });
+
+  describe('no credentials in the audit trail', () => {
+    it('never stores a submitted email, password, session token or token hash', async () => {
+      const before = lastAuditId(t);
+      const secretPassword = 'synthetic-Secret-Pass-987';
+      const unknownEmail = 'Mystery.Person@Example.Test';
+      await t.api('POST', '/api/login', { body: { email: 'BOB@example.test', password: secretPassword } });
+      await t.api('POST', '/api/login', { body: { email: unknownEmail, password: secretPassword } });
+      const token = await t.login('bob@example.test');
+      await t.api('POST', '/api/logout', { token });
+
+      const text = JSON.stringify(rowsAfter(t, before)).toLowerCase();
+      assert.ok(text.length > 0);
+      for (const forbidden of [
+        'bob@example.test',
+        unknownEmail.toLowerCase(),
+        secretPassword.toLowerCase(),
+        PASSWORD.toLowerCase(),
+        token.toLowerCase(),
+        createHash('sha256').update(token).digest('hex'),
+      ]) {
+        assert.ok(!text.includes(forbidden), 'audit rows must not contain credentials or submitted emails');
+      }
+    });
+  });
+
+  describe('append-only', () => {
+    it('refuses to update or delete the new audit events', () => {
+      for (const action of ['permission.denied', 'auth.login.succeeded', 'auth.login.failed', 'auth.logout']) {
+        assert.throws(() => t.db.prepare("UPDATE audit_events SET details = 'x' WHERE action = ?").run(action), /append-only/);
+        assert.throws(() => t.db.prepare('DELETE FROM audit_events WHERE action = ?').run(action), /append-only/);
+      }
+    });
+  });
+});
+
+// A test-only trigger makes chosen audit inserts fail, to show that a failed audit
+// write never turns into an allowed action.
+describe('fail-closed when the audit write fails', () => {
+  let t: TestServer;
+  let orgId: string;
+
+  const failAuditFor = (action: string) =>
+    t.db.exec(
+      `CREATE TRIGGER test_fail_audit BEFORE INSERT ON audit_events WHEN NEW.action = '${action}'
+       BEGIN SELECT RAISE(ABORT, 'simulated audit failure'); END;`,
+    );
+  const restoreAudit = () => t.db.exec('DROP TRIGGER IF EXISTS test_fail_audit');
+
+  before(async () => {
+    t = await startTestServer();
+    const admin = await t.login('admin@example.test');
+    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Fail Closed Org', adminEmail: 'alice@example.test' } })).json.organization.id;
+    addMembership(t.db, t.users.admin.id, orgId, t.users.carol.id, 'member');
+  });
+  after(async () => {
+    restoreAudit();
+    await t.close();
+  });
+
+  it('does not sign in, create a session or return a token when the sign-in audit fails', async () => {
+    const sessionsBefore = sessionCount(t, t.users.bob.id);
+    failAuditFor('auth.login.succeeded');
+    try {
+      const r = await t.api('POST', '/api/login', { body: { email: 'bob@example.test', password: PASSWORD } });
+      assert.equal(r.status, 500);
+      assert.equal(r.json?.token, undefined);
+      assert.equal(sessionCount(t, t.users.bob.id), sessionsBefore);
+    } finally {
+      restoreAudit();
+    }
+  });
+
+  it('still refuses a failed sign-in with a 500 and no session when its audit fails', async () => {
+    const allSessions = () => t.db.prepare('SELECT token_hash FROM sessions ORDER BY token_hash').all();
+    const sessionsBefore = allSessions();
+    failAuditFor('auth.login.failed');
+    try {
+      for (const email of ['bob@example.test', 'nobody@example.test']) {
+        const r = await t.api('POST', '/api/login', { body: { email, password: 'wrong-synthetic-password' } });
+        assert.equal(r.status, 500);
+        assert.equal(r.json?.token, undefined);
+      }
+      // No session row of any kind was created, for any user.
+      assert.deepEqual(allSessions(), sessionsBefore);
+    } finally {
+      restoreAudit();
+    }
+  });
+
+  it('still refuses the action and creates nothing when the permission.denied audit fails', async () => {
+    const carol = await t.login('carol@example.test');
+    failAuditFor('permission.denied');
+    try {
+      const r = await t.api('POST', `/api/organizations/${orgId}/units`, { token: carol, body: { name: 'Fail Closed FCP' } });
+      assert.equal(r.status, 500);
+      assert.deepEqual(r.json, { error: { code: 'internal_error', message: 'Internal server error' } });
+      const units = t.db.prepare("SELECT COUNT(*) AS n FROM units WHERE name = 'Fail Closed FCP'").get() as { n: number };
+      assert.equal(units.n, 0);
+    } finally {
+      restoreAudit();
+    }
+  });
+
+  it('still ends the session when the logout audit fails', async () => {
+    const token = await t.login('bob@example.test');
+    failAuditFor('auth.logout');
+    try {
+      const r = await t.api('POST', '/api/logout', { token });
+      assert.equal(r.status, 500);
+    } finally {
+      restoreAudit();
+    }
+    assert.equal((await t.api('GET', '/api/me', { token })).status, 401);
+  });
+});

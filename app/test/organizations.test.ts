@@ -128,6 +128,7 @@ describe('organizations and FCPs / branches', () => {
       'unit.created',
       'unit.created',
       'membership.granted',
+      'permission.denied',
     ]);
   });
 
@@ -143,6 +144,7 @@ describe('organizations and FCPs / branches', () => {
         ['unit.created', t.users.alice.id, 'org_admin'],
         ['unit.created', t.users.alice.id, 'org_admin'],
         ['membership.granted', t.users.admin.id, 'platform_admin'],
+        ['permission.denied', t.users.carol.id, 'member'],
       ],
     );
   });
