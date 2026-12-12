@@ -24,3 +24,29 @@ Prepared in `PPG_Working` under approvals A-01 to A-26. Not yet signed off (inde
 - **Missing (still):** the 15 Nov 2026 v0.2 `OPEN_ISSUES.md` and `PROJECT_CONSTITUTION.md`.
 - **Register format note:** in `DOCUMENT_REGISTER.csv` the header has 4 columns, but the four rows from `Library_Pasted_text_2.txt` to `FCP_Procurement_Governance_Foundation_Pack_original.docx` have 5 fields. This was kept as found; fixing it needs a decision on the column layout.
 - Rows were added to the CSV for `PROJECT_CONSTITUTION.md` and `IMPLEMENTATION_ROADMAP.md`, which the register did not list.
+
+## Addendum — 30 November 2026
+
+- `DECISION_LOG.md`: new §2.2 records D-047 (temporary interim documentation merge policy) and D-048 (PPG never processes DAO funds; universal rule), both explicitly approved by the Product Owner on 30 Nov 2026. The document stays a v0.3 working copy. No other document was changed by this addendum.
+
+## Addendum — 10 December 2026
+
+Committing any of the files below needs separate Product Owner approval; this addendum does not give it.
+
+- `DECISION_LOG.md`:
+  - D-049 (§2.3), D-050 (§2.4) and D-051 (§2.5) were added on 2 Dec 2026.
+  - §2.6 (6 Dec 2026) records eight principles the Product Owner agreed for `OI-017` database-draft items. They are recorded as D-052 to D-059 (IDs assigned on 11 Dec 2026 with the Product Owner's approval) and are CONFIRMED for the agreed principle only. Their unresolved implementation and technical details stay OPEN, and PostgreSQL and row-level security remain unapproved proposals. On 10 Dec 2026 the section's title, introduction and rationales were clarified, and ADR D2's wording was corrected so that it no longer implies an adopted PostgreSQL architecture.
+  - §2.7 records Product Owner instructions communicated on 10 December 2026.
+  - §2.8 (added 11 Dec 2026) records the Product Owner's final approval of the D-052 to D-059 ID assignment on 11 December 2026. It covers ID assignment only.
+  - The document stays a v0.3 working copy.
+- `OPEN_ISSUES.md`: `OI-016` stays OPEN; its priority changed from P1 to P3 (Product Owner, 2 Dec 2026). Its previous next action is kept as history.
+- `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md`: Gate 2 verification note (29 Nov 2026). On 29 Nov 2026 at 23:43 local time, the Product Owner approved recording the status "Gate 2 remains PARTLY COMPLETE because permission scope still requires Product Owner review." (record corrected 11 Dec 2026). That approval covers recording the status only; the permission scope was not approved or finalized and still requires Product Owner review.
+- `DOCUMENT_REGISTER.csv`: the four rows from `Library_Pasted_text_2.txt` to `FCP_Procurement_Governance_Foundation_Pack_original.docx` now have 4 fields, which resolves the 28 Nov register format note above. Each row's location moved to the start of its Handling note ("Path: …"), and every original value was kept word for word. Approved by the Product Owner on 10 Dec 2026.
+- New rows in `DOCUMENT_REGISTER.csv` (evidence and drafts, not approved decisions):
+  - `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_FEATURE01_2026-12-02.md`
+  - `04_RESEARCH_AND_AUDITS/PPG_PHASE1_COMPETITOR_STUDY_2026-11-30.md`
+  - `04_RESEARCH_AND_AUDITS/PPG_REPOSITORY_CLEANING_REPORT.md` (local only, not committed)
+  - the six files in `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/` other than `REV10_DECISION_REVIEW_INPUT.txt`
+- Not registered:
+  - `REV10_DECISION_REVIEW_INPUT.txt` is not to be committed (broken encoding; it leaves out rev10 §1, §2 and §2a).
+  - `.claude/settings.json` is local only until a security plan has been prepared.

@@ -48,6 +48,21 @@ The product must be designed for an initial Rwanda FCP pilot while retaining a c
 > - Still to verify before installation: current Claude plan and usage limits, Codex access, and versions, licenses and security of Graphify and any optional Skills.
 > - Native Windows versus WSL2 is **not** decided by this verification. D-028 stays PROPOSED (`OI-041`).
 
+> **Gate 2 verification (29 Nov 2026):** Claude Code access was checked with read-only commands. The usage figures were read from the `/usage` screen and reported by the Product Owner.
+>
+> | Item | Verified value |
+> |---|---|
+> | Claude Code | CLI v2.1.332, installed through the native Windows installer at `C:\Users\HP\.local\bin\claude.exe` |
+> | Sign-in | Through claude.ai with the Claude Pro subscription, not API Console billing |
+> | API key | No `ANTHROPIC_API_KEY` is set for the user or the machine |
+> | Model observed | Claude Opus 5.5 (observation only; §8 still applies) |
+> | Repository use | Claude Code reads the PPG project instructions and operates in the repository |
+> | Usage status | Session 5%, current week 17%, usage credits shown as Unlimited, prompt cache 97% |
+> | PATH | The executable's directory is not on PATH |
+>
+> - The Pro plan differs from the plan recorded in D-020 (Claude Max 5x, "USER SELECTED; VERIFY CURRENT TERMS"). D-020 is not changed by this note (`OI-044`).
+> - Permission scope (§7.1, §16) still needs Product Owner review. No permission rules were changed.
+
 **Gate:** Do not install heavy tools, choose hardware-dependent settings, or purchase subscriptions until the actual workstation is inventoried.
 
 ## 3. Target operating model
@@ -230,6 +245,10 @@ Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cos
 **Gate 1 — Project repository:** create private Git repository; establish initial commit and backup; verify restore path.
 
 **Gate 2 — Beginner-friendly agent access:** install/open Claude Code through the simplest supported GUI or guided native installer; sign in; verify model and usage status. Introduce PowerShell only with guided explanation.
+
+> **Status: PARTLY COMPLETE (29 Nov 2026).** Installed, signed in, model and usage status checked; results in §2. Open: permission scope needs Product Owner review.
+>
+> **Approval note (corrected 11 Dec 2026):** on 29 Nov 2026 at 23:43 local time, the Product Owner approved recording this status: "Gate 2 remains PARTLY COMPLETE because permission scope still requires Product Owner review." That approval covers recording the status only. It did **not** approve or finalize the permission scope, which still requires Product Owner review, and it approves no other Gate 2 requirement, security permission, implementation or deployment. This note replaces a 10 Dec 2026 review note, which wrongly said that no traceable approval had been found.
 
 **Gate 3 — Codex reviewer:** install/sign in; configure review-only defaults; test on a harmless documentation diff.
 
