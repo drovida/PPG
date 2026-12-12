@@ -64,6 +64,14 @@ CREATE TRIGGER IF NOT EXISTS audit_events_no_update BEFORE UPDATE ON audit_event
 BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_events_no_delete BEFORE DELETE ON audit_events
 BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
+-- INSERT OR REPLACE removes the old row without firing the delete trigger above.
+CREATE TRIGGER IF NOT EXISTS audit_events_no_replace BEFORE INSERT ON audit_events
+WHEN EXISTS (SELECT 1 FROM audit_events WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
+-- A new event is always the last one: it cannot be slipped in before an older event.
+CREATE TRIGGER IF NOT EXISTS audit_events_in_order AFTER INSERT ON audit_events
+WHEN NEW.id < 1 OR NEW.id < (SELECT MAX(id) FROM audit_events)
+BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
 `;
 
 export function openDatabase(path: string): DatabaseSync {
