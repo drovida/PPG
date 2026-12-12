@@ -90,6 +90,12 @@ Create a secure, maintainable, multi-tenant procurement governance platform that
 > - Development uses one PC (D-040). The engineering setup follows the Development Environment Blueprint v1.0 (D-041).
 > - No candidate in this table is approved by the `PPG_AI_TECHNICAL_VALIDATION_REPORT.md`, which is evidence only (A-16).
 
+> **Note (12 Dec 2026):**
+> - **Database:** PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060). This is not final architecture adoption. `OI-017` stays OPEN, and no version, driver or hosting provider is selected.
+> - **Password hashing and verification** take place in the application layer, not in the database (D-053, principle only). The algorithm is not selected.
+> - **Current development build (Feature 01):** Node.js built-ins and SQLite. This is a provisional toolchain, not the `OI-017` decision (D-051). SQLite cannot enforce tenant isolation.
+> - The order from design to production is in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`.
+
 ## 5. Tenant and policy model
 
 Each organization is a tenant. Organization-owned records must carry tenant scope and be protected at all layers.
@@ -110,6 +116,8 @@ A tenant policy profile should be versioned and include:
 - retention and reporting.
 
 > **v0.3 note (28 Nov 2026):** The list above is the content of a policy profile, not approved values. Profile items and activation rules: `BR-ORG-02`, `BR-ORG-08`, `BR-ORG-09`. Whether each FCP is its own tenant is OPEN (`BR-ORG-05`, `OI-030`). The Compassion/FCP settings are one profile and never universal defaults (A-13).
+>
+> **Note (12 Dec 2026), replacing "Whether each FCP is its own tenant is OPEN":** the Organization is the tenant, and several FCPs may belong to one Organization (D-049). Organization-level isolation therefore does **not** separate two FCPs in the same Organization. **Decided 12 Dec 2026:** each FCP is a protected boundary inside its Organization, enforced in the database (D-062). Revision 10 of the `OI-017` draft does not include this boundary. A draft design for it is in `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md` and must be reviewed and merged into revision 11 before the final ADR.
 
 Each procurement stores the policy version used at initiation. Later profile changes apply only as permitted by approved policy and must not silently rewrite existing procurements.
 
@@ -170,6 +178,16 @@ The Proforma path must not inherit Tender-only DAO, sealed-bid opening or three-
 - Localization: currencies, time zones, languages and country-specific policy profiles.
 - Maintainability: modular code, tests, documented rules, migrations and CI/CD.
 
+> **Note (12 Dec 2026):**
+> - **Offline work (established requirement, missing from this list):** PPG must support appropriate work during intermittent network outages, with safe synchronization when the connection returns (`PRODUCT_VISION.md` §5.3, D-061). Scope and design are OPEN.
+> - **PROPOSED design constraints for offline work (not approved):**
+>   - the server stays authoritative for time, authorization and status;
+>   - authorization and tenant scope are checked again at synchronization;
+>   - synchronized changes are new events, never silent overwrites;
+>   - repeated uploads have one effect only;
+>   - local data is encrypted, limited in time, and covered by a lost-device plan.
+> - **No measurable target** exists for performance, availability, accessibility, languages or scale (candidate 23 in `OPEN_ISSUES.md` §5.1). Until targets exist, these lines cannot be tested.
+
 ## 10. Architecture decisions still open
 
 - Confirm modular monolith after competitor and technical research.
@@ -182,6 +200,11 @@ The Proforma path must not inherit Tender-only DAO, sealed-bid opening or three-
 - Confirm performance and availability targets.
 
 > **v0.3 note (28 Nov 2026):** All final architecture decisions stay behind the D-012 research gate (`OI-016`). The Technical Validation Report cannot lift that gate (A-16). The sealed-bid encryption and privileged-access model is `OI-018`, P0 for the sealed-bid module (A-12, A-22).
+>
+> **Note (12 Dec 2026):**
+> - The D-012 research gate no longer applies; D-050 replaced it on 2 Dec 2026. Architecture decisions still need their own evidence and Product Owner approval.
+> - In the first bullet above, "after competitor and technical research" now means technical evidence only.
+> - Also open and missing from the list above: details of the separation between FCPs (principle decided 12 Dec 2026, D-062; candidate 18), offline scope and synchronization (candidate 19), key management outside sealed bids, and monitoring.
 
 ## 11. DAO protected publication and access service
 
@@ -242,3 +265,7 @@ These are conceptual entities for design discussion, not a finalized database sc
 - Recorded the Technical Validation Report as evidence only (A-16) and the D-012 gate.
 - Linked conflicts K1, K2 and K4 (A-11). Recorded as OPEN: per-supplier DAO access (`OI-102`).
 - No original sentence was changed or removed.
+
+## Notes added 12 December 2026
+
+- Dated notes in §4 (D-051, D-053, D-060), §5 (D-049), §9 (offline requirement, missing targets) and §10 (D-050). No original sentence was changed or removed.

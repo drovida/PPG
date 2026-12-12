@@ -50,3 +50,21 @@ Committing any of the files below needs separate Product Owner approval; this ad
 - Not registered:
   - `REV10_DECISION_REVIEW_INPUT.txt` is not to be committed (broken encoding; it leaves out rev10 §1, §2 and §2a).
   - `.claude/settings.json` is local only until a security plan has been prepared.
+
+## Addendum — 12 December 2026
+
+Prepared under the Product Owner's documentation consolidation assignment of 12 Dec 2026. The documents below were accepted as the working baseline for execution and committed locally the same day, with Product Owner approval (`DECISION_LOG.md` §2.12). Nothing was pushed. Formal sign-off follows the Codex review (A-19).
+
+- **Out of date above:** the 10 Dec addendum says PostgreSQL and row-level security "remain unapproved proposals". Since 12 Dec 2026 they are the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). They are still not an adopted architecture, and installation is not approved.
+- **New Decision IDs:** D-061 to D-064 were assigned on 12 Dec 2026 with Product Owner approval (`DECISION_LOG.md` §2.10 and §2.11).
+- **Commit state:** fourteen files were committed locally in `a8f9c47` on 12 Dec 2026, with Product Owner authorization. Nothing was pushed.
+- **New folder `06_EXECUTION_READINESS/`:**
+  - `EXECUTION_READINESS_GATES.md`: gate status and the `OI-017` order of steps
+  - `REQUIREMENTS_COMPLETENESS_MATRIX.md`: coverage of the 27 domains, security completeness and acceptance criteria
+  - `CONSOLIDATION_REPORT_2026-12-12.md`: the dated record of this consolidation
+- **Updated with dated notes:** all seven core documents, `PRODUCT_VISION.md`, `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md`, `BACKUP_PROCEDURE.md`, `README.md`, `00_READ_FIRST/README_FIRST.md`, and five `OI-017` documents. Revision 9 was not changed in this assignment.
+- **New draft:** `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md`, design input for ADR revision 11. Not approved.
+- **CSV:** 18 rows added for documents that had no row, and stale notes corrected. All rows have 4 fields.
+- **Waiting for separate review, not changed here:** `CLAUDE.md`, `app/README.md`.
+- **Still not registered:** `REV10_DECISION_REVIEW_INPUT.txt` and `.claude/settings.json`. The cleaning report keeps its "local only, not committed" note.
+- **Documents named in decisions that are still PROPOSED, and that do not exist:** `ACCEPTANCE_CRITERIA.md` (D-035) and `DOCUMENTATION_STANDARD.md` (D-038). Neither is required until its decision is confirmed. Part C of the matrix holds the acceptance criteria for now.

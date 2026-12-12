@@ -2,9 +2,10 @@
 
 > **Status note (10 Dec 2026, Product Owner instruction).** This is an unapproved draft document. Apart from the eight agreed principles noted below, nothing in it is an approved decision.
 >
-> - The "APPROVED DIRECTION" list (§2 of the draft ADR) has no traceable Product Owner approval and is treated as unapproved. PostgreSQL and row-level security remain unapproved proposals.
+> - The "APPROVED DIRECTION" list (§2 of the draft ADR) was approved by the Product Owner on 2 Dec 2026 as a direction for further documentation and review only, not for installation or implementation (corrected 12 Dec 2026: this note wrongly said that no traceable approval existed). Item 4 was later replaced by D-053. Since 12 Dec 2026, PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment.
 > - The eight items labelled "PO AGREED" (D1, D2, D3, D4, D12, D15, D16, D17): only the principle the Product Owner agreed on 6 Dec 2026 is CONFIRMED (`DECISION_LOG.md` §2.6). Their unresolved implementation and technical details stay OPEN. None of them is final approval of a complete design, and none approves PostgreSQL or this draft. Since 11 Dec 2026 they are recorded as D-052 to D-059.
 > - `OI-017` stays OPEN. The text below is unchanged.
+> - "Uncommitted" below describes 6 Dec 2026. The files were committed locally in `a8f9c47` on 12 Dec 2026.
 
 - **Source:** `PPG_OI-017_ADR_rev9_DRAFT.md`.
 - **Target:** `PPG_OI-017_ADR_rev10_DRAFT.md`.
@@ -17,7 +18,7 @@
     - the unchanged Revision 9 copy
 
     These are documentation-only additions. They remain uncommitted and appear as untracked in `git status`.
-  - **Revision 9 fingerprint (corrected 12 Dec 2026):** the revision 10 work did not change revision 9. Before the 10 Dec 2026 status note was added, its recorded SHA-256 was `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE`. The current project copy, with that status note, is `51C95B5C0E653C68883100AB64922AEDEAD905A6863DADDF62F4D0FA7A07B119`. The status note is the only difference.
+  - **Revision 9 fingerprint (corrected 12 Dec 2026):** the revision 10 work did not change revision 9. Before the 10 Dec 2026 status note was added, its recorded SHA-256 was `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE`. The current project copy, with that status note as corrected on 12 Dec 2026, is `6C6FD6EE21B01306395AB953565252C36EA0453DF63EAA5120A6C541846248F9`. The status note is the only difference.
   - **Not modified:** no pre-existing application code, tests, database, configuration or implementation files.
   - **Not performed:** no SQL, tests, installation, migrations, commits, merges, pushes or deployments.
 - **PostgreSQL behaviour:** cited from the PostgreSQL 16 documentation where marked DOCUMENTED. **Nothing has been observed on a running server.**

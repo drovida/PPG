@@ -2,7 +2,7 @@
 
 > **Status note (10 Dec 2026, Product Owner instruction).** This is an unapproved draft, kept as history; revision 10 follows it and is also unapproved.
 >
-> - The "APPROVED DIRECTION" list in §2 has no traceable Product Owner approval and is treated as unapproved. PostgreSQL and row-level security remain unapproved proposals.
+> - The "APPROVED DIRECTION" list in §2 was approved by the Product Owner on 2 Dec 2026 as a direction for further documentation and review only, not for installation or implementation (corrected 12 Dec 2026: this note wrongly said that no traceable approval existed). Item 4 was later replaced by D-053. Since 12 Dec 2026, PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment.
 > - Its header says it is "not saved to the project"; that was true when it was written. `OI-017` stays OPEN. The text below is unchanged.
 
 | Field | Value |

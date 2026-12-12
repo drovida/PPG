@@ -2,9 +2,9 @@
 
 > **Status note (10 Dec 2026, Product Owner instruction).** This is an unapproved draft document. Apart from the eight agreed principles noted below, nothing in it is an approved decision.
 >
-> - The "APPROVED DIRECTION" list (§2 of the draft ADR) has no traceable Product Owner approval and is treated as unapproved. PostgreSQL and row-level security remain unapproved proposals.
+> - The "APPROVED DIRECTION" list (§2 of the draft ADR) was approved by the Product Owner on 2 Dec 2026 as a direction for further documentation and review only, not for installation or implementation (corrected 12 Dec 2026: this note wrongly said that no traceable approval existed). Item 4 was later replaced by D-053. Since 12 Dec 2026, PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment.
 > - The eight items labelled "PO AGREED" (D1, D2, D3, D4, D12, D15, D16, D17): only the principle the Product Owner agreed on 6 Dec 2026 is CONFIRMED (`DECISION_LOG.md` §2.6). Their unresolved implementation and technical details stay OPEN. None of them is final approval of a complete design, and none approves PostgreSQL or this draft. Since 11 Dec 2026 they are recorded as D-052 to D-059. Statements below that these items have no Decision Log IDs are out of date.
-> - `OI-017` stays OPEN. The text below is unchanged.
+> - `OI-017` stays OPEN. The text below is unchanged, except for the notes dated 12 Dec 2026 in sections A, B and D.
 
 This is the single consolidated list of what remains before the ADR can be finalized. It was updated on 6 Dec 2026 for the Product Owner decision alignment. It uses existing IDs only, with no new decision or issue IDs. Items without a D-number are listed under their existing blocker or direction. Alternatives and consequences appear only where the ADR documents them; otherwise this says "Not documented".
 
@@ -21,7 +21,7 @@ This is the single consolidated list of what remains before the ADR can be final
   - **OPEN:** D5, D6, D7, D8, D9, D10, D11, D13, D14, D18.
 
 ## A. Product Owner agreements already made (for reference; not open)
-Recorded in ADR §2a and §19 and in `DECISION_LOG.md` §2.6. That section has no Decision Log IDs yet; see D below.
+Recorded in ADR §2a and §19 and in `DECISION_LOG.md` §2.6. That section has no Decision Log IDs yet; see D below. *(Out of date. Since 11 Dec 2026: D1 = D-052, D2 = D-053, D3 = D-054, D4 = D-055, D12 = D-056, D15 = D-057, D16 = D-058, D17 = D-059.)*
 
 | Item | PO AGREED | Remaining part (listed in B) |
 |---|---|---|
@@ -35,6 +35,13 @@ Recorded in ADR §2a and §19 and in `DECISION_LOG.md` §2.6. That section has n
 | D17 | Truncate guards adopted as deterrence and detection, not an absolute boundary; privileged owners or migrators can remove them; permissions, logging, backups, monitoring and drift detection maintained | — |
 
 ## B. Product Owner decisions still OPEN
+
+> **Notes (12 Dec 2026):**
+> - **D14:** answered in part. Review has two stages: Codex for the development design, and an outside specialist before the pilot (`DECISION_LOG.md` §2.9). No reviewer is engaged.
+> - **D2 and D5 to D11:** the decision package recommendations are planning assumptions only. All stay OPEN.
+> - **D8 and D18:** decided after the local trial, not before it. Order of steps: `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md` §4.
+> - **Missing from this list:** separation between FCPs inside one Organization. The Product Owner decided the principle on 12 Dec 2026 (D-062, `DECISION_LOG.md` §2.11). Draft design: `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md`. Still to do: Codex review, merge it into revision 11, and answer the open questions in its §8.
+> - **Also missing (exit review, 12 Dec 2026):** access for PFs, suppliers, public visitors and scheduled jobs, and the rules for records created offline (D-061). Revision 10 covers only signed-in members of one Organization. See §6 of the same draft. The local trial (T19, T25(6)) does not depend on these.
 
 ### B1. Decision items (ADR §19)
 | ID | Question for you | Documented alternatives | Documented consequences | Depends on it |
@@ -111,6 +118,9 @@ Recorded in ADR §2a and §19 and in `DECISION_LOG.md` §2.6. That section has n
   D18 is therefore never needed to produce its own evidence; only (iv) waits for the decision.
 
 ## D. Documentation and governance issues recorded, not resolved here
+
+> **Note (12 Dec 2026):** The first item is resolved: IDs D-052 to D-059 were assigned on 11 Dec 2026 with Product Owner approval. In the last item, "nothing has been staged or committed" is out of date: these files were committed locally in `a8f9c47` on 12 Dec 2026, with Product Owner authorization. Nothing was pushed or merged.
+
 - **Decision Log IDs:** `DECISION_LOG.md` §6 requires a unique ID for each entry. Your instruction said not to invent IDs, so the §2.6 entries read "Pending". Assigning IDs (next free: D-052) needs your approval.
 - **Feature 01 code and README still offer `--reset-passwords`** (`app/scripts/seed-dev.ts`, `app/README.md` line 47). D16 removes it, but changing them is implementation work. It isn't authorized here and was not done.
 - **Feature 01 logout response:** today it returns `500` while the user stays signed out. D3 requires telling the user the session ended but the audit record couldn't be saved. Aligning the response is implementation work, not done here.

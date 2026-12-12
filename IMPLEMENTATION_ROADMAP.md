@@ -5,10 +5,23 @@
 
 **Consolidated working copy** — prepared in `PPG_Working` under approvals A-01 to A-26. Not yet signed off (independent review A-19 and Product Owner sign-off pending).  
 **Built from (A-02 clause 5):** root `IMPLEMENTATION_ROADMAP.md` labelled version 0.1, SHA-256 `a7b9fce2eac8b183adebb438d16ced80cbe273ef89556b60c526091ba24ca6dc`. The original text is kept unchanged; v0.3 adds dated notes only.  
-Software implementation has **not** started and is not authorized by this document.
+This document does not authorize software implementation.
+
+> **Current status (12 Dec 2026).** *This replaces the sentence "Software implementation has not started", which stopped being true on 30 Nov 2026.*
+>
+> | Item | Status |
+> |---|---|
+> | Feature 01 (Organization and FCP management) | Development gate approved on 2 Dec 2026 (D-051). Code exists on `feature/01-organization-fcp-management`, with synthetic data only. **Not merged.** It stays unmerged until database-level tenant isolation is resolved |
+> | Every other feature | Not authorized. Each needs its own feature gate |
+> | Database and tenant isolation (`OI-017`) | OPEN. PostgreSQL with row-level security is the preferred design basis for continued design only (D-060). Nothing is installed or tested |
+> | Pilot, production | Not authorized |
+>
+> The gates, with their evidence, reviewers and approvers, are in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`. That file is the one home for gate status.
 
 ## Guiding rule
 Do not rush into coding before competitor research, policy validation and security foundations. The goal is a reliable governance platform, not merely a fast demo.
+
+> **Note (12 Dec 2026):** Competitor research is no longer a prerequisite for coding or architecture (D-050). Policy validation and security foundations still are. PPG is validated first through the Compassion Rwanda FCP pilot and expands only after that pilot succeeds.
 
 ## Phase 0 — Preserve and validate the product foundation
 **Status:** In progress.
@@ -49,6 +62,8 @@ Compare:
 **Exit criteria:** Evidence-based competitor matrix, user gaps, differentiated product scope and architecture implications approved by Product Owner.
 
 > **v0.3 note (28 Nov 2026):** This phase is decision D-012 (`OI-016`). The `PPG_AI_TECHNICAL_VALIDATION_REPORT.md` is evidence only and does not complete or replace this phase (A-16).
+>
+> **Note (12 Dec 2026):** "Required before final architecture/coding" no longer applies. D-050 replaced D-012 on 2 Dec 2026. This phase is **not complete**: the 30 Nov 2026 study is partial, and P2P-Tugure was not identified. `OI-016` stays OPEN at P3. Return to it before Phase 8 expansion.
 
 ## Phase 2 — Development environment foundation
 **Status:** Blueprint prepared; installation not started.
@@ -71,6 +86,12 @@ Compare:
 > - **Graphify is optional** local derived context, on the one PC (D-042). The multi-PC graph question `OI-024` is closed (basis D-040); `OI-025` and `OI-026` are kept with their v0.1 wording.
 > - The setup follows the Development Environment Blueprint v1.0 (D-041).
 > - Read the exit criteria as: the one PC can clone, build, test, update and back up the project, and Codex can review it, without losing work.
+>
+> **Note (12 Dec 2026):** "Installation not started" is out of date.
+> - **Done, with evidence:** workstation verified (29 Nov 2026); private repository; local pre-push hook; backups of 28 and 29 Nov 2026 with passed restore tests; Claude Code installed and signed in.
+> - **Partly done:** Claude Code permission scope (Gate 2); Codex, used read-only for one review on 2 Dec 2026 (Gate 3); local quality gate `node --run check`.
+> - **Not done:** type checking, lint, CI, secret and dependency scanning. Lint, type checking and CI depend on the stack (`OI-017`), so this phase cannot fully close before that decision.
+> - The status of each Blueprint gate is in `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` §15.
 
 ## Phase 3 — Policy and workflow specification
 - Finalize tenant policy profile schema.
@@ -82,6 +103,8 @@ Compare:
 - Define complaints, disclosure and retention.
 - Define delivery verification and acceptance.
 - Map each confirmed rule to acceptance tests.
+
+> **Note (12 Dec 2026):** This phase must also define which workflows work offline (`PRODUCT_VISION.md` §5.3). The current map from requirements to tests is `06_EXECUTION_READINESS/REQUIREMENTS_COMPLETENESS_MATRIX.md`. Only Feature 01 has executed tests.
 
 **Exit criteria:** Authorized policy baseline and testable requirements approved for the first release.
 
@@ -95,6 +118,8 @@ Compare:
 - Review threat model and data flows.
 
 > **v0.3 note (28 Nov 2026):** `OI-018` (sealed-bid threat model, encryption and exceptional access) is P0 for the sealed-bid module. Close it before designing or building that module (A-12, A-22).
+>
+> **Note (12 Dec 2026), `OI-017` sequence.** The draft ADR asked for every decision to be closed before installation, but two decisions (ADR D8 and D18) need evidence from an installed database. The Product Owner's approval in principle of a small local trial before final ADR approval (12 Dec 2026, `DECISION_LOG.md` §2.9) removes that circle. The steps are now separate, and each needs its own approval: technical design, trial plan, installation authorization, trial and tests, remaining decisions, final ADR approval, implementation authorization, production. Details: `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md` §4.
 
 **Exit criteria:** Architecture decision record and security design reviewed and accepted.
 
@@ -118,6 +143,8 @@ Suggested build order:
 Every module must include tests, permission checks, audit events and documentation.
 
 > **v0.3 note (28 Nov 2026):** Module 8 (sealed bid storage) waits for `OI-018`. Module 5 needs method selection, which waits for `OI-001` (conflict K1). Modules 6, 9 and 10 depend on `OI-101` to `OI-106`. OPEN rules stay configurable or blocked (`BUSINESS_RULES.md` §1).
+>
+> **Note (12 Dec 2026):** Feature 01 (D-051) covers a small part of item 2. It has Organizations, FCPs, sign-in and two Organization roles. It does not have user registration, role management or database-level isolation. Item 1 is partly done (local quality gate only, no CI).
 
 ## Phase 6 — Independent review and hardening
 - Codex reviews each meaningful implementation milestone.
@@ -147,6 +174,19 @@ Every module must include tests, permission checks, audit events and documentati
 - Prioritize improvements.
 - Add other organizations only after tenant-isolation and configurable-policy behavior are proven.
 
+## Release stages (PROPOSED, 12 Dec 2026)
+
+This is a recommendation for the Product Owner. It approves no scope. `PROJECT_CONSTITUTION.md` §8 says the first release scope is not yet approved.
+
+| Stage | Proposed content | Main blockers |
+|---|---|---|
+| **MVP** (development only, synthetic data) | Organizations and FCPs, accounts and roles, audit trail, database-level isolation, policy profile, procurement plan, Proforma path | `OI-017`, FCP separation details (D-062, D-063), `OI-001`, conflicts K1, K2 and K4 |
+| **Pilot** (11 FCPs, real use) | MVP plus Tender path: DAO, sealed bids, opening, evaluation, PF approval, delivery, complaints, notifications and basic reports; offline support for the approved workflows | Every P0 and P1 issue that affects these workflows, `OI-004`, `OI-018`, `OI-034`, outside security review |
+| **Later releases** | Supplier subscription, advanced dashboards, growth toward the 462 Compassion Rwanda FCPs | Pilot results, `OI-015`, scale targets |
+| **Future** | Other countries and organizations, bank or government integrations | D-050, `OI-016`, separate approvals |
+
+**Why Proforma first:** it does not need DAO, sealed bids or the opening session, so fewer P0 issues block it. It would prove roles, audit, plan prices and isolation before the most sensitive workflow is built.
+
 ## Release gate
 No phase is considered complete because code exists. It is complete only when its exit criteria, tests, evidence and approvals are recorded.
 
@@ -158,3 +198,9 @@ No phase is considered complete because code exists. It is complete only when it
 - Phase 2: recorded the single-PC decision D-040, the branch-protection correction D-027, optional Graphify D-042 and the Blueprint D-041. Original lines kept.
 - Phases 0, 1, 4, 5 and 6: added dated notes on the D-012 gate, the evidence-only Technical Validation Report (A-16), `OI-018` as P0 for the sealed-bid module (A-22), and the Codex review step (A-19).
 - No original sentence was changed or removed.
+
+## Notes added 12 December 2026
+
+- Replaced the header sentence "Software implementation has **not** started and is not authorized by this document." with a current status table. The old sentence is quoted there.
+- Added dated notes on D-050 (Guiding rule, Phase 1), real progress (Phase 2), offline scope (Phase 3), the `OI-017` sequence (Phase 4) and Feature 01 (Phase 5).
+- Added "Release stages", labelled PROPOSED.

@@ -33,6 +33,7 @@ This section only describes the layout. It changes no rule or decision.
 | `00_READ_FIRST/` | The 27 Nov 2026 handoff record. The read-only ingestion task in `CLAUDE_DOCUMENT_INGESTION_PROMPT.md` is complete (see `README_FIRST.md`); do not run it again as a current task. |
 | `02_ENGINEERING_GOVERNANCE/` | Pointer notes only; edit the root agent files. |
 | `04_RESEARCH_AND_AUDITS/` | Audits, Codex reviews, research and the OI-017 ADR drafts. These are evidence, not approved decisions. |
+| `06_EXECUTION_READINESS/` | Added 12 Dec 2026: readiness gates, requirements completeness matrix, and the consolidation report. Start there to see what is ready and what is blocked. |
 | `.claude/settings.json` | Claude Code permission controls for this project. **Local only, not committed:** by Product Owner instruction it is not to be modified or committed until a security plan has been prepared. |
 
 **Not in this repository:** `01_CANONICAL_PROJECT_DOCS/`, `03_ORIGINAL_SOURCE_MATERIAL/` and `05_ARCHIVE_SUPERSEDED/`, which older documents refer to. Since 10 Dec 2026 the preserved originals (`03_` and `05_`; `01_` never existed in the pack) are in a local archive outside Git. A reference to them is a provenance note, not a broken link inside this repository.

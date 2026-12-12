@@ -77,6 +77,13 @@ Do not rely only on UI visibility. Enforce authorization in server-side applicat
 - Test for cross-tenant access at API, database and storage layers.
 
 > **v0.3 note (28 Nov 2026):** Rule references: `BR-ORG-01`, `BR-ORG-07` (supplier account scoped per tenant, PROPOSED), `BR-ROLE-01`. Tenant structure is OPEN (`BR-ORG-05`, `OI-030`). Supplier identity and verification: `OI-023`. Privileged accounts: `OI-021`.
+>
+> **Note (12 Dec 2026):**
+> - "Tenant structure is OPEN" is out of date. The Organization is the tenant, and several FCPs may belong to one Organization (D-049).
+> - **FCP separation, decided 12 Dec 2026 (principle):** each FCP is a protected boundary inside its Organization, enforced in the database (D-062). Organization-level isolation alone would not stop a user of one FCP from reading another FCP's data. Organization administrators are blocked from FCP procurement data by default (D-063); this adds to the limits in the §2 table. A draft design exists (`PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md`). **Not reviewed, approved or built.** Exceptions and other roles are open.
+> - **FCP staff access, decided 12 Dec 2026 (Compassion/FCP profile):** the PF approves every FCP staff assignment before it takes effect (D-064).
+> - **Current status:** isolation is enforced in application code only. The database-level requirement above is **not met**. This blocks merge of Feature 01 (Product Owner, 10 Dec 2026, `DECISION_LOG.md` §2.7) and pilot deployment (D-051).
+> - Approved principles with open details: password hashing in the application layer (D-053), logout when the audit write fails (D-054), access-denial records (D-055), fail-closed schema drift (D-056), password reset and reseed (D-058).
 
 ## 6. Internal plan prices and confidential data
 
@@ -102,6 +109,8 @@ Audit records should be append-only for ordinary roles and include:
 Corrections must create a new event. Ordinary users must not silently rewrite or delete history.
 
 > **v0.3 note (28 Nov 2026):** Rule references: `BR-AUD-01` to `BR-AUD-03` (CONFIRMED); hash chain and database rights `BR-AUD-04` (PROPOSED); retention `BR-AUD-05`, `OI-011`. Tamper evidence including administrator paths is candidate issue 10 in `OPEN_ISSUES.md` §5 (no ID yet, A-12).
+>
+> **Note (12 Dec 2026):** Only authorized roles may read audit events, and reading them is itself audited (D-057; role matrix OPEN). Truncate guards deter and detect; they are not an absolute boundary (D-059).
 
 ## 8. Files and storage
 
@@ -127,6 +136,8 @@ Corrections must create a new event. Ordinary users must not silently rewrite or
 - AI agents must not deploy, migrate production data, publish tenders, issue supplier communications or perform irreversible actions without explicit human approval.
 
 > **v0.3 note (28 Nov 2026):** Development now uses **one PC** (D-040; supersedes the two-PC plan). Graphify is optional local derived context (D-042). The `PPG_AI_TECHNICAL_VALIDATION_REPORT.md` is evidence only: it does not approve tools or settings and cannot supersede the D-012 research gate (A-16). AI handling of sealed bids: `BR-NR-05`. Data protection: `OI-034`.
+>
+> **Note (12 Dec 2026):** D-050 replaced D-012 on 2 Dec 2026, so the research gate named above no longer applies. The Technical Validation Report is still evidence only (A-16).
 
 ## 10. Operational readiness
 
@@ -139,6 +150,11 @@ Before pilot, define:
 - retention and legal hold;
 - disaster recovery and service continuity;
 - security testing and independent review.
+
+> **Note (12 Dec 2026):**
+> - **None of these items is defined yet for a pilot.** A backup procedure exists for the development repository only (`BACKUP_PROCEDURE.md`). Status, owners and evidence: `06_EXECUTION_READINESS/REQUIREMENTS_COMPLETENESS_MATRIX.md` Part B.
+> - **Independent review has two stages** (Product Owner, 12 Dec 2026, `DECISION_LOG.md` §2.9): Codex reviews the design for development, and an outside specialist reviews before the pilot. No reviewer is engaged.
+> - **Security of offline work also needs a design before any offline feature:** data stored on devices, session lifetime without a connection, lost devices, replay and tampering, and a new authorization check at synchronization. Which confidential records may be stored on a device is **not decided** (candidate 19 in `OPEN_ISSUES.md` §5.1).
 
 ## 11. DAO payment evidence and secure download
 
@@ -194,3 +210,7 @@ Before pilot, define:
 - Recorded `OI-018` as P0 for the sealed-bid module (A-12, A-22).
 - Recorded the single-PC decision D-040 and the evidence-only status of the Technical Validation Report (A-16).
 - No original sentence was changed or removed.
+
+## Notes added 12 December 2026
+
+- Dated notes in §5 (D-049 and the unmet database-level requirement), §7 (D-057, D-059), §9 (D-050) and §10 (status, two-stage review, offline work). No requirement was changed, narrowed or removed.

@@ -93,6 +93,8 @@ These are the currently recorded product-owner clarifications and must still be 
 > - "Accountant performs delivery quality verification together with PD": the meaning is not settled (`BR-DEL-06`, PROPOSED / VALIDATION REQUIRED; `OI-039`). Each records its own decision (`BR-DEL-03` to `BR-DEL-05`).
 > - Other rules: plan `BR-PLAN-02`, `BR-PLAN-04`; Proforma `BR-METH-04`; DAO `BR-FEE-03` to `BR-FEE-07`; minimum bids `BR-MIN-01` to `BR-MIN-04`; award `BR-PF-02`; transport `BR-PUB-02`, `BR-PUB-03`.
 > - These are the Compassion/FCP reference profile, not universal defaults (A-13).
+>
+> **Note (12 Dec 2026):** One bullet above is now wider than the reference profile. The rule that the platform never collects, holds or processes DAO funds applies to **every tenant** (D-048). Conflict K8 is closed (`BUSINESS_RULES.md` §18). The other points listed above are still open.
 
 
 ## 6. AI-agent operating constitution
@@ -160,6 +162,8 @@ The Product Owner approves project-level amendments. Organizational policy amend
 - The Development Environment Blueprint v1.0 governs the engineering workstation and operating process.
 
 > **v0.3 note (28 Nov 2026):** These points are recorded as decisions: product name D-039 (supersedes D-001); one development PC D-040 (supersedes D-013 and v0.2 D-033); Development Environment Blueprint v1.0 D-041; Claude Code primary, Codex review-only by default, Graphify optional local context D-042. The exact PC specifications are still to be verified before installation.
+>
+> **Note (12 Dec 2026):** The PC specifications were verified on 29 Nov 2026 (Gate 0, `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` §2).
 
 ## 11. Status labels (A-07, A-14)
 
@@ -200,6 +204,8 @@ The full entries are in `DECISION_LOG.md`. Product requirements D-043 to D-046 a
 - **D-045** — At opening, suppliers present physical originals; the FCP checks them against the online submission without replacing it. CONFIRMED; POLICY DETAILS OPEN (`OI-104`).
 - **D-046** — The platform compares supplier price with the approved budget and shows the variance to authorized users; the PF advises and works with the FCP on an above-budget decision. CONFIRMED; authority matrix open (`OI-105`, conflict K2).
 
+> **Note (12 Dec 2026):** Decisions recorded after 27 Nov 2026 are D-047 to D-064 (`DECISION_LOG.md` §2.2 to §2.11). They are not repeated here. `DECISION_LOG.md` is their only home.
+
 ---
 
 ## Revision notes (root 0.1 → 0.3, 28 Nov 2026)
@@ -210,3 +216,7 @@ The full entries are in `DECISION_LOG.md`. Product requirements D-043 to D-046 a
 - Renumbered the second "§9" to §10 (A-14).
 - Added dated notes in §1, §4, §5 and §6. Recorded as open: the fee label mismatch, the PF-approval scope difference, and the meaning of "together with PD".
 - No other clause was changed.
+
+## Notes added 12 December 2026
+
+- Dated notes in §5 (D-048, conflict K8), §10 (Gate 0 verification) and §12 (pointer to D-047 to D-064), under the Product Owner's documentation consolidation assignment of 12 Dec 2026. **No clause was changed**, so this is not an amendment under §9.

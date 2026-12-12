@@ -42,3 +42,5 @@ Claude must produce: (a) complete file inventory, (b) source-to-requirement trac
 - The read-only ingestion audit (`CLAUDE_DOCUMENT_INGESTION_PROMPT.md`) is done. The seven core documents are consolidated to v0.3 working copies under approvals A-01 to A-26, pending Codex review (A-19) and Product Owner sign-off.
 - Decision IDs from the 27 Nov root files were renumbered: D-030 to D-037 are now D-039 to D-046. Open Issues OI-027 to OI-032 of 27 Nov are now OI-101 to OI-106. See the mapping appendices in `DECISION_LOG.md` and `OPEN_ISSUES.md`.
 - Coding is still not authorized.
+
+> **Note (12 Dec 2026):** The line above was true on 28 Nov 2026. Since 2 Dec 2026 one feature, Feature 01, has an approved development gate (D-051; synthetic data only, not merged). No other coding is authorized. This folder is the 27 Nov 2026 handoff record. For current status, read `IMPLEMENTATION_ROADMAP.md` and `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`.

@@ -66,7 +66,7 @@ Decision IDs D-023 to D-038 are cited with their **v0.2 (15 Nov 2026) meanings**
 | D-026 | 15 Nov 2026 | One status vocabulary for all documents, mapped to the Master Document tags A/B/C. | PROPOSED | — | PROPOSED | `PROJECT_CONSTITUTION.md` §3. | — |
 | D-027 | 15 Nov 2026 | Correction: the Blueprint and Roadmap said "protect the main branch". GitHub Free does not offer branch protection or rulesets on private repositories (GitHub documentation, checked 15 Nov 2026). Protection is therefore a human rule plus local safeguards (a local pre-push hook and a checklist). | CONFIRMED | — | CONFIRMED (follows D-023) | An upgrade (GitHub Pro or Team) is a separate decision (`OI-040`). | — |
 | D-028 | 15 Nov 2026 | Use **native Windows 11 (PowerShell)** as the default for Claude Code, Codex CLI and Graphify. Use WSL2 only if a tool cannot run natively. | PROPOSED | — | PROPOSED | Decision Record 01 said Windows 11 + WSL2. OpenAI's current Windows documentation recommends native Windows 11 for Codex and treats WSL2 as an alternative. WSL2 also takes a share of the 8 GB RAM. If accepted, this replaces only the WSL2 wording of D-023 (`OI-041`). | Not promoted (A-21). Blueprint v1.0 §5.1 states a similar direction; that does not change this status. |
-| D-029 | 15 Nov 2026 | Each FCP is its own tenant. A PF works through a recorded Oversight Agreement. A supplier has one platform account with tenant-scoped data. | PROPOSED | — | PROPOSED | `BR-ORG-05` to `BR-ORG-07`. Needed before the data model is frozen (`OI-030`). | — |
+| D-029 | 15 Nov 2026 | Each FCP is its own tenant. A PF works through a recorded Oversight Agreement. A supplier has one platform account with tenant-scoped data. | PARTLY SUPERSEDED | — | PROPOSED | `BR-ORG-05` to `BR-ORG-07`. Needed before the data model is frozen (`OI-030`). | **PARTLY SUPERSEDED by D-049** (2 Dec 2026; status recorded 12 Dec 2026, §2.10). Scope superseded: the first sentence only. Remaining part: **PROPOSED** — the PF Oversight Agreement and the supplier platform account. Not promoted. |
 | D-030 | 15 Nov 2026 | "Accountant together with PD" for delivery means they may inspect together, but each makes and records a separate decision. | PROPOSED | VALIDATION REQUIRED | PROPOSED / VALIDATION REQUIRED | `BR-DEL-06` (`OI-039`). | — |
 | D-031 | 15 Nov 2026 | Method bands must be complete (no gaps, no overlaps, boundaries stated). The earlier direct-purchase notes have a gap (RWF 100,001–100,999) and an overlap (RWF 1,000,000). | PROPOSED | — | PROPOSED | `BR-ORG-08`, `BR-METH-02` (`OI-001`). | — |
 | D-032 | 15 Nov 2026 | Before installing Graphify: check the package and its publisher from the project's own page, pin the version, and review every file the install changes. | PROPOSED | — | PROPOSED | The pack's links use different domain spellings. Many look-alike packages exist. The install can edit `CLAUDE.md` and agent settings (`OI-043`). | This is **v0.2 D-032** (Graphify install checks). It is not D-041 (former root D-032). Not promoted (A-21). |
@@ -133,7 +133,7 @@ Each row separates three things:
 
 - **CONFIRMED: the agreed principle only.** Decision Status CONFIRMED (`PROJECT_CONSTITUTION.md` §11.1) applies only to the principle the Product Owner agreed on 6 Dec 2026, as stated in the row. "Recorded as" gives the basis of that agreement.
 - **OPEN: unresolved details.** Implementation and technical details that a row lists as OPEN, or as still needing definition or review, are not approved. An agreed principle is not final approval of any complete design or mechanism. The qualifications (VALIDATION REQUIRED, POLICY DETAILS OPEN) mark this.
-- **NOT APPROVED: proposals.** PostgreSQL and row-level security remain unapproved proposals. The draft ADR is DRAFT / NOT APPROVED, and its §2 list labelled "APPROVED DIRECTION" has no traceable Product Owner approval. No row approves PostgreSQL, row-level security or any part of the draft ADR beyond the principle the row states.
+- **NOT APPROVED by this section.** The draft ADR is DRAFT / NOT APPROVED. No row approves PostgreSQL, row-level security or any part of the draft ADR beyond the principle the row states. The Product Owner approved the draft's §2 list labelled "APPROVED DIRECTION" on 2 Dec 2026, as a direction for further documentation and review only. Since 12 Dec 2026, PostgreSQL with one shared schema and row-level security is the preferred design basis for continued technical design; this is not final architecture adoption (D-060, §2.9). *(Corrected 12 Dec 2026: this bullet wrongly said the list had no traceable Product Owner approval.)*
 
 Also:
 
@@ -143,7 +143,7 @@ Also:
 | ID | Date | Decision / direction | Decision Status | Qualification | Recorded as | Rationale and impact | Supersession and links |
 |---|---|---|---|---|---|---|---|
 | D-052 (ADR D1) | 6 Dec 2026 | Organization display names are globally unique across PPG; uniqueness is case-insensitive; names are normalized by trimming leading and trailing spaces and collapsing repeated internal spaces; the immutable `organization_id` UUID is the organization's identity. | CONFIRMED | POLICY DETAILS OPEN | PO AGREED (6 Dec 2026) | **CONFIRMED:** the uniqueness, case-insensitivity, normalization and identity rules stated here. **Still OPEN:** whether a name can be reused after an organization is disabled or soft-deleted. Not implemented or tested. | ADR §2a, §12 step 3, §19 D1 |
-| D-053 (ADR D2) | 6 Dec 2026 | Password hashing and verification take place in the application layer, not inside PostgreSQL (the draft ADR's candidate database, which is not approved). Database-side `pgcrypto`/`crypt`, bcrypt or SHA-crypt verification is not part of this principle. Argon2id is a candidate, not a selected algorithm. | CONFIRMED | VALIDATION REQUIRED | PO AGREED IN PRINCIPLE (6 Dec 2026) | **CONFIRMED for the principle only:** password hashing and verification in the application layer, not in the database. This is **NOT final approval** of the complete password-verification architecture. **NOT APPROVED:** PostgreSQL; database-side password verification. **Still OPEN, for the independent security review:** the algorithm, work factor, configuration, password-length/input policy, upgrade strategy and related operational controls, and the resulting login redesign (ADR §6.2). Not implemented or tested. | Differs from item 4 of the draft ADR's §2 list ("password verification inside PostgreSQL"). That list is labelled "APPROVED DIRECTION" in the draft, but no traceable Product Owner approval of it has been found, so it is treated as unapproved. ADR §2, §2a, §6, T5, T26, §19 D2 |
+| D-053 (ADR D2) | 6 Dec 2026 | Password hashing and verification take place in the application layer, not inside PostgreSQL (the draft ADR's candidate database, which is not approved). Database-side `pgcrypto`/`crypt`, bcrypt or SHA-crypt verification is not part of this principle. Argon2id is a candidate, not a selected algorithm. | CONFIRMED | VALIDATION REQUIRED | PO AGREED IN PRINCIPLE (6 Dec 2026) | **CONFIRMED for the principle only:** password hashing and verification in the application layer, not in the database. This is **NOT final approval** of the complete password-verification architecture. **NOT APPROVED:** PostgreSQL; database-side password verification. **Still OPEN, for the independent security review:** the algorithm, work factor, configuration, password-length/input policy, upgrade strategy and related operational controls, and the resulting login redesign (ADR §6.2). Not implemented or tested. | Differs from item 4 of the draft ADR's §2 list ("password verification inside PostgreSQL"). The Product Owner approved that list on 2 Dec 2026 as a direction for further documentation and review only, with item 4 "subject to security review"; this later principle replaces item 4 (corrected 12 Dec 2026, §2.9). ADR §2, §2a, §6, T5, T26, §19 D2 |
 | D-054 (ADR D3) | 6 Dec 2026 | When the normal audit write fails during logout (option B): revoke the server-side session anyway; make a separate attempt to record the operational/security logging failure through an appropriate secure mechanism; monitor and investigate the failure; inform the user that the session was terminated but the normal logout audit record could not be saved; never falsely report that the normal audit record was written. | CONFIRMED | VALIDATION REQUIRED | PO AGREED: OPTION B (6 Dec 2026) | **CONFIRMED:** option B, as stated here. Not final approval of the failure-logging mechanism. **Still needs technical definition and review:** the failure-logging mechanism's reliability, access controls, integrity, retention and monitoring. Not implemented or tested. | ADR §7.5, T14, T16, T23, §12, §16, §19 D3 |
 | D-055 (ADR D4) | 6 Dec 2026 | Record relevant authorization denials with appropriate fields, including actor, action, resource reference, timestamp and a standardized denial reason where available. Never record raw caller-supplied text, passwords, tokens, secrets or unnecessary sensitive information. Protect denial records through appropriate access controls. | CONFIRMED | POLICY DETAILS OPEN | PO AGREED PRINCIPLE (6 Dec 2026) | **CONFIRMED for the principle only:** the denial-recording principle stated here. Not final approval of its implementation. **Still OPEN:** retention details, monitoring arrangements, flood controls and thresholds (ADR D5), and other undecided implementation details. Not implemented or tested. | ADR §8.1, T15, T23, §12, §16, §19 D4. Retention relates to `OI-011` |
 | D-056 (ADR D12) | 6 Dec 2026 | When the approved database schema or protected structure deviates from its approved state, the drift check fails closed: stop affected operations, do not report the system as healthy, and require the approved resolution process before affected operations resume. A temporary internet or network outage is not automatically schema drift; offline operation and synchronization are separate product requirements. | CONFIRMED | — | PO AGREED (6 Dec 2026) | **CONFIRMED:** the fail-closed behaviour stated here. The drift check's design remains PROPOSED in the ADR. Not implemented or tested. | ADR §8.4, T22, §19 D12 |
@@ -190,6 +190,127 @@ On 11 Dec 2026 the Product Owner gave final approval to the assignment of Decisi
 
 **Events of 10 Dec 2026 keep their date.** The instruction to assign the IDs subject to verification and review, the check that the IDs were unused and unreserved, and the clarification of §2.6 took place on 10 Dec 2026 (§2.7 and the change log at the end of this document).
 
+### 2.9 `OI-017` preferred design basis for continued technical design, and planning approvals (12 December 2026)
+
+| ID | Date | Decision / direction | Decision Status | Qualification | Recorded as | Rationale and impact | Supersession and links |
+|---|---|---|---|---|---|---|---|
+| D-060 | 12 Dec 2026 | PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design of database-enforced tenant isolation under `OI-017`. The Organization is the tenant (D-049). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment. `OI-017` stays OPEN. | CONFIRMED | VALIDATION REQUIRED | CONFIRMED (Product Owner, 12 Dec 2026: preferred design basis for continued technical design) | `SECURITY_GOVERNANCE.md` §5 and `BR-ROLE-01` require the database itself to enforce isolation, which SQLite cannot do (Codex High finding). No isolation behaviour has been tested on a running PostgreSQL server. | Follows the 2 Dec 2026 direction below. Draft ADR §2, §4. Impacts `SYSTEM_ARCHITECTURE.md` §4 (database candidate) |
+
+**Planning approvals given the same day (substance; no Decision ID):**
+
+| Subject | Product Owner approval |
+|---|---|
+| Local trial before final ADR approval | Approved in principle: a small local trial with synthetic data only, to produce the evidence that some open decisions need (ADR D8 and D18). The exact version, installation method and tests are to be presented first. Installation needs a separate approval. |
+| Security review (ADR D14) | Two stages: Codex reviews the design for development; an outside specialist reviews before the pilot. No reviewer is engaged and no spending is approved. |
+| Decision package recommendations for ADR D2 and D5 to D11 | Used as planning assumptions only. These items stay OPEN until tested and decided. |
+
+**Correction: the 2 December 2026 direction.** Records written on 10 Dec 2026 said that the draft ADR's "APPROVED DIRECTION" list had no traceable Product Owner approval. That was wrong: the earlier session records had not been searched. The local Claude Code session record of 2 Dec 2026 shows that the Product Owner:
+
+- accepted PostgreSQL with one shared schema and row-level security "as the preferred architecture direction", as "approval to continue technical design only" and not approval to install or implement (22:28 local time);
+- approved the 11 points "for further documentation and review" (22:33 local time).
+
+It was an approval of a design direction, not of adoption, installation or the draft ADR. The 10 and 11 Dec 2026 statements in §2.7 and §2.8 that PostgreSQL and row-level security were unapproved are kept as the record of those dates; D-060 now states the position.
+
+### 2.10 Records added in the documentation consolidation (12 December 2026; includes D-061)
+
+The Product Owner's assignment of 12 Dec 2026 ("Final documentation consolidation, governance alignment & execution readiness") authorizes documentation corrections. It does not authorize implementation, installation, architecture approval, commits or deployment. This section approves nothing new. Its one entry, D-061, records an existing requirement.
+
+**A. Offline work: an established requirement that was never recorded here.** In the local session record of 30 Nov 2026, the Product Owner stated:
+
+> "PPG must support appropriate work during intermittent network outages, with safe synchronization when connectivity returns."
+
+The Product Owner called it an existing product requirement, not a new optional feature, and asked that its existence not be put to them for approval again.
+
+- **Established:** the requirement itself.
+- **Not decided:** which workflows work offline, data integrity, conflict resolution, security and synchronization boundaries, which confidential records may be on devices, and whether opening records captured offline count as evidence. See candidate 19 in `OPEN_ISSUES.md` §5.1.
+- **Now recorded in:** `PRODUCT_VISION.md` §5.3, `SYSTEM_ARCHITECTURE.md` §9, `SECURITY_GOVERNANCE.md` §10, `IMPLEMENTATION_ROADMAP.md` Phase 3.
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-061 | 30 Nov 2026 | PPG must support appropriate work during intermittent network outages, with safe synchronization when connectivity returns. | CONFIRMED | The requirement only. Scope and design are open |
+
+The ID was assigned on 12 Dec 2026 with the approval recorded in §2.11.
+
+**B. Follow-up actions now done.** D-048, D-049 and D-050 list documentation follow-ups marked "not yet done". Their approved text is unchanged.
+
+| Entry | Follow-up | Done on 12 Dec 2026 in |
+|---|---|---|
+| D-048 | Align `BR-FEE-04`, `BR-NR-02` and K8 | `BUSINESS_RULES.md` (K8 closed); note in `PROJECT_CONSTITUTION.md` §5 |
+| D-049 | Mark D-029 PARTLY SUPERSEDED; align `BR-ORG-05`; update `OI-030` | §2 and §3 of this log; `BUSINESS_RULES.md`; `OPEN_ISSUES.md` (`OI-030` not closed) |
+| D-050 | Align the Roadmap, Architecture §10, Blueprint Gate 7 and Security §9 | Dated notes in all four files |
+
+The D-049 and D-050 follow-ups ask for separate Product Owner approval. These edits rely on the 12 Dec 2026 assignment and wait for the Product Owner's review.
+
+**C. Discrepancy in D-051, for the Product Owner.** D-051 says: "No earlier recorded authorization exists." The local session record of 30 Nov 2026 (22:58 local time) contains this Product Owner instruction: "You are authorized by the Product Owner to begin implementation of the first working PPG feature." It also says to proceed "despite the previous D-012 pause".
+
+- D-051's approved text is **not changed**.
+- The instruction came before the first Feature 01 commit (`7ffc8bb`, 23:11 local time the same day).
+- Whether D-051 should be corrected, or its sentence means only "no recorded feature-gate approval", is for the Product Owner to say. This joins the open D-051 wording question in §2.7.
+
+### 2.11 Separation between FCPs inside one Organization (Product Owner, 12 December 2026)
+
+**Question put to the Product Owner:** "Should each FCP be a protected boundary inside its Organization, enforced in the database, as I recommend?"
+**Answer:** "Yes, separate FCPs"
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-062 | 12 Dec 2026 | Each FCP is a protected boundary inside its Organization, and the database enforces that boundary. | CONFIRMED | Principle only. Design and access details are open |
+
+**IDs (D-061 to D-064):** on 12 Dec 2026 the Product Owner was asked "Should I assign D-061 to D-064 to these four records?" and answered "Yes, assign the IDs". The approval covers ID assignment only; no decision wording, status or scope changed. The next unused ID is D-065.
+
+**Effect**
+- Settles the point that D-049 left undecided. D-049 is unchanged: the Organization is still the tenant, and FCPs are not separate tenants.
+- Belonging to an Organization does not, by itself, give access to the data of every FCP in it.
+- The `OI-017` draft must add this boundary to its keys, row policies and tests.
+
+**Follow-up decision, same day**
+
+**Question:** "Should Organization administrators be blocked from FCP procurement data by default?"
+**Answer:** "Yes, block by default"
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-063 | 12 Dec 2026 | Organization administrators are blocked from FCP procurement data by default. | CONFIRMED | Principle only. Whether and how an exception may be granted is open |
+
+The recommendation shown with the question was that an Organization administrator manages accounts and FCP records, but sees no FCP's prices, bids or plans without a separate, recorded role. The Product Owner's answer covers the default block. The exception role is not designed or approved.
+
+**Second follow-up decision, same day**
+
+**Question:** "Should the PF approve every FCP staff assignment before it takes effect?" It was asked for the Compassion/FCP profile.
+**Answer:** "Yes, PF approves"
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-064 | 12 Dec 2026 | In the Compassion/FCP profile, the PF approves every FCP staff assignment before it takes effect. | CONFIRMED | Compassion/FCP profile only; not a universal rule |
+
+- It confirms the Product Owner's earlier comment in the Supplier Anonymity note §6, which no rule had recorded.
+- **Not decided:** who approves when the PF is absent (candidate 21), who approves the PF's own access, whether removing a person also needs approval, and how the first users of a new FCP are set up.
+- No Business Rule ID was added. Adding one needs Product Owner approval.
+
+**Not decided**
+1. Which other Organization-level roles may see several FCPs, and who may grant an exception to the administrator block, for what reason and for how long.
+2. How a PF gets access to an assigned cluster (`BR-ORG-06`, `OI-029`, `OI-103`).
+3. Whether users of one FCP may see the names of the other FCPs. Feature 01 shows the whole FCP list to every member of the Organization.
+4. Which data belongs to the Organization and which to one FCP (for example suppliers and policy profiles).
+5. Which body is "the Organization" in the pilot.
+
+**Not authorized by this decision:** installation, code changes, merge, deployment, or final approval of the ADR.
+
+### 2.12 Documentation Phase closed; working baseline accepted (Product Owner, 12 December 2026)
+
+**Question:** "Do you approve A1 to A3: the local commit, the working baseline, and preparing the trial plan?" (`06_EXECUTION_READINESS/CONSOLIDATION_REPORT_2026-12-12.md` §6)
+**Answer:** "Yes, accept baseline"
+
+| Action | Effect |
+|---|---|
+| A1 | One local commit of the consolidated documentation. No push or merge. A new encrypted backup follows; the Product Owner enters the password |
+| A2 | The documents are the **working baseline for execution**. This is not the formal v0.3 sign-off: the Codex review (A-19) comes first, early in execution |
+| A3 | Claude prepares the `OI-017` local trial plan. The plan installs nothing |
+
+**Not authorized:** PostgreSQL download or installation, running the trial, final ADR approval, code changes, new packages, Feature 02, push, merge, deployment, real data.
+
+No Decision ID is assigned to this record. The next unused ID is D-065.
+
 ---
 
 ## 3. Supersession record
@@ -203,6 +324,7 @@ On 11 Dec 2026 the Product Owner gave final approval to the assignment of Decisi
 | D-016 | D-040, D-042 | Partial — only generating Graphify separately on two PCs. Local MCP evaluation context kept. | PARTLY SUPERSEDED; remaining part CONFIRMED | A-06, A-07 clarification |
 | v0.2 D-037 | D-039 | Partial — only the FCP product-name portion. The Master Document proposal is kept. | PARTLY SUPERSEDED; remaining part PROPOSED | A-06, A-07 clarification |
 | D-012 | D-050 | Full — research gate before coding and final architecture decisions | SUPERSEDED | Product Owner, 2 Dec 2026 (D-050) |
+| D-029 | D-049 | Partial — only the first sentence ("Each FCP is its own tenant"). The PF Oversight Agreement and the supplier platform account are kept. | PARTLY SUPERSEDED; remaining part PROPOSED | Product Owner, 2 Dec 2026 (D-049); recorded 12 Dec 2026 (§2.10) |
 
 The root 27 Nov edition recorded: "Any prior decision requiring synchronization across two development PCs is SUPERSEDED by D-031" and "Earlier product identity “FCP Procurement Governance” is SUPERSEDED by D-030". Under A-03 those references read **D-040** and **D-039**. Historical versions remain in the archive for traceability and must not be treated as current instructions.
 
@@ -315,6 +437,11 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-057 | — | — | — | Only authorized roles read audit events; reading is auditable; least privilege (principle; matrix OPEN). | Added 6 Dec 2026 (§2.6, ADR D15); ID assigned 11 Dec 2026 |
 | D-058 | — | — | — | Reseeding base/reference data is a controlled process that never resets or deletes existing users' passwords; individual password resets use a separate controlled, auditable process (principle; no implementation change authorized). | Added 6 Dec 2026 (§2.6, ADR D16); ID assigned 11 Dec 2026 |
 | D-059 | — | — | — | Truncate guards are deterrence and detection, not an absolute security boundary. | Added 6 Dec 2026 (§2.6, ADR D17); ID assigned 11 Dec 2026 |
+| D-060 | — | — | — | PostgreSQL with one shared schema and forced row-level security is the preferred design basis for continued technical design of tenant isolation under `OI-017`; not final architecture adoption, and no ADR, installation, implementation, merge or deployment approval. | Added 12 Dec 2026 (§2.9) |
+| D-061 | — | — | — | PPG supports appropriate work during network outages, with safe synchronization (requirement only; scope and design OPEN). | Stated 30 Nov 2026; added 12 Dec 2026 (§2.10) |
+| D-062 | — | — | — | Each FCP is a protected boundary inside its Organization, enforced in the database (principle only). | Added 12 Dec 2026 (§2.11) |
+| D-063 | — | — | — | Organization administrators are blocked from FCP procurement data by default (principle only). | Added 12 Dec 2026 (§2.11) |
+| D-064 | — | — | — | The PF approves every FCP staff assignment before it takes effect (Compassion/FCP profile only). | Added 12 Dec 2026 (§2.11) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -408,6 +535,11 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
   - The 6 Dec 2026 bullet and the earlier 10 Dec 2026 bullet above describe the IDs as "Pending". They are kept as history.
 - 11 Dec 2026: added §2.8, recording the Product Owner's final approval of the D-052 to D-059 assignment. One sentence in §2.7's introduction, which implied that the approval was given on 10 Dec 2026, now points to §2.8, as do the two references to the approval (§2.6 and the entry above). No decision wording or status was changed.
 - 11 Dec 2026: clarified D-058 after the Product Owner confirmed that removing `--reset-passwords` is still the agreed outcome and that the code change needs separate approval. The decision's meaning, status and approval basis are unchanged. Also corrected the 10 Dec 2026 statement that the earlier §2.6 text remains in Git history.
+- 12 Dec 2026: added §2.9 with D-060 (preferred design basis for continued technical design, not final architecture adoption; wording approved by the Product Owner), its Appendix A row, and three planning approvals without IDs. Corrected the statement that the draft ADR's "APPROVED DIRECTION" list had no traceable Product Owner approval, in the §2.6 introduction, the links cell of D-053 and the status notes of the six `OI-017` draft files. No decision wording or status of D-052 to D-059 was changed.
+- 12 Dec 2026: added §2.10 (offline requirement, completed follow-ups, D-051 discrepancy). Recorded D-029 as PARTLY SUPERSEDED by D-049 in §2 and §3, as D-049 itself calls for. No new Decision ID. The wording of every decision is unchanged.
+- 12 Dec 2026: added §2.11, the Product Owner's decisions to separate FCPs inside one Organization and to block Organization administrators from FCP procurement data by default, and that the PF approves FCP staff assignments in the Compassion/FCP profile.
+- 12 Dec 2026: assigned D-061 (§2.10) and D-062 to D-064 (§2.11) with Product Owner approval. ID assignment only.
+- 12 Dec 2026: added §2.12 (Documentation Phase closed, working baseline accepted). D-049 is unchanged.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

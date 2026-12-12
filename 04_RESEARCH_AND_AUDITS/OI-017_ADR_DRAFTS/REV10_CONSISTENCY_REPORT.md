@@ -2,9 +2,10 @@
 
 > **Status note (10 Dec 2026, Product Owner instruction).** This is an unapproved draft document. Apart from the eight agreed principles noted below, nothing in it is an approved decision.
 >
-> - The "APPROVED DIRECTION" list (§2 of the draft ADR) has no traceable Product Owner approval and is treated as unapproved. PostgreSQL and row-level security remain unapproved proposals.
+> - The "APPROVED DIRECTION" list (§2 of the draft ADR) was approved by the Product Owner on 2 Dec 2026 as a direction for further documentation and review only, not for installation or implementation (corrected 12 Dec 2026: this note wrongly said that no traceable approval existed). Item 4 was later replaced by D-053. Since 12 Dec 2026, PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment.
 > - The eight items labelled "PO AGREED" (D1, D2, D3, D4, D12, D15, D16, D17): only the principle the Product Owner agreed on 6 Dec 2026 is CONFIRMED (`DECISION_LOG.md` §2.6). Their unresolved implementation and technical details stay OPEN. None of them is final approval of a complete design, and none approves PostgreSQL or this draft. Since 11 Dec 2026 they are recorded as D-052 to D-059. Statements below that these items have no Decision Log IDs are out of date.
 > - `OI-017` stays OPEN. The text below is unchanged.
+> - "Git state" below describes 6 Dec 2026. The folder was committed locally in `a8f9c47` on 12 Dec 2026.
 
 This is a desk check of `PPG_OI-017_ADR_rev10_DRAFT.md`: a reading of the document against itself and against the PostgreSQL 16 documentation. **It isn't a test result. No PostgreSQL behaviour has been observed.**
 
@@ -61,7 +62,7 @@ Checked against the current file text, not against earlier reports:
     - the unchanged Revision 9 copy
 
     These are documentation-only additions and aren't yet listed in the document register.
-  - **Revision 9 fingerprint (corrected 12 Dec 2026):** before the 10 Dec 2026 status note was added, SHA-256 `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE` was recorded for both the source copy and the project copy `PPG_OI-017_ADR_rev9_DRAFT.md`. The current project copy, with that status note, is `51C95B5C0E653C68883100AB64922AEDEAD905A6863DADDF62F4D0FA7A07B119`. The status note is the only difference.
+  - **Revision 9 fingerprint (corrected 12 Dec 2026):** before the 10 Dec 2026 status note was added, SHA-256 `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE` was recorded for both the source copy and the project copy `PPG_OI-017_ADR_rev9_DRAFT.md`. The current project copy, with that status note as corrected on 12 Dec 2026, is `6C6FD6EE21B01306395AB953565252C36EA0453DF63EAA5120A6C541846248F9`. The status note is the only difference.
   - **Not modified:** no pre-existing application code, tests, database, configuration or implementation files.
   - **Git state:** `git status` shows the new folder as untracked (uncommitted). Its other entries (modified and untracked files) are the same as at the start of the session and weren't caused by this work. Nothing was staged or committed.
   - **Not performed:** no SQL, tests, installation, migrations, commits, merges, pushes or deployments.
@@ -83,7 +84,7 @@ Checked against the edited file text. **This is a reading, not a test. Nothing w
 | Cross-references | §17 blocker 3 is resolved by D2 and points to D11. §18 items 23–25 are revised with numbering kept. T26 labels (d1)–(d4) are kept, so §18 item 55 still resolves |
 | Companion files | `REV10_OPEN_ITEMS.md`, `REV9_TO_REV10_CHANGELOG.md` and `DECISION_LOG.md` §2.6 agree with the ADR on every status above |
 | Other governance documents searched | `SECURITY_GOVERNANCE.md`, `SYSTEM_ARCHITECTURE.md`, `BUSINESS_RULES.md`, `OPEN_ISSUES.md`, `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` and `IMPLEMENTATION_ROADMAP.md` contain no statement that passwords are verified in the database, and nothing contradicting D1, D3, D4, D12, D15, D16 or D17. `BR-ROLE-05` stays PROPOSED and is consistent with D15's principle. None of these files was edited (D-047 doesn't permit editing them under the general authorization) |
-| Revision 9 | Unchanged at the time of this check; SHA-256 `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE`, recorded before the 10 Dec 2026 status note was added. The current file, with that status note, is `51C95B5C0E653C68883100AB64922AEDEAD905A6863DADDF62F4D0FA7A07B119` (corrected 12 Dec 2026) |
+| Revision 9 | Unchanged at the time of this check; SHA-256 `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE`, recorded before the 10 Dec 2026 status note was added. The current file, with that status note as corrected on 12 Dec 2026, is `6C6FD6EE21B01306395AB953565252C36EA0453DF63EAA5120A6C541846248F9` (corrected 12 Dec 2026) |
 
 **Recorded, not resolved:**
 - **Decision Log IDs:** `DECISION_LOG.md` §2.6 entries have no Decision Log IDs. §6 requires them, but you said not to invent IDs. Assigning them needs your approval.

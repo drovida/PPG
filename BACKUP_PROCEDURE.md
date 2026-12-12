@@ -46,6 +46,10 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 
 Also on 2026-11-28: a restore test by cloning from GitHub passed (same commit and tree; the 24 source documents match `PPG_Working`).
 
+> **Gap (checked 12 Dec 2026):** No repository backup is recorded, and none exists in `C:\Users\HP\Projects\ppg-backups`, after 29 Nov 2026. The weekly backup is therefore overdue. GitHub has only `main` at `da2dac4`. All of Feature 01, commit `a8f9c47` and the uncommitted documents exist **only on this PC**. A Git bundle holds commits only, so uncommitted files need a commit or a separate encrypted copy.
+>
+> The folder also holds `ppg-historical-source-archive-2026-12-10.7z` (SHA-256 `9d551e22538a015299ebe03b225cc8bc912cdc0e00f442eeffcb01aaa34e0356`). It contains the historical source documents, not the repository.
+
 ## Never
 
 - Never back up `.env` files, credentials, real supplier records, bids, payment proofs or production data.

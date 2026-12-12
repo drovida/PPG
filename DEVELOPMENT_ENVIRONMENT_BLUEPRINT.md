@@ -91,6 +91,8 @@ The following order governs project interpretation:
 6. `IMPLEMENTATION_ROADMAP.md` and approved task specifications.
 7. Code, tests, generated plans, Graphify output, agent notes, and chat history.
 
+> **Correction (12 Dec 2026):** This order differs from the approved authority order in `PROJECT_CONSTITUTION.md` §1 (A-13, 28 Nov 2026), which governs. There, CONFIRMED entries in `DECISION_LOG.md` rank **above** `BUSINESS_RULES.md`, `SECURITY_GOVERNANCE.md` and `SYSTEM_ARCHITECTURE.md`. The list above is kept as history. Do not use it to settle a conflict.
+
 If two sources conflict, stop the affected work, quote the exact sections, describe the consequence, and request a human decision. Never infer that a later file date alone makes its contents authoritative. Never turn a `PROPOSED`, `OPEN`, `INITIAL PROFILE`, or `VALIDATION REQUIRED` item into a hard-coded rule without approval.
 
 ## 5. Single-PC workstation policy
@@ -244,6 +246,8 @@ Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cos
 
 **Gate 1 — Project repository:** create private Git repository; establish initial commit and backup; verify restore path.
 
+> **Evidence (12 Dec 2026): PARTLY COMPLETE.** Private repository, first commits, two encrypted backups and two passed restore tests exist (`BACKUP_PROCEDURE.md`, 28 and 29 Nov 2026). **Open:** repository ownership, collaborators and MFA are not verified. The repository is under the account `AI-Wardrobe-coder`, which the Product Owner said is not to be treated as an approved organizational owner (30 Nov 2026). The weekly backup is overdue.
+
 **Gate 2 — Beginner-friendly agent access:** install/open Claude Code through the simplest supported GUI or guided native installer; sign in; verify model and usage status. Introduce PowerShell only with guided explanation.
 
 > **Status: PARTLY COMPLETE (29 Nov 2026).** Installed, signed in, model and usage status checked; results in §2. Open: permission scope needs Product Owner review.
@@ -252,29 +256,43 @@ Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cos
 
 **Gate 3 — Codex reviewer:** install/sign in; configure review-only defaults; test on a harmless documentation diff.
 
+> **Evidence (12 Dec 2026): PARTLY COMPLETE.** Codex CLI 0.173.0 reviewed Feature 01 in a read-only sandbox on 2 Dec 2026 (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_FEATURE01_2026-12-02.md`). **Open:** the documentation-diff test, the v0.3 document review (A-19), and review of commits `c5472b2` and `64bb570`.
+
 **Gate 4 — Documentation baseline:** place the complete PPG source pack in the repository; create document register, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`; run read-only completeness and contradiction audit.
+
+> **Evidence (12 Dec 2026): PARTLY COMPLETE.** The registers, agent files and v0.3 documents exist. A completeness and contradiction review was made on 12 Dec 2026 (`06_EXECUTION_READINESS/`). **Open:** independent review (A-19) and Product Owner sign-off. Original source files are kept outside Git on purpose (`README.md`).
 
 **Gate 5 — Graphify pilot:** verify source/license and local-only behavior; index only the documentation/code sandbox; measure resource use; keep disabled if performance or privacy is unsatisfactory.
 
+> **Status (12 Dec 2026): NOT STARTED.** Graphify is optional (D-042), so this gate blocks nothing.
+
 **Gate 6 — Quality/security foundation:** establish lint, typecheck, test framework, secret scanning, dependency review, backup/restore and human approval rules.
 
+> **Evidence (12 Dec 2026): PARTLY COMPLETE.** Present: tests and the local quality gate (`node --run check`), the pre-push hook, `MERGE_CHECKLIST.md` and the backup procedure. **Missing:** lint, type checking, CI, secret scanning and dependency review. `app/README.md` mentions "Gate 6b", which this Blueprint does not define; splitting Gate 6 was a proposal that was never approved.
+
 **Gate 7 — Architecture approval:** resolve blocking policy and architecture issues; complete competitor/product research required by the roadmap; obtain explicit Product Owner approval before production feature coding.
+
+> **Status (12 Dec 2026): NOT COMPLETE.** Competitor research is no longer part of this gate (D-050). Architecture approval is still needed: `OI-017` is OPEN. Feature 01 was approved as pilot development only (D-051). That did not complete this gate.
+
+> **Other gates.** The gates above cover the engineering environment. Gates for requirements, architecture, security, pilot and deployment are in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`, which shows how the two sets connect.
 
 ## 16. Definition of environment readiness
 
 The environment is ready only when:
 - [x] Exact PC hardware/OS facts are recorded. *(Gate 0, 29 Nov 2026; see §2.)*
 - [ ] Private repository ownership and access are verified.
-- [ ] Initial commit and independent encrypted backup exist.
-- [ ] A restore test has succeeded.
-- [ ] Claude Code can read project instructions and operate within scoped permissions.
-- [ ] Codex can review a diff without modifying it by default.
-- [ ] The complete document inventory and file-presence audit pass.
-- [ ] PPG project name and authority hierarchy are consistent.
-- [ ] Open policy/security blockers are visible and not silently implemented.
-- [ ] Secrets and real procurement data are excluded from prompts, Git, Graphify and test fixtures.
-- [ ] Required checks run successfully on the actual PC.
+- [x] Initial commit and independent encrypted backup exist. *(28 and 29 Nov 2026, `BACKUP_PROCEDURE.md`. No repository backup since then.)*
+- [x] A restore test has succeeded. *(28 and 29 Nov 2026, `BACKUP_PROCEDURE.md`.)*
+- [ ] Claude Code can read project instructions and operate within scoped permissions. *(Reads instructions: yes. Permission scope: waiting for Product Owner review.)*
+- [ ] Codex can review a diff without modifying it by default. *(Used read-only once, 2 Dec 2026. Gate 3 test not done.)*
+- [ ] The complete document inventory and file-presence audit pass. *(Prepared 12 Dec 2026; waiting for review.)*
+- [ ] PPG project name and authority hierarchy are consistent. *(Corrected 12 Dec 2026; waiting for review.)*
+- [ ] Open policy/security blockers are visible and not silently implemented. *(Listed 12 Dec 2026; waiting for review.)*
+- [ ] Secrets and real procurement data are excluded from prompts, Git, Graphify and test fixtures. *(Rules and `.gitignore` exist. No secret scan has been run.)*
+- [ ] Required checks run successfully on the actual PC. *(`node --run check` passed, 108 of 108, on 10 Dec 2026. Lint, type checking and scanning do not exist yet.)*
 - [ ] Product Owner approves the next implementation gate.
+
+*Ticks and notes of 12 Dec 2026 record existing evidence only. They approve nothing.*
 
 ## 17. Official references to re-check at setup
 

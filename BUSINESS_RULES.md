@@ -34,6 +34,9 @@ Status: Mixed. Confirmed product-owner rules, initial-profile settings, proposal
 - `BR-ORG-03` **CONFIRMED.** Policy profiles are versioned. Each procurement keeps the policy version it started under.
 - `BR-ORG-04` **CONFIRMED.** A later policy update never silently changes an active or completed procurement.
 - `BR-ORG-05` **PROPOSED.** Each FCP is its own tenant (own bank account, PD, Accountant, budget). A tenant may have organizational units. Confirm in `OI-030`.
+  - **First sentence replaced by D-049 (CONFIRMED, 2 Dec 2026); noted 12 Dec 2026.** The Organization is the tenant, and several FCPs may belong to one Organization. Do not use "each FCP is its own tenant". The recorded wording and label are kept as history.
+  - **Decided 12 Dec 2026 (principle):** each FCP is a protected boundary inside its Organization, enforced in the database (D-062). Organization administrators are blocked from FCP procurement data by default (D-063).
+  - **Still OPEN:** which other roles may see several FCPs, and the other details in §2.11 (`OI-030`; candidate 18 in `OPEN_ISSUES.md` §5.1). Where other rules say "FCP tenant" (for example `BR-ROLE-04`), read "FCP".
 - `BR-ORG-06` **PROPOSED.** A PF belongs to an oversight organization, not to the FCP. A PF can act on an FCP's procurement only through a recorded **Oversight Agreement** that lists the PF users, the FCPs and the exact permissions. Every use is audited. Agreement form: `OI-029`.
 - `BR-ORG-07` **PROPOSED.** A supplier has one platform-level account. The supplier's documents, fees, bids and status are scoped to each tenant. One tenant cannot see a supplier's activity with another tenant.
 - `BR-ORG-08` **PROPOSED.** A policy profile cannot be activated unless its method bands are complete: no gaps, no overlaps, and every boundary stated as inclusive or exclusive. The system shows the exact error.
@@ -85,7 +88,7 @@ Status: Mixed. Confirmed product-owner rules, initial-profile settings, proposal
 - `BR-FEE-03` **CONFIRMED.** The supplier pays the Tender DAO fee directly to the FCP bank account, not to the platform.
   - Addendum note (§14.2, 27 Nov 2026, label CONFIRMED): Adds: the payment uses the FCP-approved payment channel. Channels stay OPEN (`BR-FEE-10`).
 - `BR-FEE-04` **CONFIRMED.** The platform never collects, holds, escrows or processes DAO funds.
-  - **Effective status: OPEN** for scope: all tenants, or the current FCP profile only — conflict **K8** (§18). Recorded label kept (A-11).
+  - **Scope decided by D-048 (CONFIRMED, 30 Nov 2026): every tenant.** Conflict **K8** is closed (§18). Payments go directly to the relevant FCP or through an organization-approved payment channel. *(Until 12 Dec 2026 this line read "Effective status: OPEN" for scope.)*
 - `BR-FEE-05` **CONFIRMED.** The Accountant verifies whether the DAO payment reached the FCP bank account. A slip or screenshot alone is not proof of receipt.
   - **Pending Product Owner confirmation (A-08).** Recorded as CONFIRMED in v0.2; no CONFIRMED source in v0.1. Suggested scope (not approved): Compassion/FCP profile.
   - Addendum note (§14.4, 27 Nov 2026, label CONFIRMED): Adds: a self-declared payment is not proof either.
@@ -112,6 +115,7 @@ Status: Mixed. Confirmed product-owner rules, initial-profile settings, proposal
 - `BR-PUB-03` **CONFIRMED.** Transport arrangement and who pays are stated clearly in the tender conditions and apply equally. If the supplier carries transport, the tender says how to include it.
   - **Pending Product Owner confirmation (A-08).** Recorded as CONFIRMED in v0.2; no CONFIRMED source in v0.1. Suggested scope (not approved): Universal.
 - `BR-PUB-04` **VALIDATION REQUIRED.** Earlier notes say a tender is announced on radio at least twice and the opening is after two weeks. Counting method, start date, minimum days, proof of broadcast and effect of amendments must be confirmed (`OI-003`).
+  - **Conflicting source (noted 12 Dec 2026):** the Kinyarwanda procedures text, §4.6, says at least **three** radio announcements on different days, not two, and at least 14 days. Translation not verified (A-20). Not resolved here.
 - `BR-PUB-05` **PROPOSED.** The policy profile holds: publication channels, minimum number of announcements, minimum days from publication to the bid deadline and to the opening, and the required publication evidence (for radio: station, date, time and proof). The system records the evidence and blocks publication if the configured minimums are not met. No values are enforced until `OI-003` is closed.
 - `BR-PUB-06` **CONFIRMED.** A tender states at least: items, quantities, specifications and quality standards; required supplier documents and eligibility; delivery place and date; transport arrangement; bid deadline; opening date; DAO fee and payment instructions; evaluation criteria.
   - **Pending Product Owner confirmation (A-08).** Recorded as CONFIRMED in v0.2; no CONFIRMED source in v0.1. Suggested scope (not approved): Universal, except the DAO item (FCP profile).
@@ -270,7 +274,7 @@ Status: Mixed. Confirmed product-owner rules, initial-profile settings, proposal
 
 - `BR-NR-01` AI must not select the winning supplier.
 - `BR-NR-02` The platform must not process DAO funds under the current FCP profile.
-  - **Effective status: OPEN** for scope: all tenants, or the current FCP profile only — conflict **K8** (§18). Recorded label kept (A-11).
+  - **Scope widened by D-048 (CONFIRMED, 30 Nov 2026): every tenant, not only the current FCP profile.** Conflict **K8** is closed (§18). The recorded wording is kept as history. *(Until 12 Dec 2026 this line read "Effective status: OPEN" for scope.)*
 - `BR-NR-03` A missing or unclear policy is not permission for a developer to invent a default.
 - `BR-NR-04` A public tender page does not mean public access to sealed bids, supplier identities, internal budgets or confidential documents.
 - `BR-NR-05` Sealed bid content is never sent to an external AI service before opening. After opening it needs the organization's written approval and a data-protection review. AI output is labelled and is never the only evidence for a decision.
@@ -292,7 +296,22 @@ Each conflict is shown side by side. **No winner is chosen.** The affected part 
 | K5 | PF evaluating and approving | `SECURITY_GOVERNANCE.md` §3: PF award approval is kept separate from "other procurement preparation/evaluation tasks". | Tender.docx (Product Owner discussion): the PF may do evaluation and may approve or stop the process; the role table lists "PF / Oversight, evaluation, approval cyangwa cancellation". | `BR-EVAL-06` (already OPEN), `SECURITY_GOVERNANCE.md` §3; `OI-027`, `OI-038` |
 | K6 | DAO-payer information at the opening | `BR-OPN-04` (CONFIRMED): the opening record holds bank-verification status. `BR-OPN-01`: suppliers attend. | `BR-ROLE-06` (PROPOSED): inside the FCP only the Accountant and PD see which suppliers bought the DAO. Audit AUD-004. | `BR-OPN-04` (that part), `BR-ROLE-06`; `OI-010` |
 | K7 | Who receives clarifications and amendments | `BR-PUB-01` (CONFIRMED): all suppliers get the same clarifications and amendments. | `BR-PUB-08` (PROPOSED): answers and amendments go to all DAO-authorized suppliers. Audit AUD-011. | `BR-PUB-01` (that part), `BR-PUB-08`; `OI-008`, `OI-031` |
-| K8 | Scope of the DAO-funds ban | `BR-FEE-04` (CONFIRMED): the platform never processes DAO funds. | `BR-NR-02`: not "under the current FCP profile", which implies another profile could. Audit AUD-007. Neither statement allows DAO-fund processing for the current profile. | `BR-FEE-04` (scope only), `BR-NR-02` |
+| K8 | Scope of the DAO-funds ban | `BR-FEE-04` (CONFIRMED): the platform never processes DAO funds. | `BR-NR-02`: not "under the current FCP profile", which implies another profile could. Audit AUD-007. Neither statement allows DAO-fund processing for the current profile. | `BR-FEE-04` (scope only), `BR-NR-02`. **CLOSED by D-048 (30 Nov 2026):** the ban covers every tenant |
+
+**Status on 12 Dec 2026:** K1 to K7 are open. K8 is closed by D-048.
+
+**More evidence for K1 (added 12 Dec 2026; no winner chosen).** The Kinyarwanda procedures text, §4.6, gives a third version of the thresholds. The translation is not verified (A-20).
+
+| Value (RWF) | Method in that text | Minimums in that text |
+|---|---|---|
+| Not more than 100,000 (also written "< 100.000") | Direct purchase, no competition | — |
+| 100,001 to 1,000,000 | Proforma | At least three proformas from different suppliers; at least 15 days |
+| 1,000,001 and above | Tender | Radio announcement at least three times on different days; at least 14 days |
+
+- This version has neither the gap nor the overlap described in `BR-METH-02`. One point is unclear: whether exactly 100,000 is included.
+- It puts exactly RWF 1,000,000 under **Proforma**. `BR-METH-01` puts it under **Tender**.
+- It also forbids splitting a purchase to avoid competition (related: `BR-METH-07`, PROPOSED).
+- It cites a Ministerial Order of 19 Feb 2014. Whether that order still applies is not checked.
 
 ---
 
@@ -352,6 +371,15 @@ All 28 lines of the 27 Nov addendum (root `BUSINESS_RULES.md` §14–§17), copi
 - Changed the label reference from `PROJECT_CONSTITUTION.md` §3 (which holds principles, not labels) to §11.
 - Title now uses the PPG name; the v0.2 title is kept in the "Supersedes" line (A-05).
 - No v0.2 rule wording was changed.
+
+## Notes added 12 December 2026
+
+Made under the Product Owner's documentation consolidation assignment of 12 Dec 2026. No rule wording, rule label or rule ID was changed, and no rule was added.
+
+- D-048 applied to `BR-FEE-04`, `BR-NR-02` and conflict K8 (closed).
+- D-049 applied to `BR-ORG-05`.
+- Evidence from the Kinyarwanda procedures text added to K1 and `BR-PUB-04`. Nothing was decided from it.
+- The Product Owner's offline-work requirement (30 Nov 2026) is recorded in `PRODUCT_VISION.md` §5.3. It has no rule ID here: which workflows it covers is OPEN.
 
 ## Revision notes (0.1 → 0.2)
 

@@ -2,11 +2,14 @@
 
 > **Status note (10 Dec 2026, Product Owner instruction).** This is an unapproved draft document. Apart from the eight agreed principles noted below, nothing in it is an approved decision.
 >
-> - The "APPROVED DIRECTION" list (§2 of the draft ADR) has no traceable Product Owner approval and is treated as unapproved. PostgreSQL and row-level security remain unapproved proposals.
+> - The "APPROVED DIRECTION" list (§2 of the draft ADR) was approved by the Product Owner on 2 Dec 2026 as a direction for further documentation and review only, not for installation or implementation (corrected 12 Dec 2026: this note wrongly said that no traceable approval existed). Item 4 was later replaced by D-053. Since 12 Dec 2026, PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment.
 > - The eight items labelled "PO AGREED" (D1, D2, D3, D4, D12, D15, D16, D17): only the principle the Product Owner agreed on 6 Dec 2026 is CONFIRMED (`DECISION_LOG.md` §2.6). Their unresolved implementation and technical details stay OPEN. None of them is final approval of a complete design, and none approves PostgreSQL or this draft. Since 11 Dec 2026 they are recorded as D-052 to D-059.
 > - Where this package says a "PO AGREED" decision "remains agreed as recorded" (§1) or marks items "Agreed" or "Agreed principle" (§30), only the principle recorded in `DECISION_LOG.md` §2.6 is confirmed; the remaining parts stay OPEN.
 > - §30 labels D1 and D2 "Pending" but D3, D4, D15 and D16 "Agreed principle". All six have the same status: the principle is CONFIRMED and named details stay OPEN.
 > - `OI-017` stays OPEN. The text below is unchanged.
+> - **Order of work (added 12 Dec 2026):** the sequence in §24 is replaced by `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md` §4. §24 puts ADR approval (its Gate 4) before installation and tests (its Gate 5), but D8 and D18 need test results first. The Product Owner approved a small local trial in principle on 12 Dec 2026 (`DECISION_LOG.md` §2.9). §24's gate numbers are not the Blueprint's gate numbers.
+> - **Review (added 12 Dec 2026):** §24 Gate 3 says a Codex review is no substitute for independent review. The Product Owner has since set two stages: Codex for the development design, and an outside specialist before the pilot.
+> - **§25 (added 12 Dec 2026):** the two Desktop folders it lists were archived and removed on 10 Dec 2026 with Product Owner approval.
 
 \*\*Document ID:\*\* PPG-OI-017-PO-DECISIONS  
 

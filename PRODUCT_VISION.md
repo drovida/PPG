@@ -75,12 +75,34 @@ Its differentiation should come from:
 - Automatic disclosure of every competitor document after tender close.
 - Treating Compassion-specific settings as universal procurement law.
 
+### 5.3 Work during network outages
+
+*Added 12 Dec 2026. The Product Owner set this requirement on 30 Nov 2026, but no core document recorded it (now D-061, `DECISION_LOG.md` §2.10).*
+
+PPG must support appropriate work during intermittent network outages, with safe synchronization when the connection returns. This is an established product requirement, not an optional feature.
+
+- Not every workflow has to work offline.
+- **Still OPEN:** which workflows work offline, data integrity, conflict resolution, device security and the synchronization boundaries (candidate 19 in `OPEN_ISSUES.md` §5.1).
+- No offline capability exists in the current code.
+
 ## 6. Initial market and deployment context
 
 - Initial design benchmark: Compassion International Rwanda FCP procurement practices.
 - Proposed pilot: 11 Rwanda FCPs, subject to formal approval and operational readiness.
 - Longer-term product direction: support other NGOs, churches, development organizations and institutions through configurable tenant policy profiles.
 - Rwanda government requirements and relevant local obligations must be considered for the first context; international NGO standards and additional jurisdictions may be added after validation.
+
+> **Note (12 Dec 2026):** PPG is developed and validated first through the Compassion Rwanda FCP pilot. It expands to other organizations only after that pilot succeeds (D-050).
+>
+> Scale context given by the Product Owner on 12 Dec 2026, for design and planning only:
+>
+> | Stage | Context |
+> |---|---|
+> | Pilot | 11 FCPs in Rwanda |
+> | Possible expansion | 462 Compassion Rwanda FCPs |
+> | Possible later | Uganda, Kenya and other contexts |
+>
+> None of these stages is authorized. The pilot needs written organizational authorization (`OI-004`).
 
 ## 7. Product success measures
 
@@ -97,6 +119,8 @@ Potential pilot metrics:
 - completeness of the audit trail.
 
 Targets and baselines are OPEN and must be defined before the pilot.
+
+> **Note (12 Dec 2026):** Performance, availability, accessibility and language targets are also undefined. See candidate 23 in `OPEN_ISSUES.md` §5.1.
 
 ## 8. Product principles
 

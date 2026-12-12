@@ -2,9 +2,10 @@
 
 > **Status note (10 Dec 2026, Product Owner instruction).** This is an unapproved draft document. Apart from the eight agreed principles noted below, nothing in it is an approved decision.
 >
-> - The "APPROVED DIRECTION" list (§2 of the draft ADR) has no traceable Product Owner approval and is treated as unapproved. PostgreSQL and row-level security remain unapproved proposals.
+> - The "APPROVED DIRECTION" list (§2 of the draft ADR) was approved by the Product Owner on 2 Dec 2026 as a direction for further documentation and review only, not for installation or implementation (corrected 12 Dec 2026: this note wrongly said that no traceable approval existed). Item 4 was later replaced by D-053. Since 12 Dec 2026, PostgreSQL with one shared schema, and row-level security enabled and forced on every tenant-owned table, is the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). This is not final architecture adoption. It does not approve the draft ADR, installation, a version or driver, implementation, code changes, merge or deployment.
 > - The eight items labelled "PO AGREED" (D1, D2, D3, D4, D12, D15, D16, D17): only the principle the Product Owner agreed on 6 Dec 2026 is CONFIRMED (`DECISION_LOG.md` §2.6). Their unresolved implementation and technical details stay OPEN. None of them is final approval of a complete design, and none approves PostgreSQL or this draft. Since 11 Dec 2026 they are recorded as D-052 to D-059.
-> - `OI-017` stays OPEN. The text below is unchanged.
+> - `OI-017` stays OPEN. The text below is unchanged, except for fingerprint notes and the two notes dated 12 Dec 2026 in §12 and §16, which correct the order of steps.
+> - Statements below that this file is uncommitted or not in the document register are out of date: it was committed locally in `a8f9c47` (12 Dec 2026) and is registered.
 
 | Field | Value |
 |---|---|
@@ -954,6 +955,11 @@ With `pg_read_all_data`, the role **can** read `ppg_identity.sessions`; excludin
 - **Application** never logs `Authorization` headers, tokens, login bodies or passwords. Connection settings stay outside the repository.
 
 ## 12. Feature 01 migration plan (PROPOSED; each step needs approval)
+> **Sequence note (12 Dec 2026).** Step 0 asks for every open decision before installation, but D18 needs T19 and the D8 owner choice needs T25(6), and both tests need an installed database (§17 blockers 2, 6 and 7). Read step 0 as the entry condition for the **Feature 01 migration**, not for the small local trial.
+> - The trial comes first. The Product Owner approved it in principle on 12 Dec 2026 (`DECISION_LOG.md` §2.9): synthetic data only, with a separate installation approval after the version, method and tests are presented.
+> - The trial does not touch Feature 01 code and does not approve this ADR.
+> - The full order is in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md` §4.
+
 0. **Approvals:**
    - the ADR (formal approval; PO AGREED decisions don't approve it), and the independent review of §6–§8
    - the parts of D1–D18 still OPEN (§19)
@@ -1238,6 +1244,8 @@ Development data is synthetic, but the tiers apply regardless.
 | Test harness touching real instances | Tiers with interlocks (§14.1); database creation and removal confined to Tier P (development instance; never forces a drop; removes only databases it created in the same run) and the Tier C provisioning path (disposable instance only; mutually exclusive markers; removes nothing individually, deletes only the data directory it created; **automatic deletion disabled until §18 item 63 is shown**); **teardown and deletion only after a verified evidence export** (revision 10) | Interlock bugs; a leftover test database or scratch directory after a failure (listed for the operator, never removed automatically); **a bug in a shared lifecycle library would affect both paths** (§14.1, open); **the Windows time-of-check to time-of-use gap in Tier C deletion is reduced, not eliminated**; evidence location, retention and tamper-evidence OPEN; mitigated by the multi-condition checks and code review |
 
 ## 16. Acceptance and closure
+> **Sequence note (12 Dec 2026).** "Ready to implement" below comes **after** the local trial, because the trial produces evidence that D8 and D18 need. Review has two stages (Product Owner, 12 Dec 2026): Codex reviews the design for development, and an outside specialist reviews before the pilot. Separation between FCPs inside one Organization was decided in principle on 12 Dec 2026: each FCP is a protected boundary, enforced in the database (D-062, `DECISION_LOG.md` §2.11). **This revision does not include it.** The keys and policies in §4, the tenant-context functions in §5 and §7, and the tests in §14 must be extended in the next revision, before formal approval. Draft text for that: `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md`.
+
 - **Ready to implement when:** the ADR is formally approved (PO AGREED decisions don't count as ADR approval), the independent review of §6–§8 is done (including the D2 selection and the login redesign), and the parts of D1–D18 still OPEN are decided (§19).
 - **Feature 01 database-level isolation is met when:**
   - T1–T22, T23(a) and T25–T28 pass in their tiers (including Tier P provisioning, evidence export and teardown, §14.1)
@@ -1578,6 +1586,6 @@ PO AGREED doesn't mean ADR APPROVED or IMPLEMENTED / TESTED. No installation, co
 
 **Project changes made by this work (documentation only):**
 - **Added to the project:** a new folder, `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/`, containing this ADR, `REV9_TO_REV10_CHANGELOG.md`, `REV10_CONSISTENCY_REPORT.md`, `REV10_OPEN_ITEMS.md`, and a copy of the Revision 9 source. These are uncommitted and not yet listed in the document register.
-- **Revision 9 preserved (fingerprint note corrected 12 Dec 2026):** `PPG_OI-017_ADR_rev9_DRAFT.md` was copied unchanged; its SHA-256 then matched the original. `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE` is the revision 9 fingerprint before the 10 Dec 2026 status note was added. `51C95B5C0E653C68883100AB64922AEDEAD905A6863DADDF62F4D0FA7A07B119` is the current fingerprint, with that status note.
+- **Revision 9 preserved (fingerprint note corrected 12 Dec 2026):** `PPG_OI-017_ADR_rev9_DRAFT.md` was copied unchanged; its SHA-256 then matched the original. `DC7B0DE6938328F12CE95573DF771E5E2B081354423B94A13BEBDF4B7CAD27FE` is the revision 9 fingerprint before the 10 Dec 2026 status note was added. `6C6FD6EE21B01306395AB953565252C36EA0453DF63EAA5120A6C541846248F9` is the current fingerprint, with that status note as corrected on 12 Dec 2026.
 - **Not modified:** application code, tests, database schema or data, configuration, implementation files, and every other project document.
 - **Not performed:** no tests, SQL, PostgreSQL installation, migration, commit, merge, push or deployment.
