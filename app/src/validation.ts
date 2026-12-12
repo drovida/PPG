@@ -60,6 +60,17 @@ export function validName(value: unknown, field: string): string {
   return s;
 }
 
+/**
+ * Comparison form of a name: two names that differ only in letter case have the same key
+ * (D-052). The database's own NOCASE ignores case only for A to Z, not for É and é.
+ * Upper case first, then lower case, so that letters with several forms also match
+ * (for example ß and SS). Accents are kept: Bénie and Benie are different names.
+ * For comparing only; never shown to users.
+ */
+export function nameKey(name: string): string {
+  return name.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
+}
+
 export function validCode(value: unknown): string | null {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string') throw bad('invalid_field', 'code must be text');

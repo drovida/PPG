@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { nameKey } from './validation.ts';
 
 // Every organization-owned table carries organization_id. Units (FCPs / branches)
 // can only be reached through queries that also filter on organization_id
@@ -69,8 +70,14 @@ export function openDatabase(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON;');
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
-  db.exec(SCHEMA);
-  addMissingColumns(db);
+  try {
+    db.exec(SCHEMA);
+    addMissingColumns(db);
+    withTransaction(db, () => requireUniqueNameKeys(db));
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   return db;
 }
 
@@ -85,6 +92,41 @@ function addMissingColumns(db: DatabaseSync): void {
       "ALTER TABLE audit_events ADD COLUMN actor_role TEXT CHECK (actor_role IN ('platform_admin', 'org_admin', 'member'))",
     );
   }
+}
+
+/**
+ * Organization names are unique regardless of letter case (D-052). The rule is enforced on
+ * name_key, the comparison form of the name. A database from an earlier build gets the
+ * column and its keys here. No name is ever changed: if two existing names clash, opening
+ * stops, nothing is kept, and a person must decide which organization to rename.
+ */
+function requireUniqueNameKeys(db: DatabaseSync): void {
+  const columns = db.prepare('PRAGMA table_info(organizations)').all() as { name: string }[];
+  if (!columns.some((c) => c.name === 'name_key')) {
+    db.exec('ALTER TABLE organizations ADD COLUMN name_key TEXT');
+    const idByKey = new Map<string, string>();
+    const setKey = db.prepare('UPDATE organizations SET name_key = ? WHERE id = ?');
+    for (const org of db.prepare('SELECT id, name FROM organizations ORDER BY id').all() as { id: string; name: string }[]) {
+      const key = nameKey(org.name);
+      const other = idByKey.get(key);
+      if (other) {
+        throw new Error(
+          `The database was not opened: the names of organizations ${other} and ${org.id} differ only in letter case. ` +
+            'Nothing was changed. One of them must be renamed first (D-052).',
+        );
+      }
+      idByKey.set(key, org.id);
+      setKey.run(key, org.id);
+    }
+  }
+  // SQLite cannot add a NOT NULL column to a table with rows, so triggers require the key.
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS organizations_name_key ON organizations(name_key);
+    CREATE TRIGGER IF NOT EXISTS organizations_name_key_insert BEFORE INSERT ON organizations
+    WHEN NEW.name_key IS NULL BEGIN SELECT RAISE(ABORT, 'organizations.name_key is required'); END;
+    CREATE TRIGGER IF NOT EXISTS organizations_name_key_update BEFORE UPDATE ON organizations
+    WHEN NEW.name_key IS NULL BEGIN SELECT RAISE(ABORT, 'organizations.name_key is required'); END;
+  `);
 }
 
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {

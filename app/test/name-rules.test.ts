@@ -68,6 +68,37 @@ describe('organization and FCP name rules', () => {
     assert.equal(decomposed.status, 409);
   });
 
+  // D-052: organization names are unique regardless of letter case, accented letters included.
+  it('refuses an organization name that differs only in the case of accented letters', async () => {
+    const first = await createOrg('Communauté Évangélique Espérance');
+    assert.equal(first.status, 201);
+    assert.equal(first.json.organization.name, 'Communauté Évangélique Espérance');
+    for (const name of ['COMMUNAUTÉ ÉVANGÉLIQUE ESPÉRANCE', 'communauté évangélique espérance', '  Communauté   ÉVANGÉLIQUE espérance ']) {
+      const r = await createOrg(name);
+      assert.equal(r.status, 409, `expected ${name} to be a duplicate`);
+      assert.equal(r.json.error.code, 'duplicate_name');
+    }
+  });
+
+  it('accepts an organization name that is spelled differently, for example without accents', async () => {
+    assert.equal((await createOrg('Communaute Evangelique Esperance')).status, 201);
+  });
+
+  it('shows organization names as they were typed, not their comparison form', async () => {
+    const list = (await t.api('GET', '/api/organizations', { token: admin })).json.organizations;
+    const org = list.find((o: any) => o.name === 'Communauté Évangélique Espérance');
+    assert.ok(org);
+    assert.deepEqual(Object.keys(org).sort(), ['createdAt', 'id', 'myRole', 'name']);
+  });
+
+  it('enforces the rule in the database itself, also when a caller leaves the comparison form out', () => {
+    const existing = t.db.prepare("SELECT name_key, created_by FROM organizations WHERE name = 'Communauté Évangélique Espérance'").get() as { name_key: string; created_by: string };
+    const insert = t.db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES (?, ?, ?, ?, ?)');
+    assert.throws(() => insert.run('direct-1', 'COMMUNAUTÉ ÉVANGÉLIQUE ESPÉRANCE', existing.name_key, 'x', existing.created_by), /UNIQUE constraint failed/);
+    assert.throws(() => insert.run('direct-2', 'Another Synthetic Name', null, 'x', existing.created_by), /name_key is required/);
+    assert.throws(() => t.db.exec('UPDATE organizations SET name_key = NULL'), /name_key is required/);
+  });
+
   it('collapses repeated spaces and trims ordinary spaces, so look-alike names are duplicates', async () => {
     const first = await createUnit('  Kicukiro   Branch  ');
     assert.equal(first.status, 201);

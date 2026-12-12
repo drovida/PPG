@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { withTransaction } from './db.ts';
 import { assertTenantContext } from './tenancy.ts';
 import type { Role, TenantContext } from './tenancy.ts';
+import { nameKey } from './validation.ts';
 
 export interface User {
   id: string;
@@ -141,9 +142,10 @@ export function createOrganization(
   const id = randomUUID();
   const createdAt = now();
   withTransaction(db, () => {
-    db.prepare('INSERT INTO organizations (id, name, created_at, created_by) VALUES (?, ?, ?, ?)').run(
+    db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES (?, ?, ?, ?, ?)').run(
       id,
       name,
+      nameKey(name),
       createdAt,
       actorUserId,
     );
