@@ -157,14 +157,17 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
   }
 
   function tenantOr404(user: User, organizationId: string): TenantContext {
-    const ctx = isUuid(organizationId) ? resolveTenantContext(db, user.id, organizationId) : null;
+    // Anything that is not a valid ID is free text typed by the caller. It may hold a
+    // password or personal data, so it never reaches the append-only audit log (D-055).
+    const validId = isUuid(organizationId) ? organizationId : null;
+    const ctx = validId ? resolveTenantContext(db, user.id, validId) : null;
     if (!ctx) {
       store.recordAudit(db, {
         actorUserId: user.id,
-        organizationId: isUuid(organizationId) ? organizationId : null,
+        organizationId: validId,
         action: 'access.denied',
         targetType: 'organization',
-        targetId: organizationId.slice(0, 64),
+        targetId: validId ?? undefined,
       });
       throw notFound();
     }

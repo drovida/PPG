@@ -100,6 +100,54 @@ describe('audit of refused actions, sign-ins and logouts', () => {
     });
   });
 
+  // D-055: a refused access is recorded, but never with raw text typed by the caller.
+  describe('refused access to an organization (404)', () => {
+    const deniedRow = async (path: string): Promise<AuditRow> => {
+      const before = lastAuditId(t);
+      const r = await t.api('GET', path, { token: carol });
+      assert.equal(r.status, 404);
+      assert.deepEqual(r.json, { error: { code: 'not_found', message: 'Not found' } });
+      const rows = rowsAfter(t, before);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].action, 'access.denied');
+      assert.equal(rows[0].actor_user_id, t.users.carol.id);
+      assert.equal(rows[0].target_type, 'organization');
+      return rows[0];
+    };
+
+    it('records an invalid organization address without any of the typed text', async () => {
+      for (const typed of [
+        'password=Synthetic-Secret-1',
+        'synthetic.person@example.test',
+        '%C3%89glise%20secret',
+        'x'.repeat(200),
+        // A real ID with one extra character is still not an ID.
+        `${orgId}x`,
+      ]) {
+        const row = await deniedRow(`/api/organizations/${typed}/units`);
+        assert.equal(row.target_id, null);
+        assert.equal(row.organization_id, null);
+        assert.equal(row.details, null);
+      }
+    });
+
+    it('still records the ID when it is valid but no such organization exists', async () => {
+      const unknownId = '00000000-0000-4000-8000-000000000000';
+      const row = await deniedRow(`/api/organizations/${unknownId}/units`);
+      assert.equal(row.target_id, unknownId);
+      assert.equal(row.organization_id, unknownId);
+    });
+
+    it('still records the ID of an existing organization the user does not belong to', async () => {
+      const other = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Not Carols Org', adminEmail: 'bob@example.test' } });
+      assert.equal(other.status, 201);
+      const row = await deniedRow(`/api/organizations/${other.json.organization.id}/units`);
+      assert.equal(row.target_id, other.json.organization.id);
+      assert.equal(row.organization_id, other.json.organization.id);
+      assert.equal(row.actor_role, null);
+    });
+  });
+
   describe('sign-in and logout', () => {
     it('records a successful sign-in with the user as actor and target', async () => {
       const before = lastAuditId(t);
