@@ -1,15 +1,16 @@
 // Creates SYNTHETIC development users. Never use real people or real email addresses.
 // The example.test domain is reserved for testing and cannot receive mail.
 //
-//   node scripts/seed-dev.ts                    create missing users, print their new passwords
-//   node scripts/seed-dev.ts --reset-passwords  give every synthetic user a new password
+//   node scripts/seed-dev.ts    create missing users and print their passwords
+//
+// Users that already exist are never changed: not their password, not their sessions (D-058).
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { deleteSessionsForUser, hashPassword } from '../src/auth.ts';
+import { hashPassword } from '../src/auth.ts';
 import { databasePath } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
-import { findUserByEmail, insertUser, setUserPassword } from '../src/store.ts';
+import { findUserByEmail, insertUser } from '../src/store.ts';
 
 const SYNTHETIC_USERS = [
   { email: 'admin@example.test', displayName: 'Platform Admin (synthetic)', isPlatformAdmin: true },
@@ -18,24 +19,23 @@ const SYNTHETIC_USERS = [
   { email: 'carol@example.test', displayName: 'Carol (synthetic)', isPlatformAdmin: false },
 ];
 
-const reset = process.argv.includes('--reset-passwords');
+// Checked before the database is opened, so a refused command changes nothing.
+if (process.argv.length > 2) {
+  console.error('seed-dev takes no options. Existing users and their passwords are never changed.');
+  process.exit(1);
+}
+
 mkdirSync(dirname(databasePath), { recursive: true });
 const db = openDatabase(databasePath);
 
 console.log(`Database: ${databasePath}\n`);
 for (const u of SYNTHETIC_USERS) {
-  const existing = findUserByEmail(db, u.email);
-  if (existing && !reset) {
-    console.log(`${u.email.padEnd(22)} already exists (use --reset-passwords for a new password)`);
+  if (findUserByEmail(db, u.email)) {
+    console.log(`${u.email.padEnd(22)} already exists (not changed)`);
     continue;
   }
   const password = randomBytes(12).toString('base64url');
-  if (existing) {
-    setUserPassword(db, existing.id, hashPassword(password));
-    deleteSessionsForUser(db, existing.id);
-  } else {
-    insertUser(db, { ...u, passwordHash: hashPassword(password) });
-  }
+  insertUser(db, { ...u, passwordHash: hashPassword(password) });
   console.log(`${u.email.padEnd(22)} password: ${password}${u.isPlatformAdmin ? '   (platform admin)' : ''}`);
 }
 console.log('\nThese are synthetic development accounts. Passwords are shown only once.');

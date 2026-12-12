@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, it } from 'node:test';
 import { openDatabase } from '../src/db.ts';
+import { removeTempDir } from './helpers.ts';
 
 // D-052: a database file created by an earlier Feature 01 build has no
 // organizations.name_key. Opening it must add the key without changing any name,
@@ -14,7 +15,7 @@ describe('organization name upgrade for an existing development database', () =>
   before(() => {
     dir = mkdtempSync(join(tmpdir(), 'ppg-name-upgrade-'));
   });
-  after(() => rmSync(dir, { recursive: true, force: true }));
+  after(() => removeTempDir(dir));
 
   function legacyDatabase(fileName: string, names: string[]): string {
     const file = join(dir, fileName);
@@ -59,8 +60,11 @@ describe('organization name upgrade for an existing development database', () =>
     }
     // Opening again is a no-op.
     const again = openDatabase(file);
-    assert.equal((again.prepare('SELECT COUNT(*) AS n FROM organizations').get() as { n: number }).n, 2);
-    again.close();
+    try {
+      assert.equal((again.prepare('SELECT COUNT(*) AS n FROM organizations').get() as { n: number }).n, 2);
+    } finally {
+      again.close();
+    }
   });
 
   it('stops with a clear message, and changes nothing, when two existing names clash', () => {

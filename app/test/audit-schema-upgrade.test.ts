@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
 import { openDatabase } from '../src/db.ts';
 import { recordAudit } from '../src/store.ts';
+import { removeTempDir } from './helpers.ts';
 
 // A database file created by the first Feature 01 build has no audit_events.actor_role.
 // Opening it must add the column without changing any existing audit row.
 describe('audit table upgrade for an existing development database', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ppg-audit-upgrade-'));
   const file = join(dir, 'legacy.sqlite');
-  after(() => rmSync(dir, { recursive: true, force: true }));
+  after(() => removeTempDir(dir));
 
   it('adds actor_role, keeps old rows unchanged and stays append-only', () => {
     const legacy = new DatabaseSync(file);

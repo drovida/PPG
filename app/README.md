@@ -23,11 +23,12 @@ Development build. **Synthetic data only.** Not for deployment or real records.
 $env:Path = "$env:USERPROFILE\.tools\node-v26.13.1-win-x64;$env:Path"   # this window only
 cd C:\Users\HP\Projects\partnership-procurement-governance\app
 
-node scripts/seed-dev.ts     # first time: creates synthetic users and prints their passwords once
+node scripts/seed-dev.ts     # creates any missing synthetic users and prints their passwords once
 node src/server.ts           # then open http://127.0.0.1:3000 ; stop with Ctrl+C
 ```
 
-- Synthetic users: `admin@example.test` (platform admin), `alice@`, `bob@`, `carol@example.test`. To get new passwords: `node scripts/seed-dev.ts --reset-passwords`.
+- Synthetic users: `admin@example.test` (platform admin), `alice@`, `bob@`, `carol@example.test`.
+- The seed command takes no options. It only adds missing users. It never changes an existing user, their password or their sessions (D-058), so it cannot be used to reset a password. There is no password reset yet. If a synthetic user's password is lost, use a separate new database file (`PPG_DB_PATH`, below).
 - The local database is `app/.data/ppg-dev.sqlite` (git-ignored). Delete that folder to start fresh.
 - Optional: `$env:PORT = 3001` to use another port; `$env:PPG_DB_PATH = "..."` for another database file.
 - The server listens on `127.0.0.1` only, so other computers cannot reach it.

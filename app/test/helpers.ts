@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../src/app.ts';
@@ -9,6 +10,14 @@ import { insertUser } from '../src/store.ts';
 
 /** Synthetic test password; the in-memory database is discarded after each test file. */
 export const PASSWORD = 'synthetic-test-password-123';
+
+/**
+ * Deletes a test's temporary folder. On Windows another program, such as a virus scanner, can
+ * hold a folder or a just-closed file for a moment, and deleting it then fails at once. This
+ * waits and tries again. If the folder still cannot be deleted, the error is not hidden.
+ */
+export const removeTempDir = (dir: string): Promise<void> =>
+  rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 
 export type ApiResult = { status: number; json: any; headers: Headers };
 
