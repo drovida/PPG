@@ -15,7 +15,10 @@ async function api(method, path, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && path !== '/api/login') signOutLocally();
-    throw new Error(data?.error?.message ?? `Request failed (${res.status})`);
+    const error = new Error(data?.error?.message ?? `Request failed (${res.status})`);
+    error.status = res.status;
+    error.code = data?.error?.code;
+    throw error;
   }
   return data;
 }
@@ -109,13 +112,26 @@ $('login-form').addEventListener('submit', async (event) => {
   }
 });
 
+// This device always forgets the session. The message says only what is known about the
+// server: "Signed out." needs its confirmation (D-054).
 $('logout').addEventListener('click', async () => {
+  let message = 'Signed out.';
+  let isError = false;
   try {
     await api('POST', '/api/logout');
-  } finally {
-    signOutLocally();
-    say('Signed out.');
+  } catch (e) {
+    if (e.status === 401) {
+      message = 'Your session had already ended. You are signed out.';
+    } else {
+      isError = true;
+      message =
+        e.code === 'logout_audit_failed'
+          ? e.message
+          : 'You are signed out on this device, but the server did not confirm it. Your session may stay open on the server until it expires.';
+    }
   }
+  signOutLocally();
+  say(message, isError);
 });
 
 $('org-form').addEventListener('submit', async (event) => {

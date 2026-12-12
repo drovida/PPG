@@ -69,16 +69,27 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
 
     if (parts.length === 1 && parts[0] === 'logout') {
       if (method !== 'POST') throw methodNotAllowed();
-      // The session always ends first: ending it never depends on the audit write.
-      // If the audit write then fails, the caller gets a 500 but stays signed out.
+      // The session always ends first: ending it never depends on the audit write (D-054).
+      // If this fails, the session is still valid and the caller gets a plain 500.
       deleteSession(db, auth.token);
-      store.recordAudit(db, {
-        actorUserId: auth.user.id,
-        organizationId: null,
-        action: 'auth.logout',
-        targetType: 'user',
-        targetId: auth.user.id,
-      });
+      try {
+        store.recordAudit(db, {
+          actorUserId: auth.user.id,
+          organizationId: null,
+          action: 'auth.logout',
+          targetType: 'user',
+          targetId: auth.user.id,
+        });
+      } catch (err) {
+        // Never reported as a normal logout. The error goes to the server console only:
+        // the secure way to record this failure separately is still open in D-054.
+        console.error('A logout could not be written to the audit trail.', err);
+        throw new HttpError(
+          500,
+          'logout_audit_failed',
+          'You are signed out, but the security record of this sign-out could not be saved. Please tell your administrator.',
+        );
+      }
       return send(res, 204);
     }
     if (parts.length === 1 && parts[0] === 'me') {

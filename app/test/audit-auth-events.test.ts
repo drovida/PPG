@@ -338,13 +338,33 @@ describe('fail-closed when the audit write fails', () => {
 
   it('still ends the session when the logout audit fails', async () => {
     const token = await t.login('bob@example.test');
+    const before = lastAuditId(t);
     failAuditFor('auth.logout');
     try {
       const r = await t.api('POST', '/api/logout', { token });
       assert.equal(r.status, 500);
+      // D-054: the caller can tell "signed out, but not recorded" from any other failure.
+      assert.equal(r.json.error.code, 'logout_audit_failed');
+      assert.match(r.json.error.message, /You are signed out, but .* could not be saved/);
     } finally {
       restoreAudit();
     }
     assert.equal((await t.api('GET', '/api/me', { token })).status, 401);
+    assert.deepEqual(rowsAfter(t, before), []);
+  });
+
+  it('does not say the user is signed out, and records no logout, when the session could not be ended', async () => {
+    const token = await t.login('bob@example.test');
+    const before = lastAuditId(t);
+    t.db.exec("CREATE TRIGGER test_keep_sessions BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;");
+    try {
+      const r = await t.api('POST', '/api/logout', { token });
+      assert.equal(r.status, 500);
+      assert.deepEqual(r.json, { error: { code: 'internal_error', message: 'Internal server error' } });
+    } finally {
+      t.db.exec('DROP TRIGGER test_keep_sessions');
+    }
+    assert.deepEqual(rowsAfter(t, before), []);
+    assert.equal((await t.api('GET', '/api/me', { token })).status, 200);
   });
 });
