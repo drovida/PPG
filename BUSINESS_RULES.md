@@ -38,6 +38,7 @@ Status: Mixed. Confirmed product-owner rules, initial-profile settings, proposal
   - **Decided 12 Dec 2026 (principle):** each FCP is a protected boundary inside its Organization, enforced in the database (D-062). Organization administrators are blocked from FCP procurement data by default (D-063).
   - **Still OPEN:** which other roles may see several FCPs, and the other details in §2.11 (`OI-030`; candidate 18 in `OPEN_ISSUES.md` §5.1). Where other rules say "FCP tenant" (for example `BR-ROLE-04`), read "FCP".
 - `BR-ORG-06` **PROPOSED.** A PF belongs to an oversight organization, not to the FCP. A PF can act on an FCP's procurement only through a recorded **Oversight Agreement** that lists the PF users, the FCPs and the exact permissions. Every use is audited. Agreement form: `OI-029`.
+  - **Note (13 Dec 2026):** the first sentence conflicts with D-069 (CONFIRMED): Compassion Rwanda is one Organization, and its PFs (Partner Facilitators, who are people) are directly under it. Under `PROJECT_CONSTITUTION.md` §1 the confirmed decision ranks above this proposed rule. The rule is to be resolved in the PF feature. Its wording and label are kept.
 - `BR-ORG-07` **PROPOSED.** A supplier has one platform-level account. The supplier's documents, fees, bids and status are scoped to each tenant. One tenant cannot see a supplier's activity with another tenant.
 - `BR-ORG-08` **PROPOSED.** A policy profile cannot be activated unless its method bands are complete: no gaps, no overlaps, and every boundary stated as inclusive or exclusive. The system shows the exact error.
 - `BR-ORG-09` **PROPOSED.** The profile can also hold: bid validity period, bid security, performance guarantee (all optional), tie-break rule, time zone, languages, notification channels, conflict-of-interest rules, split-purchase settings. Details are OPEN (`OI-036`, `OI-038`).
@@ -217,6 +218,7 @@ Status: Mixed. Confirmed product-owner rules, initial-profile settings, proposal
   - **Pending Product Owner confirmation (A-08).** Recorded as CONFIRMED in v0.2; no CONFIRMED source in v0.1. Suggested scope (not approved): Compassion/FCP profile.
 - `BR-PF-06` **PROPOSED.** After the award decision, all participating suppliers are notified as the disclosure policy allows.
 - `BR-PF-07` **OPEN.** Official PF title and exact limits of authority. (`OI-027`)
+  - **Note (13 Dec 2026):** PF means Partner Facilitator, a person (D-069). The exact limits of authority stay OPEN.
 - `BR-PF-08` **CONFIRMED.** PF must have authenticated, role-scoped access to process information for procurements within the PF's assigned cluster, so the PF can monitor progress, deadlines, required actions, status, exceptions, complaints/objections and decision records as permitted by policy.
   - Source: root Business Rules addendum §15.2 (27 Nov 2026). Related: `BR-ORG-06` (Oversight Agreement, PROPOSED), `OI-103`.
 - `BR-PF-09` **CONFIRMED.** Before the authorized opening, PF access must not expose sealed bid contents, supplier bid prices, confidential bid attachments, or sensitive supplier identity/banking information. Process oversight must not become a route around sealed-bid confidentiality.
@@ -380,6 +382,7 @@ Made under the Product Owner's documentation consolidation assignment of 12 Dec 
 - D-049 applied to `BR-ORG-05`.
 - Evidence from the Kinyarwanda procedures text added to K1 and `BR-PUB-04`. Nothing was decided from it.
 - The Product Owner's offline-work requirement (30 Nov 2026) is recorded in `PRODUCT_VISION.md` §5.3. It has no rule ID here: which workflows it covers is OPEN.
+- 13 Dec 2026: dated notes for D-069 under `BR-ORG-06` and `BR-PF-07`. No rule wording, label or ID was changed.
 
 ## Revision notes (0.1 → 0.2)
 

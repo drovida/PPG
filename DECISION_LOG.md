@@ -153,6 +153,8 @@ Also:
 
 **Not decided by this section; they stay OPEN in the ADR:** ADR D5, D6, D7, D8, D9, D10, D11, D13, D14 and D18. Also every other open technical question, including the revocation guarantee, `CONNECTION LIMIT`, the test arrangement, evidence storage and retention, Tier C deletion, and the schema-owner layout.
 
+> **Note (14 Dec 2026), D-058: the separate approval was given on 12 December 2026.** The row above says that removing `--reset-passwords` needs its own approval. The Product Owner gave it in writing on 12 Dec 2026 ("Proceed with the approved D-058 implementation", item 1: remove the option from `app/scripts/seed-dev.ts`), and asked for the local commit the same day. The change is in commit `b10d55d`. This note records that approval late; it adds no decision and changes no wording. The controlled reseed process and the process for resetting one user's password stay open.
+
 ### 2.7 Product Owner instructions communicated 10 December 2026 (no new decision entry)
 
 This section records the substance of Product Owner instructions communicated on 10 Dec 2026 through the review process. The entries restate those instructions. They are not quotations of a separate signed or dated Product Owner record. They concern existing entries. This section adds no decision entry of its own, and the wording of D-047 to D-051 is not changed. It does not record final approval of the IDs D-052 to D-059; that was given on 11 Dec 2026 and is recorded in §2.8.
@@ -309,7 +311,157 @@ The recommendation shown with the question was that an Organization administrato
 
 **Not authorized:** PostgreSQL download or installation, running the trial, final ADR approval, code changes, new packages, Feature 02, push, merge, deployment, real data.
 
+**Trial plan: preparation only, NOT approved (clarified by the Product Owner the same day).** Asked "Is the OI-017 trial plan itself approved, or only its preparation?", the Product Owner answered: "Only its preparation".
+- `PPG_OI-017_LOCAL_TRIAL_PLAN_v1.0.md` is a draft. Its test arrangement (ADR blocker 7a) and evidence folder are not approved.
+- Correction: an earlier, uncommitted version of this entry recorded the plan as approved, based on the answer "Yes, approve plan" to "Do you approve the trial plan, so I can write the test scripts?". The clarification above replaces that reading.
+- Download, installation and running the trial are not approved.
+
 No Decision ID is assigned to this record. The next unused ID is D-065.
+
+### 2.13 FCP codes and FCP name correction (Product Owner, 13 December 2026)
+
+The Product Owner gave both decisions in writing on 13 Dec 2026, after testing Feature 01 in a browser. They asked for D-065 for the first and for "the next available appropriate ID" for the second.
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-065 | 13 Dec 2026 | Every FCP code is mandatory. PPG never generates or invents FCP codes; the responsible organization assigns the code. FCP codes are globally unique across the entire PPG platform, not merely within an organization. A code stays permanently reserved after its FCP is phased out and is never reused, including across different organizations. Existing security, audit and tenant-isolation controls are preserved. | CONFIRMED | — |
+| D-066 | 13 Dec 2026 | Feature 01 is extended, narrowly: users with the appropriate existing authorization can correct an FCP's name when it was entered incorrectly. The FCP code cannot be changed, and an FCP is never permanently deleted. The FCP's identity, creation history and procurement records are preserved. The audit trail records each correction with the responsible user and the time. No new role or permission is introduced. The capability does not extend to Organization names or other fields. | CONFIRMED | Feature 01 scope extension, for the FCP name only |
+
+**Reason:** FCP codes are official identifiers given by the organization, so a code must always point to one FCP. A typing mistake in a name must be correctable without losing history.
+
+**Links:** both add to D-051 (b). D-051's wording is unchanged, and everything it lists as out of scope stays out of scope. Neither supersedes an earlier entry. D-049 is unchanged.
+
+**How Feature 01 applies them (implementation notes, not decision wording)**
+- "Appropriate existing authorization" is read as the Organization administrator, the only role that can add FCPs under D-051 (b).
+- Letter case is ignored when codes are compared, as before.
+- A name correction needs a reason, because `BR-AUD-02` (CONFIRMED) lists the reason as part of an audit event.
+- The rule also covers branches, because Feature 01 does not tell FCPs and branches apart.
+- If an existing database holds one code twice, PPG does not open it and changes no record. A person must decide.
+
+**Effect on tenant isolation:** a code can now be refused because another Organization uses it. An Organization administrator can therefore learn that a code exists somewhere in PPG. This follows from the decision and cannot be avoided. The message never says which Organization or FCP has the code.
+
+**Not decided**
+1. How a code that was entered wrongly is corrected. Today it cannot be, and the wrong code stays reserved.
+2. How an FCP is phased out: who decides, what is recorded and what users then see. PPG has no such function.
+3. Whether repeated attempts to find used codes need a limit or an audit event (related: `OI-021`).
+
+**Not authorized by these decisions:** merge, deployment, real data, or any other editing. No Business Rule ID was added; that needs Product Owner approval. The next unused Decision ID is D-067.
+
+### 2.14 FCP code and child code in Rwanda (Product Owner, 13 December 2026)
+
+The Product Owner stated the rule with one example on 13 Dec 2026. The general format was then put to them as a question, because no project document defined it. They answered: "Yes, apply as D-067".
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-067 | 13 Dec 2026 | PPG identifies FCPs by their official FCP code, never by a child code. An official Rwanda FCP code is exactly `RW` plus four digits, for example `RW0259`. A child code is the FCP code followed by a child identifier, for example `RW025900006`, and must not be accepted as an FCP code. The rule applies to every code that starts with `RW`. PPG keeps the exact official code, including its zeros: it never trims, removes or rewrites them. PPG never generates or invents FCP codes. | PARTLY SUPERSEDED | **PARTLY SUPERSEDED by D-068** (13 Dec 2026). Scope superseded: only the sentence "The rule applies to every code that starts with `RW`." Remaining part: **CONFIRMED**. Rwanda format only; no other country's format is assumed |
+
+**Reason:** PPG governs the procurement of FCPs, not records about children. A code can never be changed and an FCP can never be deleted (D-065), so a child code accepted by mistake would stay in PPG permanently.
+
+**Links:** adds to D-065 and D-051 (b). It supersedes no earlier entry, and their wording is unchanged.
+
+**Known limit, accepted with the decision:** PPG does not record an Organization's country, so the rule looks only at the code. It therefore also binds any other Organization whose codes start with `RW`. If such an Organization uses another format, the rule must move into that Organization's policy settings (`PROJECT_CONSTITUTION.md` §2 and §3 principle 9).
+
+**How Feature 01 applies it (implementation notes, not decision wording)**
+- Small letters (`rw0259`) are refused with a message. They are not rewritten.
+- Codes that do not start with `RW` follow the general rule: 1 to 50 letters, digits, dots, dashes or underscores.
+- The check applies when an FCP is added. Existing records are not changed or re-checked.
+- The refusal message never repeats the code, because it may identify a child. The refused code is not saved.
+
+**Not decided**
+1. The FCP code format of any other country. Until then, a child code from another country, or one typed without `RW`, is not recognized.
+2. What to do if an existing database already holds a child code as an FCP code.
+
+**Not authorized by this decision:** changing existing records, merge, deployment or real data. No Business Rule ID was added; that needs Product Owner approval. The next unused Decision ID is D-068.
+
+> **Note (13 Dec 2026):** D-068 (§2.15) now decides where the Rwanda format applies. The "Known limit" above no longer exists, and codes that do not start with `RW` no longer follow a general rule. The text of this section is kept as history.
+
+### 2.15 Country, FCP code format and pilot hierarchy (Product Owner, 13 December 2026)
+
+The Product Owner clarified that `RW` is Rwanda's prefix, not a PPG prefix, reviewed three versions of a design proposal, and approved this step ("Step A") in writing on 13 Dec 2026. They asked for two new decisions and for the partial supersession of D-067.
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-068 | 13 Dec 2026 | Every Organization has one country, chosen from an approved country list. Its FCP code format is chosen from approved, versioned country and profile rules, never typed by an administrator. FCP codes are checked only against the format of their own Organization. Where no format is approved, no FCP can be added. The country does not select a format automatically. A platform administrator sets both values when creating an Organization, or once where a value is missing on an existing Organization. Once set, a value cannot be changed. The one-time assignment needs a reason and a confirmation and is audited. Existing FCP records and codes are never re-checked, changed or used to guess a country. | CONFIRMED | Approved format today: Compassion Rwanda, version 1 (`RW` plus four digits, D-067). Uganda and Kenya: pending authoritative confirmation |
+| D-069 | 13 Dec 2026 | The pilot hierarchy is Compassion Rwanda → PFs → FCPs. Compassion Rwanda is one Organization in PPG, and all 462 Rwanda FCPs belong to it through their respective PFs. A PF is a Partner Facilitator: a person, not an area, cluster or organizational unit. Compassion Uganda and Compassion Kenya may each have their own Organization later. Higher Compassion levels may receive reports when authorized, but do not automatically get procurement management access. | CONFIRMED | Hierarchy only. PF functionality needs its own approved feature scope |
+
+**Reason:** a code format belongs to the organization that issues the codes. Choosing it from the first letters of a code applied Compassion Rwanda's format to others, and accepted any other code inside Rwanda.
+
+**Links**
+- **D-067:** partly superseded by D-068 (§3). The Rwanda format, the ban on child codes and the exact preservation of codes stay CONFIRMED.
+- **D-051:** its wording is unchanged. D-068 extends its scope narrowly: (a) and (d), the platform administrator sets and sees the country and code format; members of the Organization can see them; (f), the assignment is audited. Membership, roles and full policy profiles stay out of scope.
+- **D-065 and D-066:** unchanged. FCP codes stay unique across PPG, and D-066 still covers FCP names only.
+- **D-049:** unchanged. D-069 answers the open question "Which body is 'the Organization' in the pilot" (§2.11, "Not decided", item 5).
+- **`BR-ORG-06` (PROPOSED)** says that a PF belongs to a separate oversight organization. That conflicts with D-069 and is to be resolved in the PF feature. The remaining part of D-029 (PROPOSED) is reviewed there too.
+
+**Who maintains the formats:** the country office or another authoritative source supplies a format; the Product Owner approves it here; a developer adds it with tests (`app/src/code-formats.ts`); a platform administrator only selects it. An approved version is never edited. A new rule is a new version with its own decision, and moving an Organization to it needs separate approval.
+
+**How Feature 01 applies D-068 (implementation notes, not decision wording)**
+- The approved country list is Rwanda, Uganda and Kenya. *(Note of 14 Dec 2026: this was the list on 13 Dec 2026. Since D-070 only Rwanda is approved, and the database checks the country as well; see §2.16.)*
+- The database itself refuses to change or clear a value once set, also when another program tries it (see "Never replaced" below). That a value is on the approved lists, and that a code fits the format, is checked by the server.
+- The audit event for an existing Organization also records how many of its older codes do not fit the format. It records the number only, and the platform administrator does not see it.
+- **A new Organization without a format** *(added 14 Dec 2026)*: D-068 says that the platform administrator sets both values at creation, and D-070 adds that a format is set "where one applies". The Product Owner confirmed on 14 Dec 2026 that such an Organization may be created, but only when the administrator chooses on purpose that no approved format applies yet. A format that was only left out is refused. The choice is kept in the audit event. The one-time assignment for existing Organizations is unchanged. Later the same day a Codex review proposed to require the Compassion format for every Organization in Rwanda. The Product Owner kept D-070 as it is: an Organization in Rwanda is not assumed to use that format. Only the wording of the choice was corrected, from "No approved format applies yet" to "This organization does not use an approved format".
+- **Spaces around a code** *(added 14 Dec 2026)*: until that day PPG removed spaces around an entered FCP code, against D-067. It now refuses a code with anything before or after it.
+
+**Separate safety change, approved the same day (no Decision ID):** PPG and its seed script refuse to start when `PPG_DB_PATH` does not name a database. Before, they silently opened `app/.data/ppg-dev.sqlite`.
+
+**Never replaced: a correction approved by the Product Owner the same day (no Decision ID).** A check before the first use found that another program writing straight to the database file could still use SQLite's `REPLACE` to change a country, a format or an FCP code, or to remove an FCP and free its code. PPG itself could not. Two database rules now close this gap, and so enforce D-065 and D-068 as decided:
+- **Rule A:** an Organization is never replaced (`organizations_no_replace`, `organizations_no_replace_update`).
+- **Rule B:** an FCP is never replaced (`units_no_replace`, `units_no_replace_update`).
+
+They are added when PPG opens a database. No record, table or index is changed. **Limit:** a person who can write to the database file can still remove these rules. They can also rename an Organization, change its id, or delete one without a country, after switching off SQLite's foreign key checks. Only restricted access to the file prevents that (`OI-017` covers the pilot and production database).
+
+**Not decided**
+1. The official FCP and child code formats of Uganda and Kenya. *(Note of 14 Dec 2026: since D-070 both countries also need operational approval first.)*
+2. How a wrongly chosen country or format is corrected. Today it cannot be.
+3. PF functionality: PF accounts, the assignment of FCPs to PFs, permissions, absence, and whether PFs run procurements themselves.
+4. Which higher Compassion levels get which reports, and who authorizes them.
+
+**Not authorized by these decisions:** PF functionality, membership or role management, real data, merge or deployment. No Business Rule ID was added; that needs Product Owner approval. The next unused Decision ID is D-070. *(Note of 14 Dec 2026: D-070 is now used, §2.16.)*
+
+### 2.16 Country governance and Rwanda-only operation (Product Owner, 14 December 2026)
+
+The Product Owner asked for a worldwide country model in which each country is approved separately, with only Rwanda approved now. They approved the wording of D-070 and "Stage A" in writing on 14 Dec 2026.
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-070 | 14 Dec 2026 | PPG keeps four matters separate. **(1) Global country catalogue:** the complete list of officially assigned ISO 3166-1 codes. A country in the catalogue is not thereby approved for PPG. **(2) Operational approval:** PPG may be used only in countries the Product Owner has approved in this log. Rwanda is the only approved country. New organizations in any other country are refused. **(3) FCP code formats:** each format belongs to one country and one programme, is versioned, and needs its own approval. Approving a country approves no format, and an organization in Rwanda is not assumed to use the Compassion format. **(4) Organization assignment:** a platform administrator gives an organization one approved country and, where one applies, one approved format. Each is set once, as D-068 states. Approving a further country requires a new Product Owner decision and an auditable administrative action. Existing records are never rewritten, deleted or revalidated because an approval changes. | CONFIRMED | Approves no pilot, production use, real data, Uganda, Kenya or new format |
+
+**Reason:** the 13 Dec 2026 list mixed three questions: which countries exist, where PPG may operate, and which code format applies.
+
+**Links**
+- **D-068:** wording, status and history unchanged. Its "approved country list" is now the list of operationally approved countries. Nothing is superseded.
+- **D-050, D-051, D-065, D-067 and D-069:** unchanged. A possible conflict between D-065 and later expansion is recorded as candidate 26 in `OPEN_ISSUES.md` §5.1.
+
+**How Feature 01 applies D-070 (implementation notes, not decision wording)**
+- **Catalogue** (`app/src/countries.ts`): 249 codes. The authority is ISO 3166-1. The list was copied from the IANA Language Subtag Registry of 30 Nov 2026 (free to use, CC0), without its 12 region codes that ISO has not officially assigned. The United Nations M49 list has the same codes except `TW`. The catalogue is updated by hand after a change by ISO, with a review, and a code in use is never removed.
+- **ISO count confirmed:** on 14 Dec 2026 the Product Owner checked ISO's Online Browsing Platform. It shows 249 officially assigned alpha-2 codes, the same number as the catalogue.
+- **Still outstanding:** a code-by-code comparison of the catalogue with ISO's own list. An equal count does not prove that every code is the same. ISO's website refused the automated visit. Date and result are to be recorded here.
+- **Approval:** one entry in `app/src/countries.ts` that names the decision. No administrator can approve a country in PPG.
+- **Enforcement:** the server and the database both refuse any other country, for a new Organization and for a missing value. Both use the same list; the two database rules are made anew each time PPG starts (`organizations_country_approved_insert`, `organizations_country_approved_update`). They look only at a country being entered, never at existing records.
+- **Limits:** a person who can write to the database file can remove the rules. PPG puts them back at its next start but does not correct what was written meanwhile. An invented *format* is still checked by the server only.
+
+**Stage A acceptance status (14 Dec 2026, corrected the same day): 6 of 8 criteria met; criteria 1 and 7 are partially met**
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | The catalogue has every officially assigned ISO 3166-1 code and no other, compared with ISO's own list | **Partially met** |
+| 2 | Only Rwanda is approved, and every approved country exists in the catalogue | Met |
+| 3 | The server refuses every other country, for a new Organization and for a missing value | Met |
+| 4 | The database refuses the same through direct writes, including `REPLACE` | Met |
+| 5 | Compassion Rwanda, version 1, is the only format and is never selected automatically | Met |
+| 6 | Repeated upgrades leave every existing row identical | Met |
+| 7 | The full test suite and the strict type-check pass, then the synthetic preview is upgraded | **Partially met** (met for the code of that moment, not repeated for later changes) |
+| 8 | The development database with real records is untouched, the implementation assigned no country, and nothing was committed | Met |
+
+- **Verified for criterion 1:** the count of 249 (above), and a code-by-code cross-check with two independent lists on 14 Dec 2026. All 249 codes are current in the EU Publications Office country table (9 Dec 2026). The UN M49 list has 248 of them; it leaves out `TW`. No other code is missing from either list. All 249 codes are also in the IANA registry (30 Nov 2026), but the catalogue was copied from it, so that is a check of the copying and not independent evidence. The IANA and EU lists also hold codes that PPG treats as reserved, not officially assigned (for example `EU` and `IC`).
+- **Outstanding for criterion 1:** the direct code-by-code comparison with ISO's own official list, which could not be reliably extracted. It is recorded as candidate 27 in `OPEN_ISSUES.md` §5.1.
+- **Verified for criterion 7:** on 14 Dec 2026 at 11:15 the strict type-check gave exit code 0 and no errors for all 39 TypeScript files (`src`, `scripts`, `test`), after 311 of 311 tests had passed. The preview was upgraded after that. The check was repeated at 12:20 with the same result. Each time the compiler (TypeScript 7.0.2, with the Node type definitions 26.6.12) was a temporary download outside the repository and was deleted afterwards.
+- **Outstanding for criterion 7:** 8 of those 39 files changed after 12:20: `src/app.ts`, `src/store.ts`, `src/validation.ts`, and `country-approval`, `fcp-code`, `input-encoding`, `organization-country` and `tenant-isolation` in `test/`. No compiler is installed, so the code as it is now is **not type-checked**. The full test suite passes on it, but a test run and a syntax check do not prove the types. The criterion is met again when the same strict check gives exit code 0 for the exact files to be committed. That needs a new temporary download, which the Product Owner must approve.
+- **Meaning of criterion 1:** the outstanding check implies no known defect and no identified incorrect country code. Completeness of the global catalogue is separate from operational approval: Rwanda remains the only approved country, whatever the result.
+
+**Deferred until a second country is approved ("Stage B"):** a country activation table, an activation screen and its audit event. Penpot and UI/UX design are deferred too.
+
+**Not authorized by this decision:** assigning a country to Test Organization A (the Product Owner does that), use of the development database that holds real records, commit, merge or deployment. No Business Rule ID was added. The next unused Decision ID is D-071.
 
 ---
 
@@ -325,6 +477,7 @@ No Decision ID is assigned to this record. The next unused ID is D-065.
 | v0.2 D-037 | D-039 | Partial — only the FCP product-name portion. The Master Document proposal is kept. | PARTLY SUPERSEDED; remaining part PROPOSED | A-06, A-07 clarification |
 | D-012 | D-050 | Full — research gate before coding and final architecture decisions | SUPERSEDED | Product Owner, 2 Dec 2026 (D-050) |
 | D-029 | D-049 | Partial — only the first sentence ("Each FCP is its own tenant"). The PF Oversight Agreement and the supplier platform account are kept. | PARTLY SUPERSEDED; remaining part PROPOSED | Product Owner, 2 Dec 2026 (D-049); recorded 12 Dec 2026 (§2.10) |
+| D-067 | D-068 | Partial — only the sentence "The rule applies to every code that starts with `RW`." The Rwanda format, the ban on child codes and the exact preservation of codes are kept. | PARTLY SUPERSEDED; remaining part CONFIRMED | Product Owner, 13 Dec 2026 (D-068) |
 
 The root 27 Nov edition recorded: "Any prior decision requiring synchronization across two development PCs is SUPERSEDED by D-031" and "Earlier product identity “FCP Procurement Governance” is SUPERSEDED by D-030". Under A-03 those references read **D-040** and **D-039**. Historical versions remain in the archive for traceability and must not be treated as current instructions.
 
@@ -442,6 +595,12 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-062 | — | — | — | Each FCP is a protected boundary inside its Organization, enforced in the database (principle only). | Added 12 Dec 2026 (§2.11) |
 | D-063 | — | — | — | Organization administrators are blocked from FCP procurement data by default (principle only). | Added 12 Dec 2026 (§2.11) |
 | D-064 | — | — | — | The PF approves every FCP staff assignment before it takes effect (Compassion/FCP profile only). | Added 12 Dec 2026 (§2.11) |
+| D-065 | — | — | — | FCP codes are mandatory, assigned by the organization, globally unique across PPG and never reused. | Added 13 Dec 2026 (§2.13) |
+| D-066 | — | — | — | Feature 01 extension: an FCP's name can be corrected, with an audit record; nothing else can be edited. | Added 13 Dec 2026 (§2.13) |
+| D-067 | — | — | — | An official Rwanda FCP code is exactly `RW` plus four digits; a child code is never an FCP code. | Added 13 Dec 2026 (§2.14). Partly superseded by D-068 |
+| D-068 | — | — | — | Each Organization has one country and one approved, versioned FCP code format, set once by a platform administrator. | Added 13 Dec 2026 (§2.15) |
+| D-069 | — | — | — | Pilot hierarchy: Compassion Rwanda (one Organization) → PFs (people) → FCPs. | Added 13 Dec 2026 (§2.15) |
+| D-070 | — | — | — | Country catalogue, operational approval (Rwanda only), FCP code formats and the assignment to an Organization are separate. | Added 14 Dec 2026 (§2.16) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -540,6 +699,12 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 12 Dec 2026: added §2.11, the Product Owner's decisions to separate FCPs inside one Organization and to block Organization administrators from FCP procurement data by default, and that the PF approves FCP staff assignments in the Compassion/FCP profile.
 - 12 Dec 2026: assigned D-061 (§2.10) and D-062 to D-064 (§2.11) with Product Owner approval. ID assignment only.
 - 12 Dec 2026: added §2.12 (Documentation Phase closed, working baseline accepted). D-049 is unchanged.
+- 13 Dec 2026: added §2.13 with D-065 (FCP codes) and D-066 (FCP name correction, an extension of Feature 01), both given by the Product Owner, and their Appendix A rows. No earlier entry was changed.
+- 13 Dec 2026: added §2.14 with D-067 (FCP code and child code in Rwanda) and its Appendix A row. No earlier entry was changed.
+- 13 Dec 2026: added §2.15 with D-068 (country and FCP code format) and D-069 (pilot hierarchy), their Appendix A rows, and two approved changes without an ID: the startup safeguard and the database rules against replacing records. D-067 is marked PARTLY SUPERSEDED by D-068 in §2.14, §3 and Appendix A; its decision wording is unchanged.
+- 14 Dec 2026: added §2.16 with D-070 (country governance, Rwanda only) and its Appendix A row, and three dated notes in §2.15. No earlier decision wording or status was changed. The same day, the Product Owner's confirmation of the ISO count (249) was recorded in §2.16. Later the same day, the Stage A acceptance status (7 of 8 criteria met, criterion 1 partially met) was added to §2.16.
+- 14 Dec 2026, corrections after the independent Codex review of the same day, with Product Owner approval: a note after §2.6 records the approval of 12 Dec 2026 to remove `--reset-passwords` (D-058); two implementation notes in §2.15 (an Organization without a format; spaces around a code); and the country cross-check in §2.16 now separates the two independent lists from the IANA source. The Stage A status is unchanged (7 of 8). No decision wording, status or ID was changed.
+- 14 Dec 2026, under the Product Owner's consolidated remediation assignment: the Stage A status in §2.16 was corrected to 6 of 8. Criterion 7 is now partially met, because code changed after the last strict type-check. The "7 of 8" in the two notes above is the earlier status. D-070 and every other decision are unchanged.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

@@ -1,6 +1,6 @@
 # Requirements Completeness Matrix — Partnership Procurement Governance (PPG)
 
-**Date:** 12 December 2026 | **Status:** Working draft for Product Owner review. It creates no rule and approves nothing.
+**Date:** 12 December 2026 (D-065 to D-069 added 13 December 2026, D-070 added 14 December 2026) | **Status:** Working draft for Product Owner review. It creates no rule and approves nothing.
 
 - **Part A** covers the 27 product domains and their traceability.
 - **Part B** covers security and architecture completeness.
@@ -31,7 +31,7 @@
 | # | Domain | Level | Requirements today | Main gap or open question | Stage | Evidence |
 |---|---|---|---|---|---|---|
 | 1 | Vision, users, scope | Good | `PRODUCT_VISION.md`; D-002 to D-004, D-050 | First release scope not approved; success targets not set | All | — |
-| 2 | Organization and FCP management | Partial | `BR-ORG-01`; D-049, D-051, D-052, D-062 | FCP separation details (`DECISION_LOG.md` §2.11); edit, deactivate and name reuse | MVP | **Tested** for create and view |
+| 2 | Organization and FCP management | Partial | `BR-ORG-01`; D-049, D-051, D-052, D-062, D-065 to D-070 | FCP separation details (`DECISION_LOG.md` §2.11); editing beyond the FCP name, correcting a wrong FCP code, phasing out an FCP (§2.13); FCP code formats of Uganda and Kenya, correcting a wrong country or format, PF functionality (§2.15); code-by-code comparison of the country catalogue with ISO's own list (§2.16); Organization name reuse | MVP | **Tested** for create and view, country and code format, FCP codes and FCP name correction |
 | 3 | Accounts, sign-in, sessions | Weak | `SECURITY_GOVERNANCE.md` §5; D-053, D-054, D-058, D-064 | MFA, lockout, password policy, recovery (`OI-021`); account lifecycle (candidate 20) | MVP | **Tested** for basic sign-in and sessions |
 | 4 | Roles, permissions, delegation | Partial | `BR-ROLE-01`, `BR-ROLE-02`; `SECURITY_GOVERNANCE.md` §2 | Full role matrix (candidate 11, `OI-103`); deputies (candidate 21); K5 | MVP | **Tested** for two Organization roles only |
 | 5 | Tenant isolation | Partial | `BR-ORG-01`, `BR-ROLE-01`; D-049, D-060, D-062, D-063 | Database level not met (`OI-017`); FCP separation: draft design only | MVP | **Tested** in application code; **not met** in the database |
@@ -76,10 +76,10 @@
 |---|---|---|
 | Product need | `PRODUCT_VISION.md` §5.1 item 1 | `PRODUCT_VISION.md` §5.1 |
 | Business rule | `BR-ORG-01`, `BR-ROLE-01`, `BR-AUD-01` to `BR-AUD-03` | Part A |
-| Functional requirement | D-051 scope (a) to (h) | **Missing.** Written at each feature gate |
+| Functional requirement | D-051 scope (a) to (h); D-065 to D-068, D-070 | **Missing.** Written at each feature gate |
 | Architecture | D-049; `OI-017` open | Conceptual only |
 | Security control | Application code. **Database control missing** | Not designed |
-| Task | D-051 | Not authorized |
+| Task | D-051, D-065 to D-068, D-070 | Not authorized |
 | Acceptance test | Part C | Part C, where a confirmed rule exists |
 | Evidence | Test files in `app/test/`; Codex review of 2 Dec 2026 | **None** |
 
@@ -127,20 +127,43 @@
 
 Each line restates a confirmed requirement as a check. It adds no policy. Rules that are OPEN, PROPOSED, in conflict or pending confirmation (A-08) have no criterion here. The Final Project Document §21 has an older list; where it differs, the rules named here govern.
 
-### C.1 Feature 01 (D-051): tests exist
+### C.1 Feature 01 (D-051, D-065 to D-068, D-070): tests exist
 
 | Check | Source | Test file in `app/test/` |
 |---|---|---|
 | A user sees only their own Organizations | `BR-ORG-01`, D-049 | `tenant-isolation.test.ts` |
+| A name correction with the rights of one Organization never changes or records a correction of another Organization's FCP, also below the web layer | `BR-ORG-01`, D-066 | `tenant-isolation.test.ts` |
 | A non-member gets the same answer for a real and an unknown Organization | `SECURITY_GOVERNANCE.md` §5 | `tenant-isolation.test.ts` |
 | A platform administrator gets no Organization role or records | `SECURITY_GOVERNANCE.md` §2 | `admin-email-rules.test.ts`, `tenant-isolation.test.ts` |
 | Only an Organization administrator adds an FCP | D-051 (b) | `organizations.test.ts` |
+| Every FCP has a code, and PPG never invents one | D-065 | `fcp-code.test.ts` |
+| An FCP code is unique across all Organizations, and a refusal never says whose it is | D-065 | `fcp-code.test.ts` |
+| An FCP code is never free again: the database refuses to delete an FCP or change its code | D-065 | `fcp-code.test.ts`. Phasing out an FCP is not built, so it has no test |
+| In an Organization with the Compassion Rwanda format, an FCP code is exactly `RW` plus four digits; a child code is refused and not saved | D-067, D-068 | `fcp-code.test.ts` |
+| An FCP code keeps its zeros, and existing codes are never rewritten. A code with anything before or after it is refused, never trimmed | D-067 | `fcp-code.test.ts` |
+| Country and code format come only from the approved lists; without an approved format no FCP can be added | D-068 | `organization-country.test.ts` |
+| Only a platform administrator sets a missing country and format, once, with a reason, a confirmation and an audit event | D-068, `BR-AUD-02` | `organization-country.test.ts` |
+| A new Organization without a code format is created only when the administrator chooses that on purpose | D-068, D-070 (`DECISION_LOG.md` §2.15) | `organization-country.test.ts` |
+| The database refuses to change or clear a country or format once set | D-068 | `organization-country.test.ts` |
+| An Organization and an FCP are never replaced, not even by another program that writes to the database file; a refused attempt changes nothing | D-065, D-068 | `record-replacement.test.ts` |
+| Upgrading an older database changes no FCP and guesses no country | D-068 | `organization-country.test.ts`, `record-replacement.test.ts` |
+| Only Rwanda is approved: the server refuses every other country of the catalogue for a new Organization | D-070 | `country-approval.test.ts` |
+| The database refuses any other country as well, for a new Organization and for a missing value, also from another program | D-070 | `country-approval.test.ts` |
+| An Organization that an earlier build created in another country is not changed, checked again or removed | D-070 | `country-approval.test.ts` |
+| Approving a country approves no FCP code format, and no format is selected automatically | D-070 | `country-approval.test.ts`, `organization-country.test.ts` |
+| The catalogue holds every officially assigned ISO 3166-1 code and no other | D-070 | `country-approval.test.ts` (checks the count of 249 and a fixed fingerprint; it compares with no outside list). **Partially met:** the Product Owner confirmed the count of 249 on ISO's Online Browsing Platform on 14 Dec 2026, and the codes, copied from the IANA registry, were cross-checked with two independent lists: the EU list has all 249, and the UN list has 248, without `TW`. The code-by-code comparison with ISO's own list is still outstanding. This implies no known defect (`DECISION_LOG.md` §2.16; `OPEN_ISSUES.md` §5.1, candidate 27) |
+| PPG does not start unless a database is named | Safety change of 13 Dec 2026 (`DECISION_LOG.md` §2.15) | `startup-safeguard.test.ts` |
+| Only an Organization administrator corrects an FCP name, and nothing else about the FCP changes | D-066 | `fcp-name-correction.test.ts` |
+| Each name correction leaves an audit event with user, time, old name, new name and reason | D-066, `BR-AUD-02` | `fcp-name-correction.test.ts` |
+| A refused attempt to reach an FCP of another Organization through one's own leaves an audit event with IDs only | D-055; gap closed with Product Owner approval, 14 Dec 2026 | `audit-auth-events.test.ts` |
 | Audit rows cannot be changed or deleted | `BR-AUD-03` | `validation-and-safety.test.ts`, `audit-auth-events.test.ts` |
 | Passwords and session tokens are stored only as hashes | D-051 (e) | `validation-and-safety.test.ts` |
 | The database itself refuses cross-Organization access | `SECURITY_GOVERNANCE.md` §5 (also `BR-ROLE-01`, pending A-08) | **No test. Not met** |
-| Organization names are unique after normalization | D-052 | `name-rules.test.ts` covers today's behaviour. It was not written against D-052 |
-| After a failed logout audit, the user is told the session ended | D-054 | **Not met.** The session ends, but the app answers `500` |
-| A reseed never resets passwords | D-058 | **Not met.** `--reset-passwords` still exists; the code change is not authorized |
+| Organization names are unique after normalization, whatever the letter case | D-052 | `name-rules.test.ts`, `organization-name-upgrade.test.ts` |
+| After a failed logout audit, the session has ended and the user is told that the record could not be saved | D-054 | `audit-auth-events.test.ts`, `browser-logout.test.ts` |
+| A failed logout audit is recorded separately and securely, and is monitored | D-054 | **No test in PPG. Not met.** The failure appears only in the server console. A design and a prototype were prepared for review on 14 Dec 2026; neither is approved or part of PPG |
+| The strict type-check passes on the exact files to be committed | Stage A criterion 7 (`DECISION_LOG.md` §2.16) | **Not proven for the current code.** It passed on 14 Dec 2026, but 8 of 39 files changed afterwards and no compiler is installed. `scripts/check.ts` checks syntax, module loading and tests, not types |
+| A reseed never resets passwords | D-058 | `seed-dev.test.ts` |
 
 ### C.2 Later features: no code and no tests
 

@@ -11,7 +11,7 @@ This document does not authorize software implementation.
 >
 > | Item | Status |
 > |---|---|
-> | Feature 01 (Organization and FCP management) | Development gate approved on 2 Dec 2026 (D-051). Code exists on `feature/01-organization-fcp-management`, with synthetic data only. **Not merged.** It stays unmerged until database-level tenant isolation is resolved |
+> | Feature 01 (Organization and FCP management) | Development gate approved on 2 Dec 2026 (D-051). Extended on 13 Dec 2026 by FCP code rules (D-065, D-067), correction of an FCP's name only (D-066), and a country and approved FCP code format for each Organization (D-068), and on 14 Dec 2026 by Rwanda-only operation with a separate country catalogue (D-070). Code exists on `feature/01-organization-fcp-management`. Only synthetic data is authorized (D-051); this is a limit, not a description of every local file: the local development database holds real records, its use is not authorized, and how to handle those records is not decided (`DECISION_LOG.md` §2.16). **Not merged.** It stays unmerged until database-level tenant isolation is resolved |
 > | Every other feature | Not authorized. Each needs its own feature gate |
 > | Database and tenant isolation (`OI-017`) | OPEN. PostgreSQL with row-level security is the preferred design basis for continued design only (D-060). Nothing is installed or tested |
 > | Pilot, production | Not authorized |
@@ -145,6 +145,10 @@ Every module must include tests, permission checks, audit events and documentati
 > **v0.3 note (28 Nov 2026):** Module 8 (sealed bid storage) waits for `OI-018`. Module 5 needs method selection, which waits for `OI-001` (conflict K1). Modules 6, 9 and 10 depend on `OI-101` to `OI-106`. OPEN rules stay configurable or blocked (`BUSINESS_RULES.md` §1).
 >
 > **Note (12 Dec 2026):** Feature 01 (D-051) covers a small part of item 2. It has Organizations, FCPs, sign-in and two Organization roles. It does not have user registration, role management or database-level isolation. Item 1 is partly done (local quality gate only, no CI).
+>
+> **Note (13 Dec 2026):** Feature 01 now also has platform-wide unique FCP codes (D-065), refuses child codes as Rwanda FCP codes (D-067), checks codes against the approved format of their own Organization (D-068), and has an audited correction of an FCP's name (D-066). Editing other fields, phasing out FCPs and managing members remain outside Feature 01. PF functionality (a PF is a person, the Partner Facilitator, D-069) needs its own approved feature scope.
+>
+> **Note (14 Dec 2026):** only Rwanda is approved for operation (D-070). A country activation table and screen ("Stage B") are deferred until a second country is approved.
 
 ## Phase 6 — Independent review and hardening
 - Codex reviews each meaningful implementation milestone.
@@ -204,3 +208,9 @@ No phase is considered complete because code exists. It is complete only when it
 - Replaced the header sentence "Software implementation has **not** started and is not authorized by this document." with a current status table. The old sentence is quoted there.
 - Added dated notes on D-050 (Guiding rule, Phase 1), real progress (Phase 2), offline scope (Phase 3), the `OI-017` sequence (Phase 4) and Feature 01 (Phase 5).
 - Added "Release stages", labelled PROPOSED.
+
+## Notes added 13 December 2026
+
+- Feature 01 status row and Phase 5: added D-065 to D-069. No phase, stage or exit criterion was changed.
+- 14 Dec 2026: Feature 01 status row and a Phase 5 note: added D-070. No phase, stage or exit criterion was changed.
+- 14 Dec 2026: Feature 01 status row: "with synthetic data only" now says that this is the limit set by D-051, and that the local development database holds real records that may not be used. No permission was added or changed.
