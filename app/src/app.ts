@@ -7,6 +7,7 @@ import { APPROVED_COUNTRIES } from './countries.ts';
 import { createSession, deleteSession, DUMMY_PASSWORD_HASH, resolveSession, verifyPassword } from './auth.ts';
 import { isDatabaseBusy, isUniqueViolation, withTransaction } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
+import { recordLogoutFailure } from './failure-record.ts';
 import * as store from './store.ts';
 import type { Unit, User } from './store.ts';
 import { resolveTenantContext } from './tenancy.ts';
@@ -32,7 +33,7 @@ const DEFAULT_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 type Auth = { user: User; token: string };
 
-export function createApp(db: DatabaseSync, options: { publicDir: string; sessionTtlMs?: number }) {
+export function createApp(db: DatabaseSync, options: { publicDir: string; sessionTtlMs?: number; failureRecord: string }) {
   const sessionTtlMs = options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
   const files = new Map<string, { body: Buffer; type: string }>();
   for (const [path, [file, type]] of Object.entries(STATIC_FILES)) {
@@ -72,21 +73,31 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
 
     if (parts.length === 1 && parts[0] === 'logout') {
       if (method !== 'POST') throw methodNotAllowed();
-      // The session always ends first: ending it never depends on the audit write (D-054).
-      // If this fails, the session is still valid and the caller gets a plain 500.
-      deleteSession(db, auth.token);
       try {
-        store.recordAudit(db, {
-          actorUserId: auth.user.id,
-          organizationId: null,
-          action: 'auth.logout',
-          targetType: 'user',
-          targetId: auth.user.id,
+        // Together first, so a crash between the two can never end a session without an audit event.
+        withTransaction(db, () => {
+          deleteSession(db, auth.token);
+          store.recordAudit(db, {
+            actorUserId: auth.user.id,
+            organizationId: null,
+            action: 'auth.logout',
+            targetType: 'user',
+            targetId: auth.user.id,
+          });
         });
       } catch (err) {
-        // Never reported as a normal logout. The error goes to the server console only:
-        // the secure way to record this failure separately is still open in D-054.
-        console.error('A logout could not be written to the audit trail.', err);
+        // The session ends even when the audit write fails (D-054). If this fails too, the
+        // session is still valid and the caller gets a plain 500.
+        // Busy, or not undone: then nothing is certain, so the user is not told "signed out".
+        if (isDatabaseBusy(err) || db.isTransaction) throw err;
+        try {
+          deleteSession(db, auth.token);
+        } catch (stillOpen) {
+          console.error('SECURITY: a logout failed and the session is still open.');
+          throw stillOpen;
+        }
+        const recorded = recordLogoutFailure(options.failureRecord, auth.user.id, err);
+        console.error(`SECURITY: a logout is missing from the audit trail. Separate record saved: ${recorded ? 'yes' : 'NO'}.`);
         throw new HttpError(
           500,
           'logout_audit_failed',

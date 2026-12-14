@@ -24,7 +24,7 @@ export const RWANDA = { country: 'RW', codeFormat: 'compassion-rw-v1' };
 
 export type ApiResult = { status: number; json: any; headers: Headers };
 
-export async function startTestServer(options: { sessionTtlMs?: number; databaseFile?: string } = {}) {
+export async function startTestServer(options: { sessionTtlMs?: number; databaseFile?: string; failureRecord?: string } = {}) {
   const db = openDatabase(options.databaseFile ?? ':memory:');
   const passwordHash = hashPassword(PASSWORD);
   const mk = (email: string, displayName: string, isPlatformAdmin = false) =>
@@ -36,7 +36,8 @@ export async function startTestServer(options: { sessionTtlMs?: number; database
     carol: mk('carol@example.test', 'Carol (synthetic)'),
   };
 
-  const server = createServer(createApp(db, { publicDir, sessionTtlMs: options.sessionTtlMs }));
+  // Without a file, a separate record of a failed logout cannot be saved. Tests that need one name it.
+  const server = createServer(createApp(db, { publicDir, sessionTtlMs: options.sessionTtlMs, failureRecord: options.failureRecord ?? '' }));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

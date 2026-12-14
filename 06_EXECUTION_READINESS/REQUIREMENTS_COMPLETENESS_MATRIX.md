@@ -161,8 +161,8 @@ Each line restates a confirmed requirement as a check. It adds no policy. Rules 
 | The database itself refuses cross-Organization access | `SECURITY_GOVERNANCE.md` §5 (also `BR-ROLE-01`, pending A-08) | **No test. Not met** |
 | Organization names are unique after normalization, whatever the letter case | D-052 | `name-rules.test.ts`, `organization-name-upgrade.test.ts` |
 | After a failed logout audit, the session has ended and the user is told that the record could not be saved | D-054 | `audit-auth-events.test.ts`, `browser-logout.test.ts` |
-| A failed logout audit is recorded separately and securely, and is monitored | D-054 | **No test in PPG. Not met.** The failure appears only in the server console. A design and a prototype were prepared for review on 14 Dec 2026; neither is approved or part of PPG |
-| The strict type-check passes on the exact files to be committed | Stage A criterion 7 (`DECISION_LOG.md` §2.16) | **Not proven for the current code.** It passed on 14 Dec 2026, but 8 of 39 files changed afterwards and no compiler is installed. `scripts/check.ts` checks syntax, module loading and tests, not types |
+| A failed logout audit is recorded separately and securely, and is monitored | D-054 | **Partly met, synthetic data only.** Recording: `failure-record.test.ts`, `logout-failure-record.test.ts`, `startup-safeguard.test.ts`. Not met: monitoring, alerts, reading rights, retention and a copy on another computer. Their values are not decided |
+| The strict type-check passes on the exact files to be committed | Stage A criterion 7 (`DECISION_LOG.md` §2.16) | **Met for commit `b6db5bd`** (39 files, 14 Dec 2026) and passed on the later D-054 code (42 files). It is a check by hand with a temporary compiler: `scripts/check.ts` checks syntax, module loading and tests, not types |
 | A reseed never resets passwords | D-058 | `seed-dev.test.ts` |
 
 ### C.2 Later features: no code and no tests

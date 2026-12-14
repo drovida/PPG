@@ -17,6 +17,16 @@ export function requiredDatabasePath(): string {
   return path;
 }
 
+/** The separate file for logouts that the audit trail missed (D-054). No default: it belongs outside the database and this repository. */
+export function requiredFailureRecordPath(): string {
+  const path = process.env.PPG_FAILURE_RECORD?.trim();
+  if (!path) {
+    console.error('PPG did not start: no file was named for failed logout records. Set PPG_FAILURE_RECORD to a file outside the database and this repository.');
+    process.exit(1);
+  }
+  return path;
+}
+
 export const port = Number(process.env.PORT ?? 3000);
 
 /** The development server only listens on this machine. */

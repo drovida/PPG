@@ -440,7 +440,7 @@ The Product Owner asked for a worldwide country model in which each country is a
 - **Enforcement:** the server and the database both refuse any other country, for a new Organization and for a missing value. Both use the same list; the two database rules are made anew each time PPG starts (`organizations_country_approved_insert`, `organizations_country_approved_update`). They look only at a country being entered, never at existing records.
 - **Limits:** a person who can write to the database file can remove the rules. PPG puts them back at its next start but does not correct what was written meanwhile. An invented *format* is still checked by the server only.
 
-**Stage A acceptance status (14 Dec 2026, corrected the same day): 6 of 8 criteria met; criteria 1 and 7 are partially met**
+**Stage A acceptance status (14 Dec 2026, updated the same day): 7 of 8 criteria met; criterion 1 is partially met**
 
 | # | Criterion | Status |
 |---|---|---|
@@ -450,18 +450,36 @@ The Product Owner asked for a worldwide country model in which each country is a
 | 4 | The database refuses the same through direct writes, including `REPLACE` | Met |
 | 5 | Compassion Rwanda, version 1, is the only format and is never selected automatically | Met |
 | 6 | Repeated upgrades leave every existing row identical | Met |
-| 7 | The full test suite and the strict type-check pass, then the synthetic preview is upgraded | **Partially met** (met for the code of that moment, not repeated for later changes) |
-| 8 | The development database with real records is untouched, the implementation assigned no country, and nothing was committed | Met |
+| 7 | The full test suite and the strict type-check pass, then the synthetic preview is upgraded | Met (again, for the exact files of commit `b6db5bd`) |
+| 8 | The development database with real records is untouched, the implementation assigned no country, and nothing was committed | Met. The work was committed later, with the Product Owner's approval (below) |
 
 - **Verified for criterion 1:** the count of 249 (above), and a code-by-code cross-check with two independent lists on 14 Dec 2026. All 249 codes are current in the EU Publications Office country table (9 Dec 2026). The UN M49 list has 248 of them; it leaves out `TW`. No other code is missing from either list. All 249 codes are also in the IANA registry (30 Nov 2026), but the catalogue was copied from it, so that is a check of the copying and not independent evidence. The IANA and EU lists also hold codes that PPG treats as reserved, not officially assigned (for example `EU` and `IC`).
 - **Outstanding for criterion 1:** the direct code-by-code comparison with ISO's own official list, which could not be reliably extracted. It is recorded as candidate 27 in `OPEN_ISSUES.md` §5.1.
 - **Verified for criterion 7:** on 14 Dec 2026 at 11:15 the strict type-check gave exit code 0 and no errors for all 39 TypeScript files (`src`, `scripts`, `test`), after 311 of 311 tests had passed. The preview was upgraded after that. The check was repeated at 12:20 with the same result. Each time the compiler (TypeScript 7.0.2, with the Node type definitions 26.6.12) was a temporary download outside the repository and was deleted afterwards.
-- **Outstanding for criterion 7:** 8 of those 39 files changed after 12:20: `src/app.ts`, `src/store.ts`, `src/validation.ts`, and `country-approval`, `fcp-code`, `input-encoding`, `organization-country` and `tenant-isolation` in `test/`. No compiler is installed, so the code as it is now is **not type-checked**. The full test suite passes on it, but a test run and a syntax check do not prove the types. The criterion is met again when the same strict check gives exit code 0 for the exact files to be committed. That needs a new temporary download, which the Product Owner must approve.
+- **Criterion 7, repeated:** at 15:06 the same strict check, with a new temporary download that the Product Owner approved, gave exit code 0 and no errors for all 39 files. Their fingerprints were the reviewed ones, and 345 of 345 tests pass on them. The checker first found an error that was planted on purpose. The preview has not been upgraded or restarted since the earlier upgrade.
+- **Earlier on 14 Dec 2026 (kept as history):** 8 of those 39 files changed after 12:20: `src/app.ts`, `src/store.ts`, `src/validation.ts`, and `country-approval`, `fcp-code`, `input-encoding`, `organization-country` and `tenant-isolation` in `test/`. No compiler is installed, so the code was **not type-checked** at that moment. The full test suite passes on it, but a test run and a syntax check do not prove the types. The criterion would be met again when the same strict check gave exit code 0 for the exact files to be committed.
 - **Meaning of criterion 1:** the outstanding check implies no known defect and no identified incorrect country code. Completeness of the global catalogue is separate from operational approval: Rwanda remains the only approved country, whatever the result.
 
 **Deferred until a second country is approved ("Stage B"):** a country activation table, an activation screen and its audit event. Penpot and UI/UX design are deferred too.
 
 **Not authorized by this decision:** assigning a country to Test Organization A (the Product Owner does that), use of the development database that holds real records, commit, merge or deployment. No Business Rule ID was added. The next unused Decision ID is D-071.
+
+### 2.17 Five work approvals (Product Owner, 14 December 2026)
+
+**Question:** "Do you accept all five recommended answers, including the temporary download and the two local commits?"
+**Answer:** "Yes, accept all five"
+
+These approve work. They are not new decisions and get no Decision ID.
+
+| # | Approved | Not approved | State |
+|---|---|---|---|
+| 1 | One temporary download of three type-check packages, outside the repository | Adding a compiler to PPG | Done, passed (§2.16, criterion 7) |
+| 2 | Two local commits | Push, merge | Done: `b6db5bd` (34 files) and `4e05aee` (7 files) |
+| 3 | Building the separate record of D-054 into PPG, for made-up data only, and a Codex review of it | Use with real data. Any policy value | Built, with the start check. 369 of 369 tests and the strict type-check pass. Codex: fit for development with made-up data, **with conditions**; no Critical or High finding. Two Medium findings were fixed; three small limits stay (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_D-054_2026-12-14.md`). Not committed at the time of writing |
+| 4 | Trial approvals 1 and 2: the `OI-017` trial plan is the reference, and the scripts may be corrected | Codex review of the scripts, their commit, download, installation, run (trial approvals 3 to 7) | Corrected. Not reviewed, never run |
+| 5 | Writing the detailed scope of PF slice 1, without code | Building it | Written: `06_EXECUTION_READINESS/PF_SLICE_1_SCOPE_2026-12-14.md`. PROPOSED |
+
+**D-054 stays VALIDATION REQUIRED.** Not decided: who investigates a failure, who may read the record, how long it is kept, how it is deleted and who is alerted. D-051 still blocks any merge until `OI-017` is closed.
 
 ---
 
@@ -705,6 +723,7 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 14 Dec 2026: added §2.16 with D-070 (country governance, Rwanda only) and its Appendix A row, and three dated notes in §2.15. No earlier decision wording or status was changed. The same day, the Product Owner's confirmation of the ISO count (249) was recorded in §2.16. Later the same day, the Stage A acceptance status (7 of 8 criteria met, criterion 1 partially met) was added to §2.16.
 - 14 Dec 2026, corrections after the independent Codex review of the same day, with Product Owner approval: a note after §2.6 records the approval of 12 Dec 2026 to remove `--reset-passwords` (D-058); two implementation notes in §2.15 (an Organization without a format; spaces around a code); and the country cross-check in §2.16 now separates the two independent lists from the IANA source. The Stage A status is unchanged (7 of 8). No decision wording, status or ID was changed.
 - 14 Dec 2026, under the Product Owner's consolidated remediation assignment: the Stage A status in §2.16 was corrected to 6 of 8. Criterion 7 is now partially met, because code changed after the last strict type-check. The "7 of 8" in the two notes above is the earlier status. D-070 and every other decision are unchanged.
+- 14 Dec 2026, after the Product Owner's answer "Yes, accept all five": added §2.17, and updated the Stage A status in §2.16 to 7 of 8, because the strict type-check passed on the exact committed files. The "6 of 8" above is the earlier status. No decision wording, status or ID was changed.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

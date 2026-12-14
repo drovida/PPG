@@ -30,9 +30,9 @@ Ten event actions are written to an append-only `audit_events` table (database t
 | `permission.denied` | `403`: an ordinary user tries to create an organization (no organization, no role), or a member tries to add an FCP or correct its name, or anyone in an organization tries to set its country and code format |
 | `auth.login.succeeded` | A successful sign-in (written in the same transaction as the session) |
 | `auth.login.failed` | A failed sign-in. No actor and no role. For a known account only its user id is stored as the target; an unknown email has no target. The submitted email and password are never stored, and both cases return the same `401` |
-| `auth.logout` | A logout (the session is always ended first) |
+| `auth.logout` | A logout (saved together with the end of the session) |
 
-Session tokens and their hashes are never written to the audit trail. If an audit write fails, the action is not allowed: the request ends in `500`, and no session is issued and nothing is created (a logout still ends the session).
+Session tokens and their hashes are never written to the audit trail. If an audit write fails, the action is not allowed: the request ends in `500`, and no session is issued and nothing is created. A logout is the exception: it still ends the session and is recorded separately (D-054, "Known limitations").
 
 ## Toolchain (provisional)
 
@@ -46,6 +46,7 @@ Session tokens and their hashes are never written to the audit trail. If an audi
 $env:Path = "$env:USERPROFILE\.tools\node-v26.13.1-win-x64;$env:Path"   # this window only
 cd app                                          # from the folder that holds this repository's README.md
 $env:PPG_DB_PATH = "<full path of a synthetic database file outside this repository>"   # required
+$env:PPG_FAILURE_RECORD = "<full path of a text file outside this repository and the database>"   # required: failed logout records
 
 node scripts/seed-dev.ts     # creates any missing synthetic users and prints their passwords once
 node src/server.ts           # then open http://127.0.0.1:3000 ; stop with Ctrl+C
@@ -97,7 +98,7 @@ Requests send `Authorization: Bearer <token>`. Sessions last 8 hours.
 - **Database-level tenant isolation is not met.** `SECURITY_GOVERNANCE.md` §5 (and `BR-ROLE-01`) require isolation to be enforced in the database as well as the application. SQLite cannot do this; isolation here depends on application code. This **blocks pilot deployment with real data** (D-051) and needs a database that enforces it (`OI-017`).
 - **Tenant boundary = organization** (D-049). FCPs are units inside an organization. The database must also separate the FCPs of one organization (D-062), and an organization admin must not see FCP procurement data by default (D-063). Neither is built: Feature 01 holds no procurement data, only each FCP's name and code, which every member of the organization can see.
 - Failed sign-ins can be repeated without limit, and each one writes an audit row (no rate limiting yet, `OI-021`).
-- If the audit event of a logout cannot be saved, the session still ends and the user is told, but the failure appears only in the server console. The separate, monitored record that D-054 requires is not built.
+- **Failed logout audit (D-054), for synthetic data only.** If the audit event of a logout cannot be saved, the session still ends, the user is told, and one line is added to the file named in `PPG_FAILURE_RECORD`: the time, the user ID, a cause from a fixed list and the fingerprint of the line before. **Limits:** nobody is alerted automatically. At each start PPG shows the number of records, the last fingerprint and any problem; compare that fingerprint with a note kept elsewhere, because the file alone cannot show that its last line was changed or its end was cut off. Whoever controls the Windows account can change the database and this file. If both cannot be written, only a warning on the server console remains. While the database is busy nothing is changed, and the user is asked to try again. Only one running PPG may use the file. Who investigates, who may read the file, how long it is kept and who is alerted are not decided, so D-054 is not complete.
 - `401` (missing or expired session), `400`/`422` validation errors and `405` are not audited.
 - The rules in the database protect records against mistakes and ordinary tools. Someone who can write to the database file can still remove those rules, so access to the file must be restricted.
 - No user registration, membership management or deletion through the API, and no editing except the FCP name correction and the one-time country and code format. A wrong choice of country or format cannot be corrected.
