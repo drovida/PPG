@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { startTestServer } from './helpers.ts';
+import { RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // Review finding L2: organization and FCP names must not hide characters that make two
@@ -15,15 +15,17 @@ describe('organization and FCP name rules', () => {
     t = await startTestServer();
     admin = await t.login('admin@example.test');
     alice = await t.login('alice@example.test');
-    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Name Rules Org', adminEmail: 'alice@example.test' } })).json.organization.id;
+    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Name Rules Org', adminEmail: 'alice@example.test', ...RWANDA } })).json.organization.id;
   });
   after(async () => {
     await t.close();
   });
 
   const createOrg = (name: string) =>
-    t.api('POST', '/api/organizations', { token: admin, body: { name, adminEmail: 'bob@example.test' } });
-  const createUnit = (name: string) => t.api('POST', `/api/organizations/${orgId}/units`, { token: alice, body: { name } });
+    t.api('POST', '/api/organizations', { token: admin, body: { name, adminEmail: 'bob@example.test', ...RWANDA } });
+  let codes = 0;
+  const createUnit = (name: string) =>
+    t.api('POST', `/api/organizations/${orgId}/units`, { token: alice, body: { name, code: `RW${9200 + ++codes}` } });
 
   const bad: [string, string][] = [
     ['a zero-width space', 'Org​Alpha'],
@@ -88,12 +90,12 @@ describe('organization and FCP name rules', () => {
     const list = (await t.api('GET', '/api/organizations', { token: admin })).json.organizations;
     const org = list.find((o: any) => o.name === 'Communauté Évangélique Espérance');
     assert.ok(org);
-    assert.deepEqual(Object.keys(org).sort(), ['createdAt', 'id', 'myRole', 'name']);
+    assert.deepEqual(Object.keys(org).sort(), ['codeFormat', 'country', 'createdAt', 'id', 'myRole', 'name']);
   });
 
   it('enforces the rule in the database itself, also when a caller leaves the comparison form out', () => {
     const existing = t.db.prepare("SELECT name_key, created_by FROM organizations WHERE name = 'Communauté Évangélique Espérance'").get() as { name_key: string; created_by: string };
-    const insert = t.db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES (?, ?, ?, ?, ?)');
+    const insert = t.db.prepare("INSERT INTO organizations (id, name, name_key, created_at, created_by, country) VALUES (?, ?, ?, ?, ?, 'RW')");
     assert.throws(() => insert.run('direct-1', 'COMMUNAUTÉ ÉVANGÉLIQUE ESPÉRANCE', existing.name_key, 'x', existing.created_by), /UNIQUE constraint failed/);
     assert.throws(() => insert.run('direct-2', 'Another Synthetic Name', null, 'x', existing.created_by), /name_key is required/);
     assert.throws(() => t.db.exec('UPDATE organizations SET name_key = NULL'), /name_key is required/);

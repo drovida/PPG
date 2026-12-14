@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { startTestServer } from './helpers.ts';
+import { RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 describe('organizations and FCPs / branches', () => {
@@ -21,7 +21,7 @@ describe('organizations and FCPs / branches', () => {
   it('lets a platform administrator create an organization with an organization admin', async () => {
     const r = await t.api('POST', '/api/organizations', {
       token: adminToken,
-      body: { name: '  Synthetic Org One  ', adminEmail: 'ALICE@example.test' },
+      body: { name: '  Synthetic Org One  ', adminEmail: 'ALICE@example.test', ...RWANDA },
     });
     assert.equal(r.status, 201);
     assert.equal(r.json.organization.name, 'Synthetic Org One');
@@ -31,7 +31,7 @@ describe('organizations and FCPs / branches', () => {
   it('does not let an ordinary user create an organization', async () => {
     const r = await t.api('POST', '/api/organizations', {
       token: aliceToken,
-      body: { name: 'Not Allowed Org', adminEmail: 'alice@example.test' },
+      body: { name: 'Not Allowed Org', adminEmail: 'alice@example.test', ...RWANDA },
     });
     assert.equal(r.status, 403);
   });
@@ -39,7 +39,7 @@ describe('organizations and FCPs / branches', () => {
   it('rejects a duplicate organization name (case-insensitive)', async () => {
     const r = await t.api('POST', '/api/organizations', {
       token: adminToken,
-      body: { name: 'synthetic org one', adminEmail: 'bob@example.test' },
+      body: { name: 'synthetic org one', adminEmail: 'bob@example.test', ...RWANDA },
     });
     assert.equal(r.status, 409);
   });
@@ -47,7 +47,7 @@ describe('organizations and FCPs / branches', () => {
   it('rejects an unknown admin email', async () => {
     const r = await t.api('POST', '/api/organizations', {
       token: adminToken,
-      body: { name: 'Synthetic Org Two', adminEmail: 'nobody@example.test' },
+      body: { name: 'Synthetic Org Two', adminEmail: 'nobody@example.test', ...RWANDA },
     });
     assert.equal(r.status, 422);
   });
@@ -64,16 +64,16 @@ describe('organizations and FCPs / branches', () => {
   it('lets the organization admin create and view FCPs / branches', async () => {
     const a = await t.api('POST', `/api/organizations/${orgId}/units`, {
       token: aliceToken,
-      body: { name: 'Synthetic FCP North', code: 'SYN-001' },
+      body: { name: 'Synthetic FCP North', code: 'RW9011' },
     });
     const b = await t.api('POST', `/api/organizations/${orgId}/units`, {
       token: aliceToken,
-      body: { name: 'Synthetic Branch East' },
+      body: { name: 'Synthetic Branch East', code: 'RW9012' },
     });
     assert.equal(a.status, 201);
     assert.equal(b.status, 201);
     assert.equal(a.json.unit.organizationId, orgId);
-    assert.equal(b.json.unit.code, null);
+    assert.equal(b.json.unit.code, 'RW9012');
 
     const list = await t.api('GET', `/api/organizations/${orgId}/units`, { token: aliceToken });
     assert.equal(list.status, 200);
@@ -84,17 +84,17 @@ describe('organizations and FCPs / branches', () => {
 
     const one = await t.api('GET', `/api/organizations/${orgId}/units/${a.json.unit.id}`, { token: aliceToken });
     assert.equal(one.status, 200);
-    assert.equal(one.json.unit.code, 'SYN-001');
+    assert.equal(one.json.unit.code, 'RW9011');
   });
 
   it('rejects a duplicate FCP name or code within the same organization', async () => {
     const sameName = await t.api('POST', `/api/organizations/${orgId}/units`, {
       token: aliceToken,
-      body: { name: 'SYNTHETIC FCP NORTH' },
+      body: { name: 'SYNTHETIC FCP NORTH', code: 'RW9013' },
     });
     const sameCode = await t.api('POST', `/api/organizations/${orgId}/units`, {
       token: aliceToken,
-      body: { name: 'Another Name', code: 'syn-001' },
+      body: { name: 'Another Name', code: 'RW9011' },
     });
     assert.equal(sameName.status, 409);
     assert.equal(sameCode.status, 409);

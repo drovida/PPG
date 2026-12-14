@@ -5,6 +5,9 @@ const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('ppg.token');
 let me = null;
 let currentOrg = null;
+let currentUnit = null;
+let approved = { countries: [], formats: [] }; // chosen from, never typed (D-068)
+let visit = 0; // counts the user's moves between screens
 
 async function api(method, path, body) {
   const headers = {};
@@ -23,8 +26,26 @@ async function api(method, path, body) {
   return data;
 }
 
+/**
+ * Loads the data of the screen the user asked for. Returns null when the user has moved on
+ * since, so a late answer never replaces a newer screen or shows records after signing out.
+ */
+async function load(path) {
+  const mine = ++visit;
+  try {
+    const data = await api('GET', path);
+    if (mine !== visit) return null;
+    say(''); // a message belongs to the screen it was shown on
+    return data;
+  } catch (e) {
+    // 401: the session ended, which itself moved the user to the sign-in screen.
+    if (mine === visit || e.status === 401) throw e;
+    return null;
+  }
+}
+
 function show(viewId) {
-  for (const id of ['login-view', 'orgs-view', 'units-view']) $(id).hidden = id !== viewId;
+  for (const id of ['login-view', 'orgs-view', 'country-view', 'units-view', 'unit-view']) $(id).hidden = id !== viewId;
 }
 
 function say(text, isError = false) {
@@ -34,6 +55,7 @@ function say(text, isError = false) {
 }
 
 function signOutLocally() {
+  visit++;
   token = null;
   me = null;
   sessionStorage.removeItem('ppg.token');
@@ -47,15 +69,46 @@ async function start() {
     me = (await api('GET', '/api/me')).user;
     $('who').textContent = `${me.displayName} <${me.email}>${me.isPlatformAdmin ? ' · platform admin' : ''}`;
     $('session').hidden = false;
+    approved = await api('GET', '/api/code-formats');
+    fillSelect('org-country', [{ value: '', text: 'Choose a country' }, ...countryOptions()]);
+    offerFormats('org-country', 'org-format');
     await showOrganizations();
   } catch {
     signOutLocally();
   }
 }
 
+function fillSelect(id, options) {
+  $(id).replaceChildren(
+    ...options.map(({ value, text }) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = text;
+      return option;
+    }),
+  );
+}
+
+const countryOptions = () => approved.countries.map((c) => ({ value: c.code, text: c.name }));
+const formatsFor = (country) => approved.formats.filter((f) => f.country === country);
+
+/** Offers the formats approved for the chosen country. None is chosen automatically. */
+function offerFormats(countryId, formatId) {
+  const creating = formatId === 'org-format'; // a new organization without a format must be chosen on purpose
+  fillSelect(formatId, [
+    { value: '', text: creating ? 'Choose a code format' : 'Not set: FCPs cannot be added yet' },
+    ...formatsFor($(countryId).value).map((f) => ({ value: f.id, text: `${f.name}: ${f.rule}` })),
+    ...(creating ? [{ value: 'none', text: 'This organization does not use an approved format: FCPs cannot be added until one is set' }] : []),
+  ]);
+}
+
+const countryName = (org) => approved.countries.find((c) => c.code === org.country)?.name ?? org.country ?? 'country not set';
+const formatOf = (org) => approved.formats.find((f) => f.id === org.codeFormat);
+
 async function showOrganizations() {
-  currentOrg = null;
-  const { organizations } = await api('GET', '/api/organizations');
+  const data = await load('/api/organizations');
+  if (!data) return;
+  const { organizations } = data;
   const list = $('org-list');
   list.replaceChildren();
   for (const org of organizations) {
@@ -69,7 +122,18 @@ async function showOrganizations() {
     const role = document.createElement('span');
     role.className = 'role';
     role.textContent = org.myRole === 'org_admin' ? 'organization admin' : org.myRole === 'member' ? 'member' : 'not a member';
-    li.append(open, ' ', role);
+    const country = document.createElement('span');
+    country.className = 'role';
+    country.textContent = `· ${countryName(org)} · ${formatOf(org)?.name ?? 'no FCP code format'}`;
+    li.append(open, ' ', role, ' ', country);
+    // Only for convenience: the server decides who may set the values, and only once.
+    if (me.isPlatformAdmin && (!org.country || (!org.codeFormat && formatsFor(org.country).length > 0))) {
+      const set = document.createElement('button');
+      set.type = 'button';
+      set.textContent = 'Set country and code format';
+      set.addEventListener('click', () => showCountry(org));
+      li.append(' ', set);
+    }
     list.append(li);
   }
   $('org-empty').hidden = organizations.length > 0;
@@ -77,24 +141,70 @@ async function showOrganizations() {
   show('orgs-view');
 }
 
+function showCountry(org) {
+  visit++;
+  say('');
+  currentOrg = org;
+  $('country-title').textContent = `Country and code format: ${org.name}`;
+  $('country-form').reset();
+  // A country that is already set is the only choice left.
+  fillSelect('set-country', org.country ? countryOptions().filter((c) => c.value === org.country) : [{ value: '', text: 'Choose a country' }, ...countryOptions()]);
+  $('set-country').value = org.country ?? '';
+  offerFormats('set-country', 'set-format');
+  show('country-view');
+}
+
 async function showUnits(org) {
+  const data = await load(`/api/organizations/${encodeURIComponent(org.id)}/units`);
+  if (!data) return;
+  const { units } = data;
   currentOrg = org;
   $('units-title').textContent = `${org.name} — FCPs / branches`;
-  const { units } = await api('GET', `/api/organizations/${encodeURIComponent(org.id)}/units`);
   const rows = $('unit-rows');
   rows.replaceChildren();
   for (const unit of units) {
     const tr = document.createElement('tr');
-    for (const value of [unit.name, unit.code ?? '—', new Date(unit.createdAt).toLocaleString()]) {
+    // A real button, so the keyboard works too. Its click also reaches the row.
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.textContent = unit.name;
+    for (const value of [open, unit.code ?? '—', new Date(unit.createdAt).toLocaleString()]) {
       const td = document.createElement('td');
-      td.textContent = value;
+      if (value === open) td.append(open);
+      else td.textContent = value;
       tr.append(td);
     }
+    tr.addEventListener('click', () => showUnit(org, unit.id).catch((e) => say(e.message, true)));
     rows.append(tr);
   }
   $('units-empty').hidden = units.length > 0;
-  $('unit-form').hidden = org.myRole !== 'org_admin';
+  const format = formatOf(org);
+  $('units-format').textContent = format
+    ? `${countryName(org)} · FCP code: ${format.rule}, for example ${format.example}`
+    : `${countryName(org)} · New FCPs cannot be added until a platform administrator sets an approved FCP code format.`;
+  // Only for convenience: the server checks the same rule.
+  if (format) {
+    $('unit-new-code').pattern = format.pattern;
+    $('unit-new-code').title = `The FCP code is ${format.rule}, for example ${format.example}, with no spaces before or after it. Do not enter a child code.`;
+  }
+  $('unit-form').hidden = org.myRole !== 'org_admin' || !format;
   show('units-view');
+}
+
+async function showUnit(org, unitId) {
+  const data = await load(`/api/organizations/${encodeURIComponent(org.id)}/units/${encodeURIComponent(unitId)}`);
+  if (!data) return;
+  const { unit } = data;
+  currentUnit = unit;
+  $('unit-title').textContent = unit.name;
+  $('unit-organization').textContent = org.name;
+  $('unit-code').textContent = unit.code ?? '—';
+  $('unit-created').textContent = new Date(unit.createdAt).toLocaleString();
+  // Only for convenience: the server decides who may correct a name.
+  $('unit-name-form').hidden = org.myRole !== 'org_admin';
+  $('unit-name-form').reset();
+  $('unit-new-name').value = unit.name;
+  show('unit-view');
 }
 
 $('login-form').addEventListener('submit', async (event) => {
@@ -138,31 +248,76 @@ $('org-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
   try {
-    await api('POST', '/api/organizations', { name: form.get('name'), adminEmail: form.get('adminEmail') });
+    await api('POST', '/api/organizations', {
+      name: form.get('name'),
+      adminEmail: form.get('adminEmail'),
+      country: form.get('country'),
+      codeFormat: form.get('codeFormat') === 'none' ? null : form.get('codeFormat'),
+    });
     event.target.reset();
-    say('Organization created.');
+    offerFormats('org-country', 'org-format');
     await showOrganizations();
+    say('Organization created.');
   } catch (e) {
     say(e.message, true);
   }
 });
+
+$('country-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const org = currentOrg;
+  const mine = visit;
+  try {
+    await api('POST', `/api/organizations/${encodeURIComponent(org.id)}/country-and-format`, {
+      country: form.get('country'),
+      codeFormat: form.get('codeFormat'),
+      reason: form.get('reason'),
+      confirmName: form.get('confirmName'),
+    });
+    if (mine === visit) await showOrganizations();
+    say('Country and code format saved.');
+  } catch (e) {
+    say(e.message, true);
+  }
+});
+
+for (const [country, format] of [['org-country', 'org-format'], ['set-country', 'set-format']]) {
+  $(country).addEventListener('change', () => offerFormats(country, format));
+}
 
 $('unit-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
-  const body = { name: form.get('name') };
-  const code = String(form.get('code') ?? '').trim();
-  if (code) body.code = code;
+  const org = currentOrg;
+  const mine = visit;
   try {
-    await api('POST', `/api/organizations/${encodeURIComponent(currentOrg.id)}/units`, body);
+    await api('POST', `/api/organizations/${encodeURIComponent(org.id)}/units`, { name: form.get('name'), code: form.get('code') });
     event.target.reset();
+    if (mine === visit) await showUnits(org);
     say('FCP / branch added.');
-    await showUnits(currentOrg);
   } catch (e) {
     say(e.message, true);
   }
 });
 
-$('back').addEventListener('click', () => showOrganizations().catch((e) => say(e.message, true)));
+$('unit-name-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const org = currentOrg;
+  const unit = currentUnit;
+  const mine = visit;
+  try {
+    const path = `/api/organizations/${encodeURIComponent(org.id)}/units/${encodeURIComponent(unit.id)}`;
+    await api('PATCH', path, { name: form.get('name'), reason: form.get('reason') });
+    if (mine === visit) await showUnit(org, unit.id);
+    say('FCP name corrected.');
+  } catch (e) {
+    say(e.message, true);
+  }
+});
+
+for (const id of ['back', 'country-back']) $(id).addEventListener('click', () => showOrganizations().catch((e) => say(e.message, true)));
+$('unit-back').addEventListener('click', () => showUnits(currentOrg).catch((e) => say(e.message, true)));
 
 start();

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import * as store from '../src/store.ts';
 import { resolveTenantContext } from '../src/tenancy.ts';
-import { startTestServer } from './helpers.ts';
+import { RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // Two synthetic organizations: A (admin Alice) and B (admin Bob).
@@ -22,12 +22,12 @@ describe('tenant isolation between organizations', () => {
     admin = await t.login('admin@example.test');
     alice = await t.login('alice@example.test');
     bob = await t.login('bob@example.test');
-    const a = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org A (synthetic)', adminEmail: 'alice@example.test' } });
-    const b = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org B (synthetic)', adminEmail: 'bob@example.test' } });
+    const a = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org A (synthetic)', adminEmail: 'alice@example.test', ...RWANDA } });
+    const b = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org B (synthetic)', adminEmail: 'bob@example.test', ...RWANDA } });
     orgA = a.json.organization.id;
     orgB = b.json.organization.id;
-    unitA = (await t.api('POST', `/api/organizations/${orgA}/units`, { token: alice, body: { name: 'A-only FCP', code: 'A-1' } })).json.unit.id;
-    unitB = (await t.api('POST', `/api/organizations/${orgB}/units`, { token: bob, body: { name: 'B-only FCP', code: 'B-1' } })).json.unit.id;
+    unitA = (await t.api('POST', `/api/organizations/${orgA}/units`, { token: alice, body: { name: 'A-only FCP', code: 'RW9021' } })).json.unit.id;
+    unitB = (await t.api('POST', `/api/organizations/${orgB}/units`, { token: bob, body: { name: 'B-only FCP', code: 'RW9022' } })).json.unit.id;
   });
   after(async () => {
     await t.close();
@@ -83,7 +83,7 @@ describe('tenant isolation between organizations', () => {
     assert.equal(bUnits.json.units.length, 1);
   });
 
-  it("gives the platform administrator organization names only, not any organization's FCPs", async () => {
+  it("gives the platform administrator organization provisioning data (id, name, createdAt) with myRole null, not any organization's FCPs", async () => {
     const list = await t.api('GET', '/api/organizations', { token: admin });
     assert.deepEqual(
       list.json.organizations.map((o: any) => [o.id, o.myRole]).sort(),
@@ -128,14 +128,26 @@ describe('tenant isolation between organizations', () => {
     it('rejects a hand-made tenant context, even one with real ids', () => {
       const forged = { organizationId: orgB, userId: t.users.alice.id, role: 'org_admin' as const };
       assert.throws(() => store.listUnits(t.db, forged), /TenantContext/);
-      assert.throws(() => store.createUnit(t.db, forged, { name: 'Forged', code: null }), /TenantContext/);
+      assert.throws(() => store.createUnit(t.db, forged, { name: 'Forged', code: 'RW9025' }), /TenantContext/);
     });
 
     it("writes new FCPs into the context's organization only", () => {
       const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA)!;
-      const unit = store.createUnit(t.db, ctxA, { name: 'Layer test FCP', code: null });
+      const unit = store.createUnit(t.db, ctxA, { name: 'Layer test FCP', code: 'RW9023' });
       const row = t.db.prepare('SELECT organization_id FROM units WHERE id = ?').get(unit.id) as { organization_id: string };
       assert.equal(row.organization_id, orgA);
+    });
+
+    it("never corrects the name of B's FCP with A's context, and records no correction", () => {
+      const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA)!;
+      const ofB = store.getUnit(t.db, resolveTenantContext(t.db, t.users.bob.id, orgB)!, unitB)!;
+      const state = () => JSON.stringify([
+        t.db.prepare('SELECT * FROM units ORDER BY id').all(),
+        t.db.prepare('SELECT * FROM audit_events ORDER BY id').all(),
+      ]);
+      const before = state();
+      assert.throws(() => store.correctUnitName(t.db, ctxA, ofB, 'Changed by A', 'Synthetic reason'), /not in this organization/);
+      assert.equal(state(), before);
     });
   });
 });
@@ -157,8 +169,8 @@ describe('signed-in user who belongs to zero organizations', () => {
     const admin = await t.login('admin@example.test');
     alice = await t.login('alice@example.test');
     bob = await t.login('bob@example.test');
-    orgA = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org A (synthetic)', adminEmail: 'alice@example.test' } })).json.organization.id;
-    unitA = (await t.api('POST', `/api/organizations/${orgA}/units`, { token: alice, body: { name: 'A-only FCP', code: 'A-1' } })).json.unit.id;
+    orgA = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Org A (synthetic)', adminEmail: 'alice@example.test', ...RWANDA } })).json.organization.id;
+    unitA = (await t.api('POST', `/api/organizations/${orgA}/units`, { token: alice, body: { name: 'A-only FCP', code: 'RW9021' } })).json.unit.id;
     const memberships = t.db.prepare('SELECT COUNT(*) AS n FROM memberships WHERE user_id = ?').get(t.users.bob.id) as { n: number };
     assert.equal(memberships.n, 0, 'precondition: Bob belongs to no organization');
   });
@@ -186,7 +198,7 @@ describe('signed-in user who belongs to zero organizations', () => {
 
   it('cannot create an FCP inside another organization (404, no row written)', async () => {
     const before = unitCount();
-    const r = await t.api('POST', `/api/organizations/${orgA}/units`, { token: bob, body: { name: 'Injected FCP', code: 'X-1' } });
+    const r = await t.api('POST', `/api/organizations/${orgA}/units`, { token: bob, body: { name: 'Injected FCP', code: 'RW9024' } });
     assert.equal(r.status, 404);
     assert.deepEqual(r.json, notFoundBody);
     assert.equal(unitCount(), before);

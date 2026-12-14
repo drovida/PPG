@@ -38,13 +38,30 @@
         <h3>Create organization</h3>
         <label>Name <input name="name" required minlength="2" maxlength="200"></label>
         <label>Organization admin (email of an existing ordinary user, not a platform admin) <input name="adminEmail" type="email" required></label>
+        <label>Country <select id="org-country" name="country" required></select></label>
+        <label>Approved FCP code format <select id="org-format" name="codeFormat" required></select></label>
+        <label class="check"><input type="checkbox" required> I have checked the country and the code format. Once set, they can never be changed.</label>
         <button type="submit">Create organization</button>
+      </form>
+    </section>
+
+    <section id="country-view" hidden>
+      <button id="country-back" type="button">← All organizations</button>
+      <h2 id="country-title"></h2>
+      <form id="country-form">
+        <p>Each value can be set only once. After saving, it can never be changed. Existing FCPs and their codes are not checked or changed. Every new FCP code must follow the format.</p>
+        <label>Country <select id="set-country" name="country" required></select></label>
+        <label>Approved FCP code format <select id="set-format" name="codeFormat"></select></label>
+        <label>Reason <input name="reason" required minlength="2" maxlength="200"></label>
+        <label>To confirm, type the name of the organization <input name="confirmName" required maxlength="200" autocomplete="off"></label>
+        <button type="submit">Save permanently</button>
       </form>
     </section>
 
     <section id="units-view" hidden>
       <button id="back" type="button">← All organizations</button>
       <h2 id="units-title"></h2>
+      <p id="units-format"></p>
       <table>
         <thead><tr><th>Name</th><th>Code</th><th>Created</th></tr></thead>
         <tbody id="unit-rows"></tbody>
@@ -53,8 +70,25 @@
       <form id="unit-form" hidden>
         <h3>Add FCP / branch</h3>
         <label>Name <input name="name" required minlength="2" maxlength="200"></label>
-        <label>Code (optional) <input name="code" maxlength="50" pattern="[A-Za-z0-9._\-]+"></label>
+        <label>Official code, assigned by the organization. It can never be changed or reused. <input id="unit-new-code" name="code" required maxlength="50"></label>
         <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section id="unit-view" hidden>
+      <button id="unit-back" type="button">← All FCPs / branches</button>
+      <h2 id="unit-title"></h2>
+      <dl>
+        <dt>Organization</dt><dd id="unit-organization"></dd>
+        <dt>Code</dt><dd id="unit-code"></dd>
+        <dt>Created</dt><dd id="unit-created"></dd>
+      </dl>
+      <form id="unit-name-form" hidden>
+        <h3>Correct the name</h3>
+        <p>Use this only when the name was entered incorrectly. The code cannot be changed. The old name, the new name and your reason are kept in the audit trail.</p>
+        <label>Correct name <input id="unit-new-name" name="name" required minlength="2" maxlength="200"></label>
+        <label>Reason for the correction <input name="reason" required minlength="2" maxlength="200"></label>
+        <button type="submit">Save corrected name</button>
       </form>
     </section>
   </main>

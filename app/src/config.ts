@@ -4,8 +4,18 @@ import { fileURLToPath } from 'node:url';
 export const appDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const publicDir = join(appDir, 'public');
 
-/** Local development database. Synthetic data only; the folder is git-ignored. */
-export const databasePath = process.env.PPG_DB_PATH ?? join(appDir, '.data', 'ppg-dev.sqlite');
+/**
+ * The database named in PPG_DB_PATH. There is no default: a program that was started without
+ * naming one stops here, before anything is opened, so it can never reach a real database by accident.
+ */
+export function requiredDatabasePath(): string {
+  const path = process.env.PPG_DB_PATH?.trim();
+  if (!path) {
+    console.error('PPG did not start: no database was named. Set PPG_DB_PATH to the database file to use, for example a synthetic preview database.');
+    process.exit(1);
+  }
+  return path;
+}
 
 export const port = Number(process.env.PORT ?? 3000);
 

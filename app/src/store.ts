@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { findCodeFormat, matchesFormat } from './code-formats.ts';
+import type { CodeFormat } from './code-formats.ts';
 import { withTransaction } from './db.ts';
 import { assertTenantContext } from './tenancy.ts';
 import type { Role, TenantContext } from './tenancy.ts';
@@ -16,6 +18,9 @@ export interface Organization {
   id: string;
   name: string;
   createdAt: string;
+  /** An approved country and FCP code format (code-formats.ts); null when not set yet. */
+  country: string | null;
+  codeFormat: string | null;
   /** The caller's role in this organization; null when the caller is not a member. */
   myRole: Role | null;
 }
@@ -44,6 +49,19 @@ const toUser = (r: UserRow): User => ({
   displayName: r.display_name,
   isPlatformAdmin: r.is_platform_admin === 1,
 });
+
+type OrganizationRow = { id: string; name: string; created_at: string; country: string | null; fcp_code_format: string | null };
+
+const toOrganization = (r: OrganizationRow, myRole: Role | null): Organization => ({
+  id: r.id,
+  name: r.name,
+  createdAt: r.created_at,
+  country: r.country,
+  codeFormat: r.fcp_code_format,
+  myRole,
+});
+
+export type CountryAndFormat = { country: string; codeFormat: string | null };
 
 type UnitRow = { id: string; organization_id: string; name: string; code: string | null; created_at: string };
 
@@ -138,16 +156,19 @@ export function createOrganization(
   actorUserId: string,
   name: string,
   adminUserId: string,
+  { country, codeFormat }: CountryAndFormat,
 ): Organization {
   const id = randomUUID();
   const createdAt = now();
   withTransaction(db, () => {
-    db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES (?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by, country, fcp_code_format) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
       id,
       name,
       nameKey(name),
       createdAt,
       actorUserId,
+      country,
+      codeFormat,
     );
     insertMembership(db, actorUserId, id, adminUserId, 'org_admin');
     recordAudit(db, {
@@ -156,11 +177,53 @@ export function createOrganization(
       action: 'organization.created',
       targetType: 'organization',
       targetId: id,
-      details: { name },
+      details: { name, country, codeFormat },
     });
   });
   // The creating platform administrator is never a member (see insertMembership).
-  return { id, name, createdAt, myRole: null };
+  return { id, name, createdAt, country, codeFormat, myRole: null };
+}
+
+/** Provisioning data only, for a platform administrator: never FCPs or other records (D-051). */
+export function findOrganization(db: DatabaseSync, id: string): Organization | null {
+  const row = db.prepare('SELECT * FROM organizations WHERE id = ?').get(id) as OrganizationRow | undefined;
+  return row ? toOrganization(row, null) : null;
+}
+
+/**
+ * Fills the missing country and code format of an existing organization, once (D-068). Existing
+ * FCPs are not changed. Returns null, and saves nothing, when a value was set in the meantime.
+ */
+export function setCountryAndFormat(
+  db: DatabaseSync,
+  actorUserId: string,
+  org: Organization,
+  to: CountryAndFormat,
+  reason: string,
+): Organization | null {
+  return withTransaction(db, () => {
+    const saved = db
+      .prepare('UPDATE organizations SET country = ?, fcp_code_format = ? WHERE id = ? AND country IS ? AND fcp_code_format IS ?')
+      .run(to.country, to.codeFormat, org.id, org.country, org.codeFormat);
+    if (saved.changes === 0) return null;
+    const format = findCodeFormat(to.codeFormat);
+    const codes = db.prepare('SELECT code FROM units WHERE organization_id = ? AND code IS NOT NULL').all(org.id) as { code: string }[];
+    recordAudit(db, {
+      actorUserId,
+      organizationId: org.id,
+      action: 'organization.country_and_format_set',
+      targetType: 'organization',
+      targetId: org.id,
+      details: {
+        from: { country: org.country, codeFormat: org.codeFormat },
+        to,
+        reason,
+        // Only a number: the platform administrator who does this may not see FCP records.
+        ...(format && { existingCodesOutsideFormat: codes.filter((c) => !matchesFormat(c.code, format)).length }),
+      },
+    });
+    return { ...org, ...to };
+  });
 }
 
 export class PlatformAdminMembershipError extends Error {
@@ -200,22 +263,29 @@ export function addMembership(db: DatabaseSync, actorUserId: string, organizatio
  * not a member), but not the organization's records (Security Governance §2).
  */
 export function listOrganizationsForUser(db: DatabaseSync, user: User): Organization[] {
-  type Row = { id: string; name: string; created_at: string; role: Role | null };
+  type Row = OrganizationRow & { role: Role | null };
   // A platform administrator never has an organization role (see resolveTenantContext),
   // so no membership role is shown, even if a membership row exists.
   const rows = (
     user.isPlatformAdmin
-      ? db.prepare('SELECT o.id, o.name, o.created_at, NULL AS role FROM organizations o ORDER BY o.name').all()
+      ? db.prepare('SELECT o.id, o.name, o.created_at, o.country, o.fcp_code_format, NULL AS role FROM organizations o ORDER BY o.name').all()
       : db
           .prepare(
-            `SELECT o.id, o.name, o.created_at, m.role
+            `SELECT o.id, o.name, o.created_at, o.country, o.fcp_code_format, m.role
                FROM organizations o
                JOIN memberships m ON m.organization_id = o.id AND m.user_id = ?
               ORDER BY o.name`,
           )
           .all(user.id)
   ) as Row[];
-  return rows.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, myRole: r.role ?? null }));
+  return rows.map((r) => toOrganization(r, r.role ?? null));
+}
+
+/** The approved FCP code format of the caller's organization, or null: then no FCP can be added. */
+export function codeFormatOf(db: DatabaseSync, ctx: TenantContext): CodeFormat | null {
+  assertTenantContext(ctx);
+  const row = db.prepare('SELECT fcp_code_format FROM organizations WHERE id = ?').get(ctx.organizationId) as OrganizationRow;
+  return findCodeFormat(row.fcp_code_format);
 }
 
 // ---------- Units (FCPs / branches): organization-owned ----------
@@ -238,7 +308,29 @@ export function getUnit(db: DatabaseSync, ctx: TenantContext, unitId: string): U
   return row ? toUnit(row) : null;
 }
 
-export function createUnit(db: DatabaseSync, ctx: TenantContext, input: { name: string; code: string | null }): Unit {
+/**
+ * Corrects the name of an FCP and nothing else (D-066). The FCP keeps its id, code and
+ * creation record, and the old name stays in the audit trail.
+ */
+export function correctUnitName(db: DatabaseSync, ctx: TenantContext, unit: Unit, name: string, reason: string): Unit {
+  assertTenantContext(ctx);
+  withTransaction(db, () => {
+    const saved = db.prepare('UPDATE units SET name = ? WHERE organization_id = ? AND id = ?').run(name, ctx.organizationId, unit.id);
+    // Undone with the transaction: a correction that changed nothing must not be recorded as one.
+    if (saved.changes !== 1) throw new Error('The FCP is not in this organization');
+    recordAudit(db, {
+      actorUserId: ctx.userId,
+      organizationId: ctx.organizationId,
+      action: 'unit.name_corrected',
+      targetType: 'unit',
+      targetId: unit.id,
+      details: { from: unit.name, to: name, reason },
+    });
+  });
+  return { ...unit, name };
+}
+
+export function createUnit(db: DatabaseSync, ctx: TenantContext, input: { name: string; code: string }): Unit {
   assertTenantContext(ctx);
   const unit: Unit = {
     id: randomUUID(),

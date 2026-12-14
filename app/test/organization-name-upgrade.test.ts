@@ -52,7 +52,7 @@ describe('organization name upgrade for an existing development database', () =>
       );
       const { name_key } = db.prepare("SELECT name_key FROM organizations WHERE id = 'org-1'").get() as { name_key: string };
       assert.throws(
-        () => db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES (?, ?, ?, ?, ?)').run('org-3', 'PAROISSE BÉNIE', name_key, 'x', 'u1'),
+        () => db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by, country) VALUES (?, ?, ?, ?, ?, ?)').run('org-3', 'PAROISSE BÉNIE', name_key, 'x', 'u1', 'RW'),
         /UNIQUE constraint failed/,
       );
     } finally {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import { addMembership } from '../src/store.ts';
-import { PASSWORD, startTestServer } from './helpers.ts';
+import { PASSWORD, RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // Review finding L3: refused actions (403), sign-ins and logouts are audited.
@@ -38,7 +38,7 @@ describe('audit of refused actions, sign-ins and logouts', () => {
     t = await startTestServer();
     admin = await t.login('admin@example.test');
     alice = await t.login('alice@example.test');
-    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Audit Events Org', adminEmail: 'alice@example.test' } })).json.organization.id;
+    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Audit Events Org', adminEmail: 'alice@example.test', ...RWANDA } })).json.organization.id;
     addMembership(t.db, t.users.admin.id, orgId, t.users.carol.id, 'member');
     carol = await t.login('carol@example.test');
   });
@@ -73,7 +73,7 @@ describe('audit of refused actions, sign-ins and logouts', () => {
 
     it('records an ordinary user refused from creating an organization, with no organization and no role', async () => {
       const before = lastAuditId(t);
-      const r = await t.api('POST', '/api/organizations', { token: alice, body: { name: 'Not Allowed Org', adminEmail: 'bob@example.test' } });
+      const r = await t.api('POST', '/api/organizations', { token: alice, body: { name: 'Not Allowed Org', adminEmail: 'bob@example.test', ...RWANDA } });
       assert.equal(r.status, 403);
       const rows = rowsAfter(t, before);
       assert.equal(rows.length, 1);
@@ -139,12 +139,57 @@ describe('audit of refused actions, sign-ins and logouts', () => {
     });
 
     it('still records the ID of an existing organization the user does not belong to', async () => {
-      const other = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Not Carols Org', adminEmail: 'bob@example.test' } });
+      const other = await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Not Carols Org', adminEmail: 'bob@example.test', ...RWANDA } });
       assert.equal(other.status, 201);
       const row = await deniedRow(`/api/organizations/${other.json.organization.id}/units`);
       assert.equal(row.target_id, other.json.organization.id);
       assert.equal(row.organization_id, other.json.organization.id);
       assert.equal(row.actor_role, null);
+    });
+  });
+
+  // A member who tries the ID of an FCP outside their organization is refused, and that is recorded.
+  describe('refused access to an FCP through an own organization (404)', () => {
+    it('records the same for another organization\'s FCP and an unknown ID, and nothing that was typed', async () => {
+      const otherOrg = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Other FCP Org', adminEmail: 'bob@example.test', ...RWANDA } })).json.organization.id;
+      const bob = await t.login('bob@example.test');
+      const foreign = (await t.api('POST', `/api/organizations/${otherOrg}/units`, { token: bob, body: { name: 'Hidden FCP', code: 'RW9001' } })).json.unit;
+      const correction = { name: 'Synthetic-Secret-Name', reason: 'Synthetic-Secret-Reason' };
+      for (const [unitId, target] of [
+        [foreign.id, foreign.id],
+        ['00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000'],
+        ['password=Synthetic-Secret-1', null],
+      ]) {
+        for (const [method, token, user, role, body] of [
+          ['GET', carol, t.users.carol, 'member', undefined],
+          ['GET', alice, t.users.alice, 'org_admin', undefined],
+          ['PATCH', alice, t.users.alice, 'org_admin', correction],
+        ] as const) {
+          const before = lastAuditId(t);
+          const r = await t.api(method, `/api/organizations/${orgId}/units/${unitId}`, { token, body });
+          assert.deepEqual([r.status, r.json], [404, { error: { code: 'not_found', message: 'Not found' } }]);
+          const rows = rowsAfter(t, before);
+          assert.equal(rows.length, 1);
+          const { id, occurred_at, ...event } = rows[0];
+          assert.deepEqual(event, {
+            actor_user_id: user.id,
+            actor_role: role,
+            organization_id: orgId,
+            action: 'access.denied',
+            target_type: 'unit',
+            target_id: target,
+            details: null,
+          });
+        }
+      }
+      assert.equal(t.db.prepare('SELECT name FROM units WHERE id = ?').get(foreign.id)!.name, 'Hidden FCP');
+    });
+
+    it('records nothing extra when a member opens an FCP of their own organization', async () => {
+      const own = (await t.api('POST', `/api/organizations/${orgId}/units`, { token: alice, body: { name: 'Own FCP', code: 'RW9002' } })).json.unit;
+      const before = lastAuditId(t);
+      assert.equal((await t.api('GET', `/api/organizations/${orgId}/units/${own.id}`, { token: carol })).status, 200);
+      assert.deepEqual(rowsAfter(t, before), []);
     });
   });
 
@@ -284,7 +329,7 @@ describe('fail-closed when the audit write fails', () => {
   before(async () => {
     t = await startTestServer();
     const admin = await t.login('admin@example.test');
-    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Fail Closed Org', adminEmail: 'alice@example.test' } })).json.organization.id;
+    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Fail Closed Org', adminEmail: 'alice@example.test', ...RWANDA } })).json.organization.id;
     addMembership(t.db, t.users.admin.id, orgId, t.users.carol.id, 'member');
   });
   after(async () => {

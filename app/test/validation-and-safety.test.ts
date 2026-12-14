@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { startTestServer } from './helpers.ts';
+import { RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 describe('input validation, error handling and safety', () => {
@@ -13,7 +13,7 @@ describe('input validation, error handling and safety', () => {
     t = await startTestServer();
     admin = await t.login('admin@example.test');
     alice = await t.login('alice@example.test');
-    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Validation Org (synthetic)', adminEmail: 'alice@example.test' } })).json.organization.id;
+    orgId = (await t.api('POST', '/api/organizations', { token: admin, body: { name: 'Validation Org (synthetic)', adminEmail: 'alice@example.test', ...RWANDA } })).json.organization.id;
   });
   after(async () => {
     await t.close();
@@ -22,11 +22,11 @@ describe('input validation, error handling and safety', () => {
   const unitsPath = () => `/api/organizations/${orgId}/units`;
 
   for (const [label, body] of [
-    ['missing name', {}],
-    ['name too short', { name: 'A' }],
-    ['name too long', { name: 'x'.repeat(201) }],
-    ['name not text', { name: 42 }],
-    ['control characters in name', { name: 'Bad\u0007Name' }],
+    ['missing name', { code: 'RW9031' }],
+    ['name too short', { name: 'A', code: 'RW9031' }],
+    ['name too long', { name: 'x'.repeat(201), code: 'RW9031' }],
+    ['name not text', { name: 42, code: 'RW9031' }],
+    ['control characters in name', { name: 'Bad\u0007Name', code: 'RW9031' }],
     ['invalid code', { name: 'Valid Name', code: 'has spaces' }],
     ['unknown field', { name: 'Valid Name', extra: true }],
   ] as const) {

@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { hashPassword } from '../src/auth.ts';
-import { databasePath } from '../src/config.ts';
+import { requiredDatabasePath } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
 import { findUserByEmail, insertUser } from '../src/store.ts';
 
@@ -25,6 +25,7 @@ if (process.argv.length > 2) {
   process.exit(1);
 }
 
+const databasePath = requiredDatabasePath();
 mkdirSync(dirname(databasePath), { recursive: true });
 const db = openDatabase(databasePath);
 

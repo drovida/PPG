@@ -6,10 +6,33 @@ Development build. **Synthetic data only.** Not for deployment or real records.
 
 - A **platform administrator** creates organizations and names each organization's first **organization admin** (an existing ordinary user). A platform administrator can never be an organization admin or member (Security Governance §2), at either the HTTP or the data-access layer.
 - Email input must be visible ASCII. Invisible characters (for example pasted zero-width spaces), control characters and other unsupported characters are rejected with a clear message. Error messages never repeat the submitted email address.
-- Signed-in users see **only the organizations they belong to**. A platform administrator sees every organization's name for provisioning, but not its records.
-- An **organization admin** adds FCPs / branches to their own organization. Members can view them.
-- **Organization isolation** is enforced on the server: in the HTTP layer, in a data-access layer that requires a membership-backed `TenantContext` and filters every query by organization, and in the database (every FCP row carries its `organization_id`). A non-member gets `404`, which does not reveal whether the organization exists. Denied attempts are audited.
-- Creation of organizations, memberships and FCPs is written to an append-only `audit_events` table. Database triggers block UPDATE and DELETE.
+- Signed-in users see **only the organizations they belong to**. A platform administrator sees every organization's provisioning data (`id`, `name`, `createdAt`, `country`, `codeFormat`) with `myRole: null`, never an organization's records and never an organization role, even if a membership row exists.
+- An **organization admin** adds FCPs / branches to their own organization. Members can view them. Each one needs the official code assigned by the organization; PPG never generates a code. The code must fit the approved format of that organization. In the Compassion Rwanda format it is exactly `RW` and four digits, such as `RW0259`; a child code such as `RW025900006` is refused (D-067). A code is stored exactly as entered, zeros included. A code with a space or any other character before or after it is refused, never trimmed. It is unique across all of PPG (letter case is ignored) and is never free again (D-065): the database refuses to delete or move an FCP or to change its code. A refused code is never linked to an organization in the answer. If an older database has one code twice, it does not open and no record is changed.
+- Every organization has a **country** and an **approved FCP code format** (D-068). Both are chosen from approved lists, never typed. Without an approved format, no FCP can be added. An organization is not assumed to use a format because of its country (D-070). A new one may have no format, but the platform administrator must choose that on purpose; a format that was left out is refused. A missing format can be set later, once. Today only the Compassion Rwanda format is approved (`src/code-formats.ts`).
+- **Only Rwanda is approved for operation** (D-070). `src/countries.ts` holds the complete ISO 3166-1 catalogue and, separately, the approved countries. The server and the database both refuse any other country, for a new organization and for a missing value. An organization that an earlier build created in another country stays as it is. Approving a country needs a Product Owner decision and a reviewed code change, and approves no code format.
+- A platform administrator sets both values when creating an organization. For an existing organization they can fill **missing** values once, with a reason and the organization's name typed as confirmation. The database refuses to change a value once it is set, and to replace an organization or an FCP, also when another program tries it. Existing FCPs and their codes are not checked or changed, and no country is ever guessed.
+- An organization admin can correct the **name** of an FCP, with a reason (D-066). Nothing else about an FCP can be changed, and organization names cannot be changed.
+- Organization and FCP names reject these Unicode character categories: control characters (C0 and C1, including tab and newline), invisible format characters (for example zero-width spaces and joiners, the byte-order mark, and direction marks, overrides and isolates), surrogates, private-use and unassigned code points, line and paragraph separators, and every space character except the ordinary space (for example the no-break space). Names are stored in Unicode NFC form with repeated ordinary spaces collapsed, so a decomposed accent or doubled spaces are caught as duplicates. Homoglyphs (letters from different scripts that look alike, such as Cyrillic "а" and Latin "a") are **not** detected.
+- **Organization isolation** (the organization is the tenant, D-049) is enforced on the server in **application code**: in the HTTP layer, and in a data-access layer that requires a membership-backed `TenantContext` and filters every query by organization. In the database, every FCP row carries its `organization_id`, but the database itself does **not** enforce isolation (see Known limitations). A non-member gets `404`, which does not reveal whether the organization exists.
+
+### Audit trail
+
+Ten event actions are written to an append-only `audit_events` table (database triggers block UPDATE and DELETE). Each event records the time, the actor's user id, the actor's role at that moment (`platform_admin`, `org_admin`, `member` or empty, read from the database, never from the request), the organization (if any), the action and the affected record. No IP address or other request metadata is recorded.
+
+| Action | When |
+|---|---|
+| `organization.created` | A platform administrator creates an organization; its country and code format are kept |
+| `organization.country_and_format_set` | A platform administrator fills the missing country or code format of an existing organization; the old and new values, the reason and the number of older codes outside the format are kept |
+| `membership.granted` | A user is made a member; through the API this happens only when an organization is created, for its first organization admin |
+| `unit.created` | An organization admin adds an FCP / branch |
+| `unit.name_corrected` | An organization admin corrects an FCP's name; the old name, the new name and the reason are kept |
+| `access.denied` | A signed-in user who is not a member (including a platform administrator) requests an organization's FCPs (`404`), or a member asks for an FCP that is not in their organization (`404`). Only IDs are kept, never typed text |
+| `permission.denied` | `403`: an ordinary user tries to create an organization (no organization, no role), or a member tries to add an FCP or correct its name, or anyone in an organization tries to set its country and code format |
+| `auth.login.succeeded` | A successful sign-in (written in the same transaction as the session) |
+| `auth.login.failed` | A failed sign-in. No actor and no role. For a known account only its user id is stored as the target; an unknown email has no target. The submitted email and password are never stored, and both cases return the same `401` |
+| `auth.logout` | A logout (the session is always ended first) |
+
+Session tokens and their hashes are never written to the audit trail. If an audit write fails, the action is not allowed: the request ends in `500`, and no session is issued and nothing is created (a logout still ends the session).
 
 ## Toolchain (provisional)
 
@@ -21,7 +44,8 @@ Development build. **Synthetic data only.** Not for deployment or real records.
 
 ```powershell
 $env:Path = "$env:USERPROFILE\.tools\node-v26.13.1-win-x64;$env:Path"   # this window only
-cd C:\Users\HP\Projects\partnership-procurement-governance\app
+cd app                                          # from the folder that holds this repository's README.md
+$env:PPG_DB_PATH = "<full path of a synthetic database file outside this repository>"   # required
 
 node scripts/seed-dev.ts     # creates any missing synthetic users and prints their passwords once
 node src/server.ts           # then open http://127.0.0.1:3000 ; stop with Ctrl+C
@@ -29,8 +53,9 @@ node src/server.ts           # then open http://127.0.0.1:3000 ; stop with Ctrl+
 
 - Synthetic users: `admin@example.test` (platform admin), `alice@`, `bob@`, `carol@example.test`.
 - The seed command takes no options. It only adds missing users. It never changes an existing user, their password or their sessions (D-058), so it cannot be used to reset a password. There is no password reset yet. If a synthetic user's password is lost, use a separate new database file (`PPG_DB_PATH`, below).
-- The local database is `app/.data/ppg-dev.sqlite` (git-ignored). Delete that folder to start fresh.
-- Optional: `$env:PORT = 3001` to use another port; `$env:PPG_DB_PATH = "..."` for another database file.
+- **`PPG_DB_PATH` is required.** PPG and the seed script have no default database and refuse to start without it. To start fresh, name a new file.
+- **Never name, open or delete `app/.data`.** The database in that folder holds real records.
+- Optional: `$env:PORT = 3001` to use another port.
 - The server listens on `127.0.0.1` only, so other computers cannot reach it.
 
 **Try isolation yourself:** sign in as admin, create "Org A" with admin `alice@example.test` and "Org B" with admin `bob@example.test`. Sign in as Alice and add an FCP. Sign in as Bob: Org A is not listed, and Bob cannot reach its FCPs.
@@ -56,19 +81,37 @@ It parses every `.ts` file in `src/`, `scripts/` and `test/` (Node's strip-only 
 | POST | `/api/login` `{email, password}` → `{token, user}` | anyone |
 | POST | `/api/logout` | signed in |
 | GET | `/api/me` | signed in |
-| GET | `/api/organizations` | signed in (members see their organizations; platform admin sees names only) |
-| POST | `/api/organizations` `{name, adminEmail}` | platform admin |
+| GET | `/api/organizations` → `{organizations: [{id, name, createdAt, country, codeFormat, myRole}]}` | signed in (members see their organizations with their role; platform admin sees every organization with `myRole: null`) |
+| GET | `/api/code-formats` → `{countries, formats}`, the approved countries (never the whole catalogue) and formats | signed in |
+| POST | `/api/organizations` `{name, adminEmail, country, codeFormat}` (`codeFormat` is required: an approved format, or `null` for "this organization does not use an approved format") | platform admin |
+| POST | `/api/organizations/{orgId}/country-and-format` `{country, codeFormat, reason, confirmName}` | platform admin, only for missing values |
 | GET | `/api/organizations/{orgId}/units` | members of that organization |
-| POST | `/api/organizations/{orgId}/units` `{name, code?}` | organization admin of that organization |
+| POST | `/api/organizations/{orgId}/units` `{name, code}` | organization admin of that organization |
 | GET | `/api/organizations/{orgId}/units/{unitId}` | members of that organization |
+| PATCH | `/api/organizations/{orgId}/units/{unitId}` `{name, reason}` | organization admin of that organization |
 
 Requests send `Authorization: Bearer <token>`. Sessions last 8 hours.
 
 ## Known limitations (deliberate for this first slice)
 
-- **Tenant boundary = organization.** FCPs are units inside an organization, as this feature specifies. Whether each FCP should itself be a tenant is still OPEN (`BR-ORG-05`, `OI-030`). The data-access layer keeps that change possible.
-- No user registration, membership management, editing or deletion through the API. Users come from the seed script.
+- **Database-level tenant isolation is not met.** `SECURITY_GOVERNANCE.md` §5 (and `BR-ROLE-01`) require isolation to be enforced in the database as well as the application. SQLite cannot do this; isolation here depends on application code. This **blocks pilot deployment with real data** (D-051) and needs a database that enforces it (`OI-017`).
+- **Tenant boundary = organization** (D-049). FCPs are units inside an organization. The database must also separate the FCPs of one organization (D-062), and an organization admin must not see FCP procurement data by default (D-063). Neither is built: Feature 01 holds no procurement data, only each FCP's name and code, which every member of the organization can see.
+- Failed sign-ins can be repeated without limit, and each one writes an audit row (no rate limiting yet, `OI-021`).
+- If the audit event of a logout cannot be saved, the session still ends and the user is told, but the failure appears only in the server console. The separate, monitored record that D-054 requires is not built.
+- `401` (missing or expired session), `400`/`422` validation errors and `405` are not audited.
+- The rules in the database protect records against mistakes and ordinary tools. Someone who can write to the database file can still remove those rules, so access to the file must be restricted.
+- No user registration, membership management or deletion through the API, and no editing except the FCP name correction and the one-time country and code format. A wrong choice of country or format cannot be corrected.
+- PF (Partner Facilitator) functionality is not part of this feature (D-069). Users come from the seed script.
 - No MFA, password policy, login rate limiting or account lockout (`OI-021` open).
-- TypeScript types are stripped but **not type-checked** (no compiler installed). Lint, type checking and CI belong to Gate 6b.
-- SQLite is for local development only. Production database and hosting are not decided (`OI-017`).
+- The country catalogue is updated by hand. Its count (249) was confirmed on ISO's website on 14 Dec 2026; the code-by-code comparison with ISO's own list is still outstanding (`DECISION_LOG.md` §2.16).
+- The database checks the country of an organization but not its code format: a format written directly by another program is not refused. PPG then adds no FCPs to that organization.
+- TypeScript types are stripped but **not type-checked** (no compiler installed). Lint, type checking and CI are still missing (Blueprint Gate 6).
+- SQLite is for local development only. It is **not approved for pilot or production deployment**. The pilot and production database and hosting are not decided (`OI-017`).
 - No offline support yet. The established offline requirement still has to be designed (scope is open).
+
+## Review findings addressed (independent review pending)
+
+The independent Codex review of 2 Dec 2026 covered commits up to `2b0cf23` only. The two commits below have **not yet been independently reviewed**, so L2 and L3 are addressed, not independently resolved.
+
+- **L2: addressed in commit `c5472b2`; independent Codex review pending.** Organization and FCP names reject the character categories listed under "What it does" and are stored in NFC form. Homoglyph detection is not part of L2.
+- **L3: addressed in commit `64bb570`; independent Codex review pending.** `403` refusals, sign-in success and failure, and logout are audited, as listed under "Audit trail".

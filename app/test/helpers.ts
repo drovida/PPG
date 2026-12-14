@@ -19,10 +19,13 @@ export const PASSWORD = 'synthetic-test-password-123';
 export const removeTempDir = (dir: string): Promise<void> =>
   rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 
+/** What an organization needs before FCPs can be added to it (D-068). */
+export const RWANDA = { country: 'RW', codeFormat: 'compassion-rw-v1' };
+
 export type ApiResult = { status: number; json: any; headers: Headers };
 
-export async function startTestServer(options: { sessionTtlMs?: number } = {}) {
-  const db = openDatabase(':memory:');
+export async function startTestServer(options: { sessionTtlMs?: number; databaseFile?: string } = {}) {
+  const db = openDatabase(options.databaseFile ?? ':memory:');
   const passwordHash = hashPassword(PASSWORD);
   const mk = (email: string, displayName: string, isPlatformAdmin = false) =>
     insertUser(db, { email, displayName, passwordHash, isPlatformAdmin });

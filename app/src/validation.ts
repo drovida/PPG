@@ -1,4 +1,7 @@
 import type { IncomingMessage } from 'node:http';
+import { CODE_FORMATS, matchesFormat } from './code-formats.ts';
+import type { CodeFormat } from './code-formats.ts';
+import { APPROVED_COUNTRIES, COUNTRY_CATALOGUE } from './countries.ts';
 import { HttpError } from './errors.ts';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -18,9 +21,17 @@ export async function readJson(req: IncomingMessage): Promise<Record<string, unk
     if (size > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large', 'Request body is too large');
     chunks.push(chunk as Buffer);
   }
+  // JSON is always UTF-8. Buffer.toString would replace damaged bytes with U+FFFD without
+  // any error, and a wrong name would be stored for good. This decoder refuses them.
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
+  } catch {
+    throw bad('invalid_encoding', 'Request body is not valid UTF-8 text');
+  }
   let data: unknown;
   try {
-    data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    data = JSON.parse(text);
   } catch {
     throw bad('invalid_json', 'Request body is not valid JSON');
   }
@@ -42,7 +53,8 @@ export function onlyFields(body: Record<string, unknown>, allowed: string[]): vo
 // byte-order mark, direction overrides and isolates), surrogates, private-use and
 // unassigned code points, line/paragraph separators, and every space except the
 // ordinary space (for example the no-break space). Letters with accents are allowed.
-const UNSUPPORTED_NAME_CHARS = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u;
+// U+FFFD stands for a letter that was damaged before it was sent, so it is not a name either.
+const UNSUPPORTED_NAME_CHARS = /[\uFFFD\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]|[^\P{Zs} ]/u;
 
 /**
  * Organization and FCP names. Checked before any trimming, so nothing invisible is
@@ -71,12 +83,34 @@ export function nameKey(name: string): string {
   return name.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
 }
 
-export function validCode(value: unknown): string | null {
+/** Only a country in which PPG is approved to operate (D-070); typed text is never accepted. */
+export function validCountry(value: unknown): string {
+  const country = COUNTRY_CATALOGUE.find((c) => c.code === value);
+  if (!country) throw bad('invalid_field', 'country is required: choose one from the approved list');
+  if (!APPROVED_COUNTRIES.includes(country)) throw bad('invalid_field', `PPG is not approved to operate in ${country.name}`);
+  return country.code;
+}
+
+/** An approved FCP code format of that country, or null for "not set yet" (D-068). */
+export function validCodeFormat(value: unknown, country: string): string | null {
   if (value === undefined || value === null || value === '') return null;
-  if (typeof value !== 'string') throw bad('invalid_field', 'code must be text');
-  const s = value.trim();
-  if (!/^[A-Za-z0-9._-]{1,50}$/.test(s)) {
-    throw bad('invalid_field', 'code may contain only letters, digits, dot, dash and underscore (max 50)');
+  const format = CODE_FORMATS.find((f) => f.id === value && f.country === country);
+  if (!format) throw bad('invalid_field', 'codeFormat must be a format approved for this country');
+  return format.id;
+}
+
+/**
+ * The official FCP code, exactly as the organization assigned it (D-065), in the approved format
+ * of that organization (D-067, D-068). PPG never invents or rewrites one: a space or any other
+ * character around a code is refused, never removed.
+ */
+export function validCode(value: unknown, format: CodeFormat): string {
+  if (value !== undefined && value !== null && typeof value !== 'string') throw bad('invalid_field', 'code must be text');
+  const s = value ?? '';
+  if (!s.trim()) throw bad('invalid_field', 'code is required: enter the official code assigned by the organization');
+  // The message never repeats the code: it may identify a child.
+  if (!matchesFormat(s, format)) {
+    throw bad('invalid_field', `The FCP code must be ${format.rule}, for example ${format.example}, with no spaces before or after it. Do not enter a child code.`);
   }
   return s;
 }

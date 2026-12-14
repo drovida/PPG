@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import { hashPassword } from '../src/auth.ts';
 import * as store from '../src/store.ts';
 import { resolveTenantContext } from '../src/tenancy.ts';
-import { PASSWORD, startTestServer } from './helpers.ts';
+import { PASSWORD, RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 describe('adminEmail input rules', () => {
@@ -11,7 +11,7 @@ describe('adminEmail input rules', () => {
   let admin: string;
   let n = 0;
   const create = (adminEmail: unknown) =>
-    t.api('POST', '/api/organizations', { token: admin, body: { name: `Email Rule Org ${++n}`, adminEmail } });
+    t.api('POST', '/api/organizations', { token: admin, body: { name: `Email Rule Org ${++n}`, adminEmail, ...RWANDA } });
 
   before(async () => {
     t = await startTestServer();
@@ -94,7 +94,7 @@ describe('Security Governance §2: no routine organization access for platform a
     const before = t.db.prepare('SELECT count(*) AS n FROM organizations').get() as { n: number };
     const r = await t.api('POST', '/api/organizations', {
       token: admin,
-      body: { name: 'Should Not Exist', adminEmail: 'admin@example.test' },
+      body: { name: 'Should Not Exist', adminEmail: 'admin@example.test', ...RWANDA },
     });
     assert.equal(r.status, 422);
     assert.equal(r.json.error.code, 'platform_admin_not_allowed');
@@ -112,7 +112,7 @@ describe('Security Governance §2: no routine organization access for platform a
     });
     const r = await t.api('POST', '/api/organizations', {
       token: admin,
-      body: { name: 'Also Should Not Exist', adminEmail: 'ops2@example.test' },
+      body: { name: 'Also Should Not Exist', adminEmail: 'ops2@example.test', ...RWANDA },
     });
     assert.equal(r.status, 422);
     assert.equal(r.json.error.code, 'platform_admin_not_allowed');
@@ -121,7 +121,7 @@ describe('Security Governance §2: no routine organization access for platform a
   it('still lets a platform administrator create an organization for an ordinary user', async () => {
     const r = await t.api('POST', '/api/organizations', {
       token: admin,
-      body: { name: 'Allowed Org (synthetic)', adminEmail: 'alice@example.test' },
+      body: { name: 'Allowed Org (synthetic)', adminEmail: 'alice@example.test', ...RWANDA },
     });
     assert.equal(r.status, 201);
     assert.equal(r.json.organization.myRole, null);
@@ -130,7 +130,7 @@ describe('Security Governance §2: no routine organization access for platform a
   describe('data-access layer (below the HTTP layer)', () => {
     it('refuses to create an organization with a platform administrator as its admin', () => {
       assert.throws(
-        () => store.createOrganization(t.db, t.users.admin.id, 'Layer Bypass Org', t.users.admin.id),
+        () => store.createOrganization(t.db, t.users.admin.id, 'Layer Bypass Org', t.users.admin.id, RWANDA),
         store.PlatformAdminMembershipError,
       );
       const row = t.db.prepare("SELECT count(*) AS n FROM organizations WHERE name = 'Layer Bypass Org'").get() as { n: number };
@@ -138,7 +138,7 @@ describe('Security Governance §2: no routine organization access for platform a
     });
 
     it('refuses any membership role for a platform administrator', () => {
-      const org = store.createOrganization(t.db, t.users.admin.id, 'Membership Rule Org', t.users.bob.id);
+      const org = store.createOrganization(t.db, t.users.admin.id, 'Membership Rule Org', t.users.bob.id, RWANDA);
       for (const role of ['org_admin', 'member'] as const) {
         assert.throws(() => store.addMembership(t.db, t.users.bob.id, org.id, t.users.admin.id, role), store.PlatformAdminMembershipError);
       }
@@ -155,7 +155,7 @@ describe('Security Governance §2: no routine organization access for platform a
         passwordHash: hashPassword(PASSWORD),
         isPlatformAdmin: false,
       });
-      const org = store.createOrganization(t.db, t.users.admin.id, 'Promotion Rule Org', dave.id);
+      const org = store.createOrganization(t.db, t.users.admin.id, 'Promotion Rule Org', dave.id, RWANDA);
       const daveToken = await t.login('dave@example.test');
       assert.ok(resolveTenantContext(t.db, dave.id, org.id));
       assert.equal((await t.api('GET', `/api/organizations/${org.id}/units`, { token: daveToken })).status, 200);

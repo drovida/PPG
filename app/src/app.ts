@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { CODE_FORMATS } from './code-formats.ts';
+import { APPROVED_COUNTRIES } from './countries.ts';
 import { createSession, deleteSession, DUMMY_PASSWORD_HASH, resolveSession, verifyPassword } from './auth.ts';
-import { isUniqueViolation, withTransaction } from './db.ts';
+import { isDatabaseBusy, isUniqueViolation, withTransaction } from './db.ts';
 import { HttpError, notFound } from './errors.ts';
 import * as store from './store.ts';
-import type { User } from './store.ts';
+import type { Unit, User } from './store.ts';
 import { resolveTenantContext } from './tenancy.ts';
 import type { TenantContext } from './tenancy.ts';
-import { isUuid, onlyFields, readJson, validCode, validEmail, validLoginPassword, validName } from './validation.ts';
+import { isUuid, onlyFields, readJson, validCode, validCodeFormat, validCountry, validEmail, validLoginPassword, validName } from './validation.ts';
 
 const STATIC_FILES: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -40,7 +42,8 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     try {
-      const url = new URL(req.url ?? '/', 'http://localhost');
+      const url = requestUrl(req.url ?? '/');
+      if (!url) throw notFound();
       const method = req.method ?? 'GET';
       if (url.pathname.startsWith('/api/')) {
         res.setHeader('cache-control', 'no-store');
@@ -96,11 +99,18 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
       if (method !== 'GET') throw methodNotAllowed();
       return send(res, 200, { user: auth.user });
     }
+    if (parts.length === 1 && parts[0] === 'code-formats') {
+      if (method !== 'GET') throw methodNotAllowed();
+      return send(res, 200, { countries: APPROVED_COUNTRIES, formats: CODE_FORMATS });
+    }
     if (parts[0] === 'organizations') {
       if (parts.length === 1) {
         if (method === 'GET') return send(res, 200, { organizations: store.listOrganizationsForUser(db, auth.user) });
         if (method === 'POST') return createOrganization(req, res, auth.user);
         throw methodNotAllowed();
+      }
+      if (parts[2] === 'country-and-format' && parts.length === 3) {
+        return setCountryAndFormat(method, req, res, auth.user, parts[1]);
       }
       if (parts[2] === 'units' && (parts.length === 3 || parts.length === 4)) {
         // Membership is resolved before anything else, so a non-member learns nothing,
@@ -111,10 +121,9 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
           if (method === 'POST') return createUnit(req, res, ctx);
           throw methodNotAllowed();
         }
-        if (method !== 'GET') throw methodNotAllowed();
-        const unit = isUuid(parts[3]) ? store.getUnit(db, ctx, parts[3]) : null;
-        if (!unit) throw notFound();
-        return send(res, 200, { unit });
+        if (method === 'GET') return send(res, 200, { unit: unitOr404(ctx, parts[3]) });
+        if (method === 'PATCH') return correctUnitName(req, res, ctx, parts[3]);
+        throw methodNotAllowed();
       }
     }
     throw notFound();
@@ -199,9 +208,15 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
       throw new HttpError(403, 'forbidden', 'Only a platform administrator can create organizations');
     }
     const body = await readJson(req);
-    onlyFields(body, ['name', 'adminEmail']);
+    onlyFields(body, ['name', 'adminEmail', 'country', 'codeFormat']);
     const name = validName(body.name, 'name');
     const adminEmail = validEmail(body.adminEmail, 'adminEmail');
+    const country = validCountry(body.country);
+    // Not every organization uses an approved format (D-070), but that must be said on purpose with null.
+    if (body.codeFormat === undefined || body.codeFormat === '') {
+      throw new HttpError(400, 'invalid_field', 'codeFormat is required: choose an approved format, or choose that the organization does not use an approved format');
+    }
+    const codeFormat = validCodeFormat(body.codeFormat, country);
     const admin = store.findUserByEmail(db, adminEmail);
     if (!admin) throw new HttpError(422, 'admin_user_not_found', 'No user exists with that adminEmail');
     if (admin.isPlatformAdmin) {
@@ -212,38 +227,128 @@ export function createApp(db: DatabaseSync, options: { publicDir: string; sessio
       );
     }
     try {
-      return send(res, 201, { organization: store.createOrganization(db, user.id, name, admin.id) });
+      return send(res, 201, { organization: store.createOrganization(db, user.id, name, admin.id, { country, codeFormat }) });
     } catch (err) {
       if (isUniqueViolation(err)) throw new HttpError(409, 'duplicate_name', 'An organization with this name already exists');
       throw err;
     }
   }
 
-  async function createUnit(req: IncomingMessage, res: ServerResponse, ctx: TenantContext) {
-    if (ctx.role !== 'org_admin') {
-      // Audited before refusing; the actor's role is read from the database by recordAudit.
+  /** D-068: a platform administrator fills the missing values of an existing organization, once. */
+  async function setCountryAndFormat(method: string, req: IncomingMessage, res: ServerResponse, user: User, organizationId: string) {
+    if (!user.isPlatformAdmin) {
+      // A non-member gets the usual 404; a member of any role is refused, and both are audited.
+      const ctx = tenantOr404(user, organizationId);
       store.recordAudit(db, {
-        actorUserId: ctx.userId,
+        actorUserId: user.id,
         organizationId: ctx.organizationId,
         action: 'permission.denied',
-        targetType: 'unit',
-        details: { operation: 'unit.create' },
+        targetType: 'organization',
+        targetId: ctx.organizationId,
+        details: { operation: 'organization.set_country_and_format' },
       });
-      throw new HttpError(403, 'forbidden', 'Only an organization administrator can add FCPs or branches');
+      throw new HttpError(403, 'forbidden', 'Only a platform administrator can set the country and code format');
     }
+    const org = isUuid(organizationId) ? store.findOrganization(db, organizationId) : null;
+    if (!org) throw notFound();
+    if (method !== 'POST') throw methodNotAllowed();
+    const body = await readJson(req);
+    onlyFields(body, ['country', 'codeFormat', 'reason', 'confirmName']);
+    const country = validCountry(body.country);
+    const codeFormat = validCodeFormat(body.codeFormat, country);
+    const reason = validName(body.reason, 'reason');
+    if (validName(body.confirmName, 'confirmName') !== org.name) {
+      throw new HttpError(400, 'invalid_field', 'To confirm, type the name of the organization exactly as it is shown');
+    }
+    const nothingToFill = org.codeFormat !== null || (org.country !== null && (org.country !== country || codeFormat === null));
+    const saved = nothingToFill ? null : store.setCountryAndFormat(db, user.id, org, { country, codeFormat }, reason);
+    if (!saved) throw new HttpError(409, 'already_set', 'This is already set for the organization and can never be changed');
+    return send(res, 200, { organization: saved });
+  }
+
+  async function createUnit(req: IncomingMessage, res: ServerResponse, ctx: TenantContext) {
+    orgAdminOr403(ctx, 'unit.create', 'Only an organization administrator can add FCPs or branches');
     const body = await readJson(req);
     onlyFields(body, ['name', 'code']);
+    // No approved format means no FCP: a code is permanent, so PPG never guesses (D-068).
+    const format = store.codeFormatOf(db, ctx);
+    if (!format) {
+      throw new HttpError(
+        409,
+        'code_format_missing',
+        'FCPs cannot be added yet: this organization has no approved FCP code format. A platform administrator must set it.',
+      );
+    }
     const name = validName(body.name, 'name');
-    const code = validCode(body.code);
+    const code = validCode(body.code, format);
     try {
       return send(res, 201, { unit: store.createUnit(db, ctx, { name, code }) });
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new HttpError(409, 'duplicate_unit', 'An FCP or branch with this name or code already exists in this organization');
-      }
-      throw err;
+      throw duplicateUnitOr(err);
     }
   }
+
+  /** D-066: only the name of an FCP can be corrected. A code or any other field is refused as unknown. */
+  async function correctUnitName(req: IncomingMessage, res: ServerResponse, ctx: TenantContext, unitId: string) {
+    orgAdminOr403(ctx, 'unit.correct_name', 'Only an organization administrator can correct the name of an FCP or branch');
+    const body = await readJson(req);
+    onlyFields(body, ['name', 'reason']);
+    const name = validName(body.name, 'name');
+    const reason = validName(body.reason, 'reason');
+    const unit = unitOr404(ctx, unitId);
+    if (name === unit.name) throw new HttpError(400, 'invalid_field', 'This is already the name of the FCP');
+    try {
+      return send(res, 200, { unit: store.correctUnitName(db, ctx, unit, name, reason) });
+    } catch (err) {
+      throw duplicateUnitOr(err);
+    }
+  }
+
+  function unitOr404(ctx: TenantContext, unitId: string): Unit {
+    const validId = isUuid(unitId) ? unitId : null;
+    const unit = validId ? store.getUnit(db, ctx, validId) : null;
+    if (!unit) {
+      // The same for an FCP of another organization and an unknown ID. Typed text is never kept (D-055).
+      store.recordAudit(db, {
+        actorUserId: ctx.userId,
+        organizationId: ctx.organizationId,
+        action: 'access.denied',
+        targetType: 'unit',
+        targetId: validId ?? undefined,
+      });
+      throw notFound();
+    }
+    return unit;
+  }
+
+  function orgAdminOr403(ctx: TenantContext, operation: string, message: string): void {
+    if (ctx.role === 'org_admin') return;
+    // Audited before refusing; the actor's role is read from the database by recordAudit.
+    store.recordAudit(db, {
+      actorUserId: ctx.userId,
+      organizationId: ctx.organizationId,
+      action: 'permission.denied',
+      targetType: 'unit',
+      details: { operation },
+    });
+    throw new HttpError(403, 'forbidden', message);
+  }
+}
+
+/**
+ * The address of a request, or null when it is malformed. A path is always a path on this
+ * server: without the fixed start, "//name/api" would be read as another server's name.
+ */
+function requestUrl(target: string): URL | null {
+  return URL.parse(target.startsWith('/') ? `http://localhost${target}` : target);
+}
+
+/** The message about a code never says whose it is: it may belong to another organization (D-065). */
+function duplicateUnitOr(err: unknown): unknown {
+  if (!isUniqueViolation(err)) return err;
+  return /units\.code/.test((err as Error).message)
+    ? new HttpError(409, 'duplicate_unit', 'This FCP code is already assigned in PPG and can never be used again')
+    : new HttpError(409, 'duplicate_unit', 'An FCP or branch with this name already exists in this organization');
 }
 
 function methodNotAllowed(): HttpError {
@@ -271,5 +376,10 @@ function sendError(res: ServerResponse, err: unknown): void {
     return;
   }
   console.error(err);
+  if (isDatabaseBusy(err)) {
+    // Every change is one statement or one transaction, so nothing is half saved.
+    send(res, 503, { error: { code: 'busy', message: 'The system is busy. Please try again in a moment.' } });
+    return;
+  }
   send(res, 500, { error: { code: 'internal_error', message: 'Internal server error' } });
 }
