@@ -483,6 +483,33 @@ These approve work. They are not new decisions and get no Decision ID.
 
 ---
 
+### 2.18 `OI-017`: decisions after the local trial (Product Owner, 15 December 2026)
+
+**Question:** "Do you approve P-1 to P-6 as recommended, or do you want to change any of them first?" (`06_EXECUTION_READINESS/OI-017_RESOLUTION_AND_CLOSURE_PLAN_2026-12-15.md` §6)
+**Answer:** "Yes, approve all"
+
+**Evidence:** the local trial of 15 Dec 2026, run `20261215T094621Z-22e858df`, PostgreSQL 18.7, synthetic data (`04_RESEARCH_AND_AUDITS/OI-017_TRIAL_RESULTS_2026-12-15.md`).
+
+**Decision IDs: D-071 to D-074**, assigned on 15 Dec 2026 with Product Owner approval (question: "Shall I assign D-071 to D-074 to the four decisions, and OI-124 to the new hosting issue?"; answer: "Yes, assign them"). Verified before assignment: D-070 was the highest ID in use, and none of D-071 to D-074 had been used in any commit on any branch (D-071 appeared only as "the next unused Decision ID"). ID assignment only: no decision wording, status or scope changed. The new issue named in D-074 is `OI-124`, assigned the same day with the same approval.
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-071 | 15 Dec 2026 | **ADR D8.** The schema-change logging function `log_ddl` is owned by a separate role, `ppg_ddl_logger` (design L): no login, no special attributes, no memberships, and only the rights the trial showed are needed (use of the `ppg_privileged` schema and column `INSERT` on `ddl_log`). The event triggers stay owned by the superuser. The three function-owner roles `ppg_security`, `ppg_provisioner` and `ppg_audit_writer` are kept. | CONFIRMED | An ADR decision item only. The ADR is not approved, and nothing is implemented |
+| D-072 | 15 Dec 2026 | **ADR D18, option (c).** (1) For a named list of free-text columns that can reveal procurement secrets, statistics are switched off **and** the existing statistics are cleared. The list is drawn up with each feature's tables; Feature 01 has none. (2) Money is stored in `numeric`, never in an integer type. (3) What option (c) cannot hide is accepted and documented as remaining risk: Organization and FCP IDs, table sizes and activity counters. **Condition:** the slowdown is measured on realistic data volumes when each feature is built (ADR T19(iv) and T26). If a column becomes too slow, it falls back to option (a) by a recorded decision. | CONFIRMED | The column list is OPEN for each feature |
+| D-073 | 15 Dec 2026 | **ADR D11, part 1.** PostgreSQL 18 or later is the minimum and the development target. It is installed from EDB's Windows zip binaries, checked by size and SHA-256. For development it is started by hand, not as a Windows service. | CONFIRMED | Still OPEN: the driver, the branch strategy (D-047 needs approval for any new branch), and the pilot host's version and start mode. **No new installation is authorized** |
+| D-074 | 15 Dec 2026 | **`OI-017` is split (part of ADR D13).** The hosting, storage and authentication providers move to a new open issue. `OI-017` keeps the database and tenant-isolation part. It may close once the ADR is approved and database-level isolation is proven and accepted (gate G), with a Decision Log entry. | CONFIRMED | The new issue is `OI-124` (ID approved 15 Dec 2026). The ADR's identifier and location (the rest of D13) stay OPEN |
+
+**Work approvals (no Decision ID), as in §2.17:**
+
+| # | Approved | Not approved | State |
+|---|---|---|---|
+| P-1 | The trial evidence of run `20261215T094621Z-22e858df` counts as the D8 and D18 evidence, although it was saved under the trial plan's procedure, not the ADR's evidence export (ADR §14.1) | Approving the ADR's evidence export or test arrangement (blocker 7a) | Recorded in ADR revision 11 |
+| P-6 | Claude writes ADR revision 11 as documentation: these decisions, the corrections from the trial, FCP separation, and the kinds of access not yet covered | Approving revision 11; any installation, code or commit | Written: `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev11_DRAFT.md`. DRAFT, NOT APPROVED. Codex review of 15 Dec 2026, run with the Product Owner's approval: READY WITH CONDITIONS, one Medium finding (R11-01; `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev11_2026-12-15.md`). Fixed the same day with the Product Owner's approval ("Yes, fix R11-01"); Codex's check of the fix, also approved ("Yes, run the check"), found it RESOLVED, with no new findings |
+
+**`OI-017` stays OPEN.** Not authorized by these decisions: approving the ADR, a new installation, a driver or any npm package, a new branch, implementation, merge or deployment. The next unused Decision ID is D-075.
+
+---
+
 ## 3. Supersession record
 
 | Earlier entry | Replaced by | Scope | Status of the earlier entry | Approval |
@@ -619,6 +646,10 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-068 | — | — | — | Each Organization has one country and one approved, versioned FCP code format, set once by a platform administrator. | Added 13 Dec 2026 (§2.15) |
 | D-069 | — | — | — | Pilot hierarchy: Compassion Rwanda (one Organization) → PFs (people) → FCPs. | Added 13 Dec 2026 (§2.15) |
 | D-070 | — | — | — | Country catalogue, operational approval (Rwanda only), FCP code formats and the assignment to an Organization are separate. | Added 14 Dec 2026 (§2.16) |
+| D-071 | — | — | — | ADR D8: `log_ddl` is owned by `ppg_ddl_logger` (design L); the three function-owner roles are kept. | Added 15 Dec 2026 (§2.18) |
+| D-072 | — | — | — | ADR D18, option (c): statistics off and cleared for named free-text columns; money in `numeric`; IDs, sizes and counters accepted. | Added 15 Dec 2026 (§2.18) |
+| D-073 | — | — | — | ADR D11, part 1: PostgreSQL 18 or later, EDB zip checked by SHA-256, manual start for development. | Added 15 Dec 2026 (§2.18) |
+| D-074 | — | — | — | `OI-017` is split: hosting, storage and authentication providers move to `OI-124`. | Added 15 Dec 2026 (§2.18) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -724,6 +755,8 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 14 Dec 2026, corrections after the independent Codex review of the same day, with Product Owner approval: a note after §2.6 records the approval of 12 Dec 2026 to remove `--reset-passwords` (D-058); two implementation notes in §2.15 (an Organization without a format; spaces around a code); and the country cross-check in §2.16 now separates the two independent lists from the IANA source. The Stage A status is unchanged (7 of 8). No decision wording, status or ID was changed.
 - 14 Dec 2026, under the Product Owner's consolidated remediation assignment: the Stage A status in §2.16 was corrected to 6 of 8. Criterion 7 is now partially met, because code changed after the last strict type-check. The "7 of 8" in the two notes above is the earlier status. D-070 and every other decision are unchanged.
 - 14 Dec 2026, after the Product Owner's answer "Yes, accept all five": added §2.17, and updated the Stage A status in §2.16 to 7 of 8, because the strict type-check passed on the exact committed files. The "6 of 8" above is the earlier status. No decision wording, status or ID was changed.
+- 15 Dec 2026, after the Product Owner's answer "Yes, approve all": added §2.18, with four decisions whose IDs are pending (proposed D-071 to D-074) and two work approvals. No earlier entry was changed.
+- 15 Dec 2026, after the Product Owner's answer "Yes, assign them": assigned D-071 to D-074 in §2.18 and added their Appendix A rows. ID assignment only; the D-074 qualification now names `OI-124` instead of "none is assigned". The next unused ID is D-075.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

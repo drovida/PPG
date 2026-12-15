@@ -11,7 +11,7 @@
 | PostgreSQL | 18.7, `postgresql-18.7-4-windows-x64-binaries.zip`, size and SHA-256 equal to the plan and to EDB's published checksum |
 | Virus scan | Kaspersky: 20,721 files, nothing detected. The scan result was read correctly, so the open Medium finding F11 did not occur |
 | Access | Listened on `127.0.0.1:55432` only; Windows sign-in, no passwords |
-| Memory | At least 2.31 GB before the start; lowest during the tests 2.26 GB (stop limit 1 GB) |
+| Memory | 2.31 GB at the start check (shown on screen; not saved in the evidence); lowest of the 4 readings saved during the tests 2.26 GB (`memory.json`; stop limit 1 GB) |
 | Time | Tests 09:46:22 to 09:46:53 UTC |
 | End | Server stopped; no PostgreSQL process, port free |
 | Evidence | `C:\Users\HP\PPG_Trial_Evidence\oi017\20261215T094621Z-22e858df\`, read-only. SHA-256 of its `SHA256SUMS.txt`: `922cb8a8e475495a6d07d0b7156823dd6cb6294e438d9e8e9507bd51a2601197`. All files matched their list after the run. Not in Git |
@@ -44,6 +44,6 @@ The day began with two stops, both before anything was installed: too little mem
 
 ## Not done
 
-- No decision on D8, D18 or D11. The ADR is not changed.
+- No decision on D8, D18 or D11 was made at the time of the run. *(Later the same day, the Product Owner accepted this evidence for D8 and D18 and decided D8, D18 and part of D11: `DECISION_LOG.md` §2.18. ADR revision 10 is unchanged; revision 11 records the results.)*
 - The trial folder `C:\Users\HP\PPG_Trial\oi017\` (1.5 GB: the download, the program and the database) is kept. Deleting it needs trial approval 6.
 - The evidence is kept. Deleting it needs trial approval 7, only after the final ADR decision.

@@ -129,7 +129,7 @@ One approval per feature (D-050). Feature 01 does not open this gate for other f
 | Entry criteria | Feature complete within its approved scope |
 | Exit criteria | Checks pass; no open Critical or High finding; merge approved |
 | Blocking issues | Database-level isolation (Codex High finding); commits `c5472b2` and `64bb570` not reviewed; no type checking, lint or CI |
-| Evidence today | 108 of 108 tests passed on 10 Dec 2026. Not rerun on 12 Dec, because no code changed |
+| Evidence today | 108 of 108 tests passed on 10 Dec 2026. Not rerun on 12 Dec, because no code changed. **14 Dec 2026:** 345 of 345 tests and a strict type-check with a temporary compiler pass on commit `b6db5bd` (`DECISION_LOG.md` §2.16, criterion 7). With the D-054 record added: 369 of 369, type-check passed |
 
 ### RG-8 — Pilot readiness
 
@@ -163,12 +163,12 @@ One approval per feature (D-050). Feature 01 does not open this gate for other f
 
 | Step | What happens | Finished when | Approval needed | Status |
 |---|---|---|---|---|
-| A. Technical design | Close the design questions that need no database: FCP separation (draft written 12 Dec 2026), login redesign, logout failure record, ADR D5 to D11 as planning assumptions. Codex reviews the design | No open Critical or High design finding | Product Owner answers the open questions in §8 of `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md` | **In progress** |
-| B. Trial plan | Present the PostgreSQL version, source and checksum, installation method, tests, evidence location and removal steps | The plan is complete | Product Owner approves the plan and the test arrangement (ADR blocker 7a) | Plan preparation authorized 12 Dec 2026 |
-| C. Installation authorization | Decision on a local installation, synthetic data only | Written approval | **Product Owner, separate approval** | Not given |
-| D. Trial and tests | Install as approved. Run T19 (i), (ii), (iii) if needed and (v), then T25(6). Save the evidence | Results recorded, whether good or bad | None beyond B and C | Not started |
-| E. Remaining decisions | Decide D8, D18 and the other open ADR items with the evidence | Each decision recorded | Product Owner | Waits for D |
-| F. Final ADR approval | Update the ADR and have it reviewed | ADR approved in `DECISION_LOG.md` | **Product Owner, separate approval** | Waits for E |
+| A. Technical design | Close the design questions that need no database: FCP separation (draft written 12 Dec 2026), login redesign, logout failure record, ADR D5 to D11 as planning assumptions. Codex reviews the design | No open Critical or High design finding | Product Owner answers the open questions in §8 of `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md` (now ADR revision 11 §4.6.8) | **In progress.** 15 Dec 2026: the FCP separation draft is in ADR revision 11 (§4.6), with the other access groups in §4.7. Codex reviewed revision 11: READY WITH CONDITIONS; its one Medium finding (R11-01) was fixed and checked. Still open: the login redesign, the logout failure record's database design and D5 to D11 (closure plan §8, P-7 to P-11) |
+| B. Trial plan | Present the PostgreSQL version, source and checksum, installation method, tests, evidence location and removal steps | The plan is complete | Product Owner approves the plan and the test arrangement (ADR blocker 7a) | **Plan accepted 14 Dec 2026** as the reference for the scripts (`PPG_OI-017_LOCAL_TRIAL_PLAN_v1.0.md`, approvals 1 and 2). Scripts corrected and reviewed: the fifth Codex review (15 Dec 2026) said READY WITH CONDITIONS. Commit, download, installation and run not approved *(later on 15 Dec 2026: the commit was approved as trial approval 4, commit `e91f6a1`, and the download, installation and run as trial approval 5; see D)* |
+| C. Installation authorization | Decision on a local installation, synthetic data only | Written approval | **Product Owner, separate approval** | **Given 15 Dec 2026** for the one-off trial only (trial approval 5; synthetic data). An installation for implementation needs its own approval (closure plan P-13) |
+| D. Trial and tests | Install as approved. Run T19 (i), (ii), (iii) if needed and (v), and T25(6), which needs T25(1) to (4). Save the evidence | Results recorded, whether good or bad | None beyond B and C | **Done 15 Dec 2026**, one run, COMPLETE (`04_RESEARCH_AND_AUDITS/OI-017_TRIAL_RESULTS_2026-12-15.md`) |
+| E. Remaining decisions | Decide D8, D18 and the other open ADR items with the evidence | Each decision recorded | Product Owner | **In progress.** 15 Dec 2026: D8, D18 and D11 part 1 decided (D-071 to D-073); `OI-017` split, with hosting moved to `OI-124` (D-074). The rest waits for the Product Owner (closure plan §8, P-7 to P-11) |
+| F. Final ADR approval | Update the ADR and have it reviewed | ADR approved in `DECISION_LOG.md` | **Product Owner, separate approval** | Waits for E. ADR revision 11 was drafted and reviewed by Codex on 15 Dec 2026; it is not approved |
 | G. Implementation authorization | Move Feature 01 to the approved database and run the full test list (ADR §16) | Isolation proven, then a separate merge decision | **Product Owner, separate approval** | Waits for F |
 | H. Pilot and production | RG-8 and RG-9 | Separate go-live decisions | Product Owner and organization | Waits for G |
 

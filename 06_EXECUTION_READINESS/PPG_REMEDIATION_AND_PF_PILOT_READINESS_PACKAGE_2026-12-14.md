@@ -7,7 +7,7 @@ Labels used here:
 - **PROPOSED:** my recommendation. Not a decision.
 - **NEEDED:** a decision that nobody has made.
 
-PostgreSQL behaviour in this document is **expected, not observed**. PostgreSQL is not installed and no test has run on it.
+PostgreSQL behaviour in this document is **expected, not observed**. PostgreSQL is not installed and no test has run on it. *(Later: the local trial of 15 Dec 2026 ran parts of T19 and T25 once on PostgreSQL 18.7, with synthetic data: `04_RESEARCH_AND_AUDITS/OI-017_TRIAL_RESULTS_2026-12-15.md`.)*
 
 > **Update, later on 14 December 2026.** The Product Owner accepted all five recommendations in §10 ("Yes, accept all five"). Results: `DECISION_LOG.md` §2.17. The text below is kept as it was when the decisions were made, so parts of it describe an earlier state:
 > - §5: the type-check passed on the exact files of Commit 1. Criterion 7 is met.
@@ -357,7 +357,7 @@ Slice 1 proves identity, assignment, separation and audit with little data. It d
 | D-054 prototype wired into a copy of PPG, after | 354 of 354 pass |
 | SQLite opened by another program | Reads and changes both Organizations (§3.1) |
 | Strict type-check on the final code | **NOT RUN** (§5) |
-| PostgreSQL isolation tests | **NOT RUN**, not installed |
+| PostgreSQL isolation tests | **NOT RUN**, not installed *(on 14 Dec 2026; parts of T19 and T25 ran in the trial of 15 Dec 2026)* |
 | Preview and real-record databases | File fingerprints unchanged. Nothing was written to either |
 
 ## 9. Independent review (Codex)

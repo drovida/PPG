@@ -96,6 +96,12 @@ Create a secure, maintainable, multi-tenant procurement governance platform that
 > - **Current development build (Feature 01):** Node.js built-ins and SQLite. This is a provisional toolchain, not the `OI-017` decision (D-051). SQLite cannot enforce tenant isolation.
 > - The order from design to production is in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`.
 
+> **Note (15 Dec 2026):**
+> - **Database for development:** PostgreSQL 18 or later, from the EDB zip checked by SHA-256, started by hand (D-073). The driver and the branch strategy are still OPEN.
+> - **Schema-change log:** owned by its own limited role, design L (D-071). **Planner statistics:** cleared on named free-text columns, and money stored as `numeric` (D-072).
+> - **Hosting, storage and authentication providers** (the "Database platform" row above) are now `OI-124` (D-074). None is selected.
+> - `OI-017` stays OPEN. The design is ADR revision 11, a draft that is not approved. This is still not final architecture adoption.
+
 ## 5. Tenant and policy model
 
 Each organization is a tenant. Organization-owned records must carry tenant scope and be protected at all layers.
@@ -269,3 +275,7 @@ These are conceptual entities for design discussion, not a finalized database sc
 ## Notes added 12 December 2026
 
 - Dated notes in §4 (D-051, D-053, D-060), §5 (D-049), §9 (offline requirement, missing targets) and §10 (D-050). No original sentence was changed or removed.
+
+## Notes added 15 December 2026
+
+- A dated note in §4 for D-071 to D-074. No original sentence was changed or removed.

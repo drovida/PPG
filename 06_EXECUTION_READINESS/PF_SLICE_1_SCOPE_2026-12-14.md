@@ -160,7 +160,7 @@ Still open and **not needed** for slice 1: the PF's exact authority (`OI-027`), 
 
 | # | Condition | State on 14 December 2026 |
 |---|---|---|
-| 1 | Database isolation is decided and works (`OI-017`) | Open. The trial scripts are corrected, not reviewed and not run |
+| 1 | Database isolation is decided and works (`OI-017`) | Open. The trial scripts are corrected, not reviewed and not run *(15 Dec 2026: reviewed and run once; D-071 to D-074 decided; `OI-017` still OPEN)* |
 | 2 | Feature 01 is merged (D-051) | Open, waits for 1 |
 | 3 | Accounts: invite, deactivate, password recovery, sign-in limits, extra sign-in step (`OI-021`, candidate 20) | No scope. Today users come only from a script |
 | 4 | Your answers in §8, and your approval of this scope as a feature | Open |

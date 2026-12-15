@@ -1,6 +1,8 @@
 # `OI-017` — FCP separation: design input for ADR revision 11 (DRAFT)
 
 **Date:** 12 December 2026
+> **15 Dec 2026: moved into ADR revision 11** (`PPG_OI-017_ADR_rev11_DRAFT.md` §4.6, §4.7 and tests T29–T36), with the Product Owner's approval P-6 (`DECISION_LOG.md` §2.18). This file is now history; read revision 11.
+
 **Status: DRAFT. NOT APPROVED, not reviewed, not implemented, not tested.** `OI-017` stays OPEN. This file authorizes no installation, code change, merge or deployment.
 
 It adds one missing part to `PPG_OI-017_ADR_rev10_DRAFT.md` and does not replace it. Section numbers marked "ADR" refer to that file. When revision 11 is written, this text moves into it and this file becomes history. All PostgreSQL behaviour below is expected, not observed (VALIDATION REQUIRED).
