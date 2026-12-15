@@ -476,7 +476,7 @@ These approve work. They are not new decisions and get no Decision ID.
 | 1 | One temporary download of three type-check packages, outside the repository | Adding a compiler to PPG | Done, passed (§2.16, criterion 7) |
 | 2 | Two local commits | Push, merge | Done: `b6db5bd` (34 files) and `4e05aee` (7 files) |
 | 3 | Building the separate record of D-054 into PPG, for made-up data only, and a Codex review of it | Use with real data. Any policy value | Built, with the start check. 369 of 369 tests and the strict type-check pass. Codex: fit for development with made-up data, **with conditions**; no Critical or High finding. Two Medium findings were fixed; three small limits stay (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_D-054_2026-12-14.md`). Not committed at the time of writing |
-| 4 | Trial approvals 1 and 2: the `OI-017` trial plan is the reference, and the scripts may be corrected | Codex review of the scripts, their commit, download, installation, run (trial approvals 3 to 7) | Corrected. Not reviewed, never run |
+| 4 | Trial approvals 1 and 2: the `OI-017` trial plan is the reference, and the scripts may be corrected | Codex review of the scripts, their commit, download, installation, run (trial approvals 3 to 7) | Corrected. Never run. Second to fourth Codex reviews, 15 Dec 2026: NOT READY. Fifth: READY WITH CONDITIONS, no open Critical or High finding |
 | 5 | Writing the detailed scope of PF slice 1, without code | Building it | Written: `06_EXECUTION_READINESS/PF_SLICE_1_SCOPE_2026-12-14.md`. PROPOSED |
 
 **D-054 stays VALIDATION REQUIRED.** Not decided: who investigates a failure, who may read the record, how long it is kept, how it is deleted and who is alerted. D-051 still blocks any merge until `OI-017` is closed.
