@@ -264,11 +264,42 @@ Useful Claude Code commands may include `/status`, `/context`, `/usage` or `/cos
 
 **Gate 5 — Graphify pilot:** verify source/license and local-only behavior; index only the documentation/code sandbox; measure resource use; keep disabled if performance or privacy is unsatisfactory.
 
-> **Status (12 Dec 2026): NOT STARTED.** Graphify is optional (D-042), so this gate blocks nothing.
+> **Status (13 Dec 2026): PASS (GREEN)**, for the exact version and operating limits below. *(Until 13 Dec 2026 this line read "NOT STARTED".)* Graphify stays optional (D-042), so this gate blocks nothing.
+>
+> **Tool checked:** PyPI package `graphifyy` (double "y") 0.9.129, installed with uv 0.13.15 in its own Python 3.13.17 environment. Publisher: `Graphify-Labs/graphify` on GitHub. Other packages with similar names are not this tool.
+>
+> | Criterion | Result | Method and evidence (13 Dec 2026) |
+> |---|---|---|
+> | Verify source | **PASS** | The published wheel was read into memory; its SHA-256 is `b69f013759072f0d74b3465e414e73bfbb7513cc6977e98e3dcd98612736bfc6`, as PyPI lists. All its files are identical to the installed ones. The same holds for the 30 packages it uses. PyPI records that the project's own GitHub workflow published it |
+> | Verify licence | **PASS** | Apache-2.0 in the package, on PyPI and on GitHub. The other 30 packages have permissive licences (MIT, BSD, Apache-2.0) |
+> | Local-only behaviour | **PASS** | One extraction and one clustering run were observed: no network call in any Graphify process, and no connection in Windows' connection table. Both gave the same graph with network calls denied. A control program proved that the monitor notices connections. None of its 57 native files links to a Windows network library. Four graph queries made no connection |
+> | Index only the sandbox | **PASS** | Only the 9 files of `app/src` are in the graph. Outside its own installation, Graphify read only those files, ignore rules, `app/package.json` and its own settings. It wrote only to the external folder |
+> | Measure resource use | **PASS** | Extraction: 2.6 s, 66 MB peak in the largest process, available memory fell by at most 116 MB. Clustering: 1.6 s, 60 MB. Queries: about 1 s, 46 to 56 MB. Disk: 151 MB for the tool |
+> | Keep disabled if performance or privacy is unsatisfactory | **PASS** | Both are satisfactory within the limits below. Outside them, Graphify must not be used for PPG |
+>
+> **Commands checked:** `graphify extract <app/src> --code-only --out <external folder>` and `graphify cluster-only <external folder> --no-label`.
+> **Graph checked:** 91 nodes, 251 edges, commit `2241e38` **plus uncommitted changes** in `app/src`. It equals the graph in daily use. The file fingerprints are in the evidence.
+> **Evidence:** `C:\Users\HP\Projects\ppg-graphify-analysis\gate5-2026-12-13\evidence\` (outside Git). SHA-256 of its list `SHA256SUMS.txt`: `cc55c40c9adfe4d71c4e5cccf14dde375ea48c20431410618357383a8cdd6cc1`.
+>
+> **Operating limits (full rules: `CLAUDE.md`, "Graphify Usage and Safety Rules"):** `app/src` only; code-only; output only in `C:\Users\HP\Projects\ppg-graphify-analysis`; every clustering command with `--no-label`; never `graphify label`; manual refresh only; no watch mode, hooks, strict mode, automatic extraction, global merging or hosted service.
+>
+> **Findings kept on record**
+> - **Clustering is not local by default (earlier result: FAIL).** Without `--no-label` it asks an AI service for names if it finds an API key or the `claude` command. The gate passes because `--no-label` is now mandatory, and the runs above used it. This is a written rule, not a technical block.
+> - **The original installation was not observed (earlier result: NOT VERIFIED).** This can no longer be done. The comparison with the published files replaces it.
+> - **`graph.html` is not offline.** Clustering also creates this page. Opening it loads a script from `unpkg.com`. Do not open it, or add `--no-viz`.
+> - **Query results reach the AI assistant that asked for them,** like any code it reads.
+> - **Network calls were denied inside Graphify's own processes,** not by Windows. The short local `git` commands it starts (`ls-files`, `config`, `rev-parse`) were recorded but not monitored themselves.
+> - **The publisher record was read from PyPI.** Its digital signature was not checked separately.
+> - **The installation changed files outside this repository:** it created `~/.claude/CLAUDE.md` (applies to all projects), `~/.claude/skills/graphify/`, two programs in `~/.local/bin` and `~/.cache/graphify`.
+> - **Not decided here:** `OI-025` (MCP), `OI-026` (8 GB RAM) and `OI-043` stay open.
+>
+> **Check again** before using another Graphify version, another scope or any other command.
 
 **Gate 6 — Quality/security foundation:** establish lint, typecheck, test framework, secret scanning, dependency review, backup/restore and human approval rules.
 
 > **Evidence (12 Dec 2026): PARTLY COMPLETE.** Present: tests and the local quality gate (`node --run check`), the pre-push hook, `MERGE_CHECKLIST.md` and the backup procedure. **Missing:** lint, type checking, CI, secret scanning and dependency review. `app/README.md` mentions "Gate 6b", which this Blueprint does not define; splitting Gate 6 was a proposal that was never approved.
+>
+> **Type checking (14 Dec 2026): still missing as a permanent check.** It was run by hand with a temporary compiler and passed on the committed code (`DECISION_LOG.md` §2.16, criterion 7). Nothing repeats it automatically. A lasting solution means adding the compiler to the project, which is part of the stack decision (`OI-017`).
 
 **Gate 7 — Architecture approval:** resolve blocking policy and architecture issues; complete competitor/product research required by the roadmap; obtain explicit Product Owner approval before production feature coding.
 
@@ -301,6 +332,6 @@ The environment is ready only when:
 - Codex CLI guide: https://learn.chatgpt.com/docs/cli
 - Codex source and Windows installer: https://github.com/openai/codex
 - GitHub protected branches: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
-- Graphify local tooling documentation: https://graphiffy.com/docs
+- Graphify local tooling documentation: https://docs.graphify.com *(corrected 13 Dec 2026 from the package's own details. The earlier link, `graphiffy.com`, is a different address and was not checked. Do not use it.)*
 
 Re-check these references during setup. Do not treat this list as an endorsement of every third-party extension, MCP server, Skill, or hosted service with a similar name.

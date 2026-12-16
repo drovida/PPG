@@ -2,7 +2,13 @@
 
 You are PPG's primary implementation agent, not the Product Owner.
 
-- Start with `AGENTS.md` and `PROJECT_CONSTITUTION.md`.
+The shared agent rules, including the baseline v0.3 alignment rules, are imported here from the root `AGENTS.md`:
+
+@AGENTS.md
+
+## Claude Code rules
+
+- Start with `AGENTS.md` (imported above) and `PROJECT_CONSTITUTION.md`.
 - Use `DOCUMENT_REGISTER.md` and the source hierarchy to locate authoritative material.
 - For each task, state objective, acceptance criteria, relevant rules, affected files, risks and tests before editing.
 - Ask for approval before broad architecture, schema, security, permission, workflow, migration, paid-service, deployment or production changes.
@@ -15,13 +21,28 @@ You are PPG's primary implementation agent, not the Product Owner.
 
 ## Alignment with baseline v0.3 (28 November 2026)
 
-This root file is the **canonical** copy (A-18). The files with the same name in `02_ENGINEERING_GOVERNANCE/` are pointer notes only.
+This root file is the **canonical** copy (A-18). The files with the same name in `02_ENGINEERING_GOVERNANCE/` are pointer notes only. The other baseline v0.3 alignment rules are in the imported `AGENTS.md`; this one applies in addition:
 
-- The seven core documents are v0.3 working copies (approvals A-01 to A-26), not yet signed off. Do not start software implementation until the Product Owner approves a feature gate.
-- Authority order: `PROJECT_CONSTITUTION.md` §1. Status labels: `PROJECT_CONSTITUTION.md` §11.
-- Treat **Effective status: OPEN** and **Pending Product Owner confirmation (A-08)** in `BUSINESS_RULES.md` as unresolved. Known conflicts are in `BUSINESS_RULES.md` §18; never pick a winner.
-- Compassion/FCP rules are one tenant profile, never universal defaults.
-- Never assign a reserved Open Issue ID (OI-028, OI-035, OI-037, OI-045 to OI-100). New issues start at OI-107 only after Product Owner approval. Never reuse a Decision or Business Rule ID.
-- `OI-018` is a P0 gate for the sealed-bid module.
-- Development uses one PC (D-040). The Technical Validation Report is evidence only (A-16).
 - Decision IDs D-023 to D-038 carry their 15 Nov v0.2 meanings; the 27 Nov root decisions are D-039 to D-046.
+
+## Finding things
+
+- Repository map and the folders that live outside this repository: `README.md`.
+- `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/` holds very large draft files (rev9 onwards, each over 180 KB). Read only the sections a task needs. They are unapproved drafts and evidence, not decisions. Their "APPROVED DIRECTION" label is not an approved decision. Only what `DECISION_LOG.md` records as CONFIRMED counts, for example the principles in §2.6 and D-071 to D-074 in §2.18.
+- Do not use `REV10_DECISION_REVIEW_INPUT.txt`, if a local copy exists. It is not committed: its character encoding is broken and it leaves out rev10 §1, §2 and §2a. Read rev10 instead.
+
+## Graphify Usage and Safety Rules
+
+Graphify is an optional aid for finding code and saving tokens (D-042). It is **not** a source of truth.
+
+1. **Authority:** `PROJECT_CONSTITUTION.md`, approved decisions, `BUSINESS_RULES.md`, `SECURITY_GOVERNANCE.md` and the other authoritative governance documents always take precedence over graph results.
+2. **Location:** use only `C:\Users\HP\Projects\ppg-graphify-analysis\graphify-out\graph.json`. Never create or store Graphify output inside this repository.
+3. **Scope:** the approved extraction scope is `app/src` only. Never scan procurement documents, business records, `.env` files, databases, backups, real user data or other sensitive material.
+4. **Commands:** use only graph query and navigation commands, with the explicit `--graph` path above. The only exception is the manual refresh in rule 8: code-only extraction of `app/src`, then clustering with `--no-label` (rule 11). Never run full `/graphify` extraction or semantic LLM extraction on this repository.
+5. **Verification:** graph results are navigation hints, not proof. Before any implementation, security, architecture or business-rule decision, check the actual source code and the authoritative documents.
+6. **No authority to act:** Graphify never authorizes code changes, dependency installation, Git operations, database changes, commits, pushes, merges or deployments.
+7. **Not for PPG:** do not enable watch mode, Git hooks, strict mode, automatic extraction or global graph merging.
+8. **Freshness:** refresh the graph after material changes to `app/src` (`DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` §10.1 takes precedence). Refreshing is manual, never automatic, and not needed after every minor change. Use code-only extraction (`--code-only`), scan `app/src` only, and keep all output in the approved external directory.
+9. **Fallback:** if the graph is missing, stale, incomplete or inconsistent with the source, say so and read the source directly.
+10. **No override:** Graphify never overrides security controls, test requirements, approval boundaries or data-protection rules.
+11. **AI-free naming (mandatory):** every Graphify clustering command for PPG must include `--no-label`, even when no API key is set. Never run `graphify label`: it ignores that protection. Never let Graphify send PPG code names, file names, graph content or other project information to an external AI service.
