@@ -5,6 +5,9 @@
 .githooks/* text eol=lf
 *.sh text eol=lf
 
+# Database setup and migrations are checked by SHA-256, so their bytes must not change on checkout (OI-017 B2)
+app/db/** text eol=lf
+
 # Binary documents
 *.docx binary
 *.zip binary
