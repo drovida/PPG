@@ -142,16 +142,19 @@ checks(id, ok, detail) AS (
   FROM schema_spec s
   ---------------------------------------------------------------- T3a: tables (§3.4)
   UNION ALL
-  -- The change log (B1); the migration registry after migration 0001 (B2); Feature 01's tables after 0002 (B3),
-  -- which checks_schema.sql then checks against the table registry (T2).
+  -- The change log (B1); the migration registry after migration 0001 (B2); Feature 01's tables after 0002 (B3);
+  -- the FCP assignments after 0003 (B4). checks_schema.sql then checks them against the table registry (T2).
   SELECT 'T3a.tables',
-         (SELECT array_agg(c.oid::regclass::text ORDER BY c.oid::regclass::text) FROM pg_class c
+         (SELECT array_agg(c.oid::regclass::text ORDER BY c.oid::regclass::text COLLATE "C") FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname ~ '^ppg' AND c.relkind IN ('r', 'p', 'v', 'm', 'f'))
            IN (ARRAY['ppg_privileged.ddl_log'], ARRAY['ppg_meta.schema_migrations', 'ppg_privileged.ddl_log'],
                ARRAY['ppg.organizations', 'ppg.units', 'ppg_audit.audit_events', 'ppg_identity.memberships',
                      'ppg_identity.sessions', 'ppg_identity.users', 'ppg_meta.schema_migrations',
-                     'ppg_meta.table_classification', 'ppg_privileged.ddl_log']),
+                     'ppg_meta.table_classification', 'ppg_privileged.ddl_log'],
+               ARRAY['ppg.organizations', 'ppg.units', 'ppg_audit.audit_events', 'ppg_identity.memberships',
+                     'ppg_identity.sessions', 'ppg_identity.unit_memberships', 'ppg_identity.users',
+                     'ppg_meta.schema_migrations', 'ppg_meta.table_classification', 'ppg_privileged.ddl_log']),
          (SELECT string_agg(c.oid::regclass::text, ', ' ORDER BY c.oid::regclass::text) FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname ~ '^ppg' AND c.relkind IN ('r', 'p', 'v', 'm', 'f'))
@@ -186,13 +189,20 @@ checks(id, ok, detail) AS (
   ---------------------------------------------------------------- T3a, T25(7): functions (§3.5, §8.3b)
   UNION ALL
   SELECT 'T3a.functions',
-         (SELECT array_agg(p.oid::regprocedure::text ORDER BY p.oid::regprocedure::text) FROM pg_proc p
+         (SELECT array_agg(p.oid::regprocedure::text ORDER BY p.oid::regprocedure::text COLLATE "C") FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace
           WHERE n.nspname ~ '^ppg')
            IN (ARRAY['ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
-               -- after migration 0002 (B3); their properties are in checks_schema.sql
+               -- after migrations 0002 (B3) and 0003 (B4); their properties are in checks_schema.sql
                ARRAY['ppg.organizations_fixed()', 'ppg.units_fixed()', 'ppg_audit.audit_events_append_only()',
-                     'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()']),
+                     'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
+               ARRAY['ppg.organizations_fixed()', 'ppg.units_fixed()', 'ppg_audit.audit_events_append_only()',
+                     'ppg_audit.on_unit_insert()', 'ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)',
+                     'ppg_auth.current_org()', 'ppg_auth.current_org_role()', 'ppg_auth.current_unit()',
+                     'ppg_auth.current_unit_roles()', 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_auth.is_platform_admin_session()',
+                     'ppg_auth.lock_member(uuid,uuid)', 'ppg_auth.may_approve_unit(uuid)', 'ppg_auth.my_memberships()',
+                     'ppg_auth.my_units()', 'ppg_auth.session_user_id()', 'ppg_identity.block_admin_membership()',
+                     'ppg_identity.freeze_unit_approval()', 'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()']),
          (SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text) FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname ~ '^ppg')
   UNION ALL

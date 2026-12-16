@@ -5,3 +5,5 @@
 671624f4e648dde6072a126efa4e94526a9c560520c79f143af050ec83713963  0001_migration_registry.sql
 # 0002: approved 16 Dec 2026, "Accept, approve 0002" (OI-017 build plan, B3 result).
 3896d900612d6e588e7c68bf9d27005960f5afd25a01221607a5e41e90c801a7  0002_feature01_tables.sql
+# 0003: approved 16 Dec 2026, "Accept, approve 0003" (OI-017 build plan, B4 Part 1 result).
+01c6ba54ca3f27a9fc2751af2ddb148a5328fe8cfc1d31fb5c0f1539301d7032  0003_access_foundation.sql

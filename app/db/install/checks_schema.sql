@@ -1,8 +1,13 @@
--- B3 checks, read-only: T2 (ADR-001 §4.3, §12a, §14.2) and the B3 part of T3a (§3.5), for the tables the migrations
--- create. Run as the superuser in the ppg database once migration 0002 has run. One PASS or FAIL line per check.
--- One statement, with no transaction of its own, so a test can run it after changing something on purpose.
--- Added with B4: the tenant_guard policy and the policy manifest (T4), unit_memberships, on_unit_insert, ppg_app's grants.
+-- B3 and B4 checks, read-only: T2 (ADR-001 §4.3, §4.6.5, §12a, §14.2), T4 (§4.2) and the T3a grants and functions
+-- (§3.4, §3.5), for what the migrations create. Run as the superuser in the ppg database once migration 0002 has run.
+-- One PASS or FAIL line per check. One statement, with no transaction of its own, so a test can run it after changing
+-- something on purpose. What migration 0003 adds is expected only once the registry lists 0003.
 WITH RECURSIVE
+b4(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0003\_%')),
+-- §4.1, §4.6.5: the two guard expressions, as PostgreSQL prints them.
+guard_expr(name, expr) AS (VALUES
+  ('tenant_guard', '(organization_id = ( SELECT ppg_auth.current_org() AS current_org))'),
+  ('unit_guard', '(unit_id = ( SELECT ppg_auth.current_unit() AS current_unit))')),
 -- §4.3. rls: true = enabled and forced, false = off, null = no rule. app: what ppg_app may hold.
 class_spec(class, rls, guard, app) AS (VALUES
   ('tenant_root', true, true, 'manifest'), ('tenant', true, true, 'manifest'), ('fcp', true, true, 'manifest'),
@@ -31,16 +36,105 @@ reach(src, target) AS (
   SELECT fk.conrelid, fk.confrelid FROM fk JOIN reg t ON t.oid = fk.confrelid WHERE t.class IN ('tenant_root', 'tenant')
   UNION
   SELECT fk.conrelid, reach.target FROM fk JOIN reach ON reach.src = fk.confrelid),
--- §3.5: the functions migration 0002 creates.
-fn_spec(sig, owner, definer, grantees) AS (VALUES
-  ('ppg.units_fixed()', 'ppg_security', true, ARRAY['ppg_owner']),
-  ('ppg.organizations_fixed()', 'ppg_security', true, ARRAY['ppg_owner']),
-  ('ppg_audit.audit_events_append_only()', 'ppg_owner', false, '{}'::text[])),
--- Feature 01's triggers. tgtype: row 1, before 2, insert 4, delete 8, update 16.
-trg_spec(tbl, name, fn, tgtype) AS (VALUES
-  ('ppg.organizations', 'organizations_fixed', 'ppg.organizations_fixed()', 23),
-  ('ppg.units', 'units_fixed', 'ppg.units_fixed()', 19),
-  ('ppg_audit.audit_events', 'audit_events_append_only', 'ppg_audit.audit_events_append_only()', 27)),
+-- §3.5: the functions of migrations 0002 (stage 3) and 0003 (stage 4). vol: s = STABLE, v = VOLATILE.
+fn_spec(stage, sig, owner, definer, vol, grantees) AS (VALUES
+  (3, 'ppg.units_fixed()', 'ppg_security', true, 'v', ARRAY['ppg_owner']),
+  (3, 'ppg.organizations_fixed()', 'ppg_security', true, 'v', ARRAY['ppg_owner']),
+  (3, 'ppg_audit.audit_events_append_only()', 'ppg_owner', false, 'v', '{}'::text[]),
+  (4, 'ppg_auth.session_user_id()', 'ppg_security', true, 's', ARRAY['ppg_app', 'ppg_audit_writer', 'ppg_provisioner']),
+  (4, 'ppg_auth.is_platform_admin_session()', 'ppg_security', true, 's', ARRAY['ppg_audit_writer', 'ppg_provisioner']),
+  (4, 'ppg_auth.current_org()', 'ppg_security', true, 's', ARRAY['ppg_app', 'ppg_audit_writer', 'ppg_provisioner']),
+  (4, 'ppg_auth.current_org_role()', 'ppg_security', true, 's', ARRAY['ppg_app', 'ppg_audit_writer', 'ppg_provisioner']),
+  (4, 'ppg_auth.my_memberships()', 'ppg_security', true, 's', ARRAY['ppg_app']),
+  (4, 'ppg_auth.current_unit()', 'ppg_security', true, 's', ARRAY['ppg_app', 'ppg_audit_writer']),
+  (4, 'ppg_auth.current_unit_roles()', 'ppg_security', true, 's', ARRAY['ppg_app']),
+  (4, 'ppg_auth.my_units()', 'ppg_security', true, 's', ARRAY['ppg_app']),
+  (4, 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_security', true, 's', ARRAY['ppg_provisioner']),
+  (4, 'ppg_auth.lock_member(uuid,uuid)', 'ppg_security', true, 'v', ARRAY['ppg_provisioner']),
+  (4, 'ppg_auth.may_approve_unit(uuid)', 'ppg_security', true, 's', ARRAY['ppg_provisioner']),
+  (4, 'ppg_identity.freeze_unit_approval()', 'ppg_security', true, 'v', ARRAY['ppg_owner']),
+  (4, 'ppg_identity.block_admin_membership()', 'ppg_security', true, 'v', ARRAY['ppg_owner']),
+  (4, 'ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)', 'ppg_audit_writer', true, 'v', ARRAY['ppg_provisioner', 'ppg_security']),
+  (4, 'ppg_audit.on_unit_insert()', 'ppg_audit_writer', true, 'v', ARRAY['ppg_owner'])),
+-- The triggers. tgtype: row 1, before 2, insert 4, delete 8, update 16.
+trg_spec(stage, tbl, name, fn, tgtype) AS (VALUES
+  (3, 'ppg.organizations', 'organizations_fixed', 'ppg.organizations_fixed()', 23),
+  (3, 'ppg.units', 'units_fixed', 'ppg.units_fixed()', 19),
+  (3, 'ppg_audit.audit_events', 'audit_events_append_only', 'ppg_audit.audit_events_append_only()', 27),
+  (4, 'ppg_identity.unit_memberships', 'freeze_unit_approval', 'ppg_identity.freeze_unit_approval()', 19),
+  (4, 'ppg_identity.memberships', 'block_admin_membership', 'ppg_identity.block_admin_membership()', 23),
+  (4, 'ppg.units', 'on_unit_insert', 'ppg_audit.on_unit_insert()', 5)),
+-- §4.2, all from migration 0003. kind: P permissive, R restrictive. cmd: r select, a insert, w update, d delete, * all.
+pol_spec(line) AS (SELECT format('%s %s %s %s %s', v.tbl, v.name, v.kind, v.cmd, v.roles) FROM (VALUES
+  ('ppg_identity.users', 'users_sec_read', 'P', 'r', 'ppg_security'),
+  ('ppg_identity.users', 'users_sec_insert', 'P', 'a', 'ppg_security'),
+  ('ppg_identity.users', 'users_prov_read', 'P', 'r', 'ppg_provisioner'),
+  ('ppg_identity.sessions', 'sessions_sec_select', 'P', 'r', 'ppg_security'),
+  ('ppg_identity.sessions', 'sessions_sec_insert', 'P', 'a', 'ppg_security'),
+  ('ppg_identity.sessions', 'sessions_sec_delete', 'P', 'd', 'ppg_security'),
+  ('ppg_identity.memberships', 'memb_sec_read', 'P', 'r', 'ppg_security'),
+  ('ppg_identity.memberships', 'memb_prov_insert', 'P', 'a', 'ppg_provisioner'),
+  ('ppg_identity.unit_memberships', 'um_sec_read', 'P', 'r', 'ppg_security'),
+  ('ppg_identity.unit_memberships', 'um_prov_read', 'P', 'r', 'ppg_provisioner'),
+  ('ppg_identity.unit_memberships', 'um_prov_request', 'P', 'a', 'ppg_provisioner'),
+  ('ppg_identity.unit_memberships', 'um_prov_approve', 'P', 'w', 'ppg_provisioner'),
+  ('ppg_identity.unit_memberships', 'um_prov_remove', 'P', 'd', 'ppg_provisioner'),
+  ('ppg.organizations', 'org_member_read', 'P', 'r', 'ppg_app'),
+  ('ppg.organizations', 'org_prov_read', 'P', 'r', 'ppg_provisioner'),
+  ('ppg.organizations', 'org_prov_insert', 'P', 'a', 'ppg_provisioner'),
+  ('ppg.organizations', 'org_prov_set_country', 'P', 'w', 'ppg_provisioner'),
+  ('ppg.organizations', 'org_audit_ids', 'P', 'r', 'ppg_audit_writer'),
+  ('ppg.units', 'tenant_guard', 'R', '*', 'ppg_app'),
+  ('ppg.units', 'units_read', 'P', 'r', 'ppg_app'),
+  ('ppg.units', 'units_insert', 'P', 'a', 'ppg_app'),
+  ('ppg.units', 'units_prov_read', 'P', 'r', 'ppg_provisioner'),
+  ('ppg.units', 'units_prov_correct', 'P', 'w', 'ppg_provisioner'),
+  ('ppg.units', 'units_prov_admin_count', 'P', 'r', 'ppg_provisioner'),
+  ('ppg_audit.audit_events', 'audit_insert', 'P', 'a', 'ppg_audit_writer')) AS v(tbl, name, kind, cmd, roles)
+  WHERE (SELECT applied FROM b4)),
+pol AS (
+  SELECT p.oid, p.polrelid, p.polroles, format('%s %s %s %s %s', r.relation, p.polname, CASE WHEN p.polpermissive THEN 'P' ELSE 'R' END,
+         p.polcmd, (SELECT string_agg(x::regrole::text, ',' ORDER BY x::regrole::text) FROM unnest(p.polroles) x)) AS line
+  FROM pg_policy p JOIN rel r ON r.oid = p.polrelid),
+-- §3.4, all from migration 0003: role, table, privilege, and the columns of a column grant (NULL: the whole table).
+grant_spec(line) AS (SELECT format('%s %s %s %s', v.role, v.tbl, v.priv, c.col) FROM (VALUES
+  ('ppg_app', 'ppg.organizations', 'SELECT', ARRAY['id', 'name', 'created_at', 'country', 'fcp_code_format']),
+  ('ppg_app', 'ppg.units', 'SELECT', ARRAY['id', 'organization_id', 'name', 'code']),
+  ('ppg_app', 'ppg.units', 'INSERT', ARRAY['organization_id', 'name', 'code']),
+  ('ppg_app', 'ppg_meta.table_classification', 'SELECT', NULL),
+  ('ppg_security', 'ppg_identity.users', 'SELECT', NULL),
+  ('ppg_security', 'ppg_identity.users', 'INSERT', ARRAY['email', 'display_name', 'password_hash', 'is_platform_admin']),
+  ('ppg_security', 'ppg_identity.sessions', 'SELECT', NULL),
+  ('ppg_security', 'ppg_identity.sessions', 'INSERT', NULL),
+  ('ppg_security', 'ppg_identity.sessions', 'DELETE', NULL),
+  ('ppg_security', 'ppg_identity.memberships', 'SELECT', NULL),
+  ('ppg_security', 'ppg_identity.unit_memberships', 'SELECT', NULL),
+  ('ppg_provisioner', 'ppg_identity.users', 'SELECT', ARRAY['id', 'email', 'is_platform_admin']),
+  ('ppg_provisioner', 'ppg_identity.memberships', 'INSERT', ARRAY['user_id', 'organization_id', 'role', 'created_by']),
+  ('ppg_provisioner', 'ppg_identity.unit_memberships', 'SELECT', NULL),
+  ('ppg_provisioner', 'ppg_identity.unit_memberships', 'DELETE', NULL),
+  ('ppg_provisioner', 'ppg_identity.unit_memberships', 'INSERT',
+   ARRAY['user_id', 'organization_id', 'unit_id', 'role', 'requested_at', 'requested_by']),
+  ('ppg_provisioner', 'ppg_identity.unit_memberships', 'UPDATE', ARRAY['approved_at', 'approved_by']),
+  ('ppg_provisioner', 'ppg.organizations', 'SELECT', NULL),
+  ('ppg_provisioner', 'ppg.organizations', 'INSERT', ARRAY['name', 'name_key', 'country', 'fcp_code_format', 'created_by']),
+  ('ppg_provisioner', 'ppg.organizations', 'UPDATE', ARRAY['country', 'fcp_code_format']),
+  ('ppg_provisioner', 'ppg.units', 'SELECT', ARRAY['id', 'organization_id', 'name', 'code']),
+  ('ppg_provisioner', 'ppg.units', 'UPDATE', ARRAY['name']),
+  ('ppg_audit_writer', 'ppg.organizations', 'SELECT', ARRAY['id']),
+  ('ppg_audit_writer', 'ppg_audit.audit_events', 'INSERT',
+   ARRAY['actor_user_id', 'actor_role', 'organization_id', 'unit_id', 'action', 'target_type', 'target_id', 'details']))
+  AS v(role, tbl, priv, cols), unnest(coalesce(v.cols, ARRAY['*'])) AS c(col)
+  WHERE (SELECT applied FROM b4)),
+-- Every grant on a PPG table to a role other than its owner. ppg_privileged is checked by checks.sql.
+grant_actual(line) AS (
+  SELECT format('%s %s %s *', a.grantee::regrole, r.relation, a.privilege_type)
+  FROM rel r JOIN pg_class c ON c.oid = r.oid, aclexplode(c.relacl) a
+  WHERE r.nspname <> 'ppg_privileged' AND a.grantee <> c.relowner
+  UNION ALL
+  SELECT format('%s %s %s %s', a.grantee::regrole, r.relation, a.privilege_type, t.attname)
+  FROM rel r JOIN pg_attribute t ON t.attrelid = r.oid AND t.attnum > 0 AND NOT t.attisdropped, aclexplode(t.attacl) a
+  WHERE r.nspname <> 'ppg_privileged'),
 checks(id, ok, detail) AS (
   ---------------------------------------------------------------- T2: inventory (§4.3)
   SELECT 'T2.schemas_approved',
@@ -159,10 +253,117 @@ checks(id, ok, detail) AS (
   FROM (VALUES ('organizations_country_approved'), ('organizations_format_needs_country')) AS k(name)
   UNION ALL
   SELECT 'T2.trigger.' || s.name,
-         EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid = s.tbl::regclass AND t.tgname = s.name AND t.tgtype = s.tgtype
+         EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid = to_regclass(s.tbl) AND t.tgname = s.name AND t.tgtype = s.tgtype
                    AND t.tgenabled IN ('O', 'A') AND t.tgfoid = to_regprocedure(s.fn) AND cardinality(t.tgattr::int2[]) = 0),
          format('on %s, function %s', s.tbl, s.fn)
-  FROM trg_spec s
+  FROM trg_spec s WHERE s.stage = 3 OR (SELECT applied FROM b4)
+  ---------------------------------------------------------------- T2: the guards (§4.1, §4.6.5)
+  UNION ALL
+  SELECT 'T2.' || e.name,
+         NOT EXISTS (SELECT FROM reg g WHERE g.class IN (CASE e.name WHEN 'tenant_guard' THEN 'tenant' END, 'fcp') AND NOT EXISTS (
+           SELECT FROM pg_policy p WHERE p.polrelid = g.oid AND p.polname = e.name AND NOT p.polpermissive AND p.polcmd = '*'
+             AND p.polroles = ARRAY['ppg_app'::regrole]::oid[] AND pg_get_expr(p.polqual, p.polrelid) = e.expr
+             AND pg_get_expr(p.polwithcheck, p.polrelid) = e.expr))
+         OR (e.name = 'tenant_guard' AND NOT (SELECT applied FROM b4)),
+         CASE WHEN e.name = 'tenant_guard' AND NOT (SELECT applied FROM b4) THEN 'from migration 0003'
+              ELSE coalesce('missing or changed on: ' || (SELECT string_agg(g.relation, ', ') FROM reg g
+                     WHERE g.class IN (CASE e.name WHEN 'tenant_guard' THEN 'tenant' END, 'fcp') AND NOT EXISTS (
+                       SELECT FROM pg_policy p WHERE p.polrelid = g.oid AND p.polname = e.name AND NOT p.polpermissive
+                         AND p.polcmd = '*' AND p.polroles = ARRAY['ppg_app'::regrole]::oid[]
+                         AND pg_get_expr(p.polqual, p.polrelid) = e.expr AND pg_get_expr(p.polwithcheck, p.polrelid) = e.expr)),
+                     'restrictive, for all commands, to ppg_app: ' || e.expr) END
+  FROM guard_expr e
+  UNION ALL
+  -- R11-01: any other role with a policy on an FCP table needs both guards written to it.
+  SELECT 'T2.fcp_guards_per_role',
+         NOT EXISTS (SELECT FROM reg g JOIN pg_policy p ON p.polrelid = g.oid, unnest(p.polroles) x
+                     WHERE g.class = 'fcp' AND (SELECT count(DISTINCT e.name) FROM guard_expr e JOIN pg_policy q
+                       ON q.polrelid = g.oid AND NOT q.polpermissive AND q.polcmd = '*' AND x = ANY (q.polroles)
+                       AND pg_get_expr(q.polqual, q.polrelid) = e.expr AND pg_get_expr(q.polwithcheck, q.polrelid) = e.expr) < 2),
+         coalesce('a role without both guards on: ' || (SELECT string_agg(DISTINCT g.relation || ' (' || x::regrole || ')', ', ')
+                     FROM reg g JOIN pg_policy p ON p.polrelid = g.oid, unnest(p.polroles) x
+                     WHERE g.class = 'fcp' AND (SELECT count(DISTINCT e.name) FROM guard_expr e JOIN pg_policy q
+                       ON q.polrelid = g.oid AND NOT q.polpermissive AND q.polcmd = '*' AND x = ANY (q.polroles)
+                       AND pg_get_expr(q.polqual, q.polrelid) = e.expr AND pg_get_expr(q.polwithcheck, q.polrelid) = e.expr) < 2),
+                  'every role with a policy on an FCP table has both guards')
+  UNION ALL
+  -- §4.6.3: keys to the FCP, unique rules inside it, and the two keys never updated.
+  SELECT 'T2.fcp_keys',
+         NOT EXISTS (SELECT FROM reg g WHERE g.class = 'fcp' AND (
+           NOT EXISTS (SELECT FROM fk WHERE fk.conrelid = g.oid AND fk.confrelid = 'ppg.units'::regclass
+                         AND (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a
+                              WHERE a.attrelid = fk.conrelid AND a.attnum = ANY (fk.conkey)) = ARRAY['organization_id', 'unit_id'])
+           OR EXISTS (SELECT FROM fk JOIN reg t ON t.oid = fk.confrelid WHERE fk.conrelid = g.oid AND t.class IN ('tenant', 'fcp')
+                        AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = fk.conrelid AND a.attnum = ANY (fk.conkey)
+                               AND a.attname IN ('organization_id', 'unit_id')) < 2)
+           OR EXISTS (SELECT FROM pg_index i WHERE i.indrelid = g.oid AND i.indisunique
+                        AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = g.oid AND a.attnum = ANY (i.indkey::int2[])
+                               AND a.attname IN ('organization_id', 'unit_id')) < 2)
+           OR EXISTS (SELECT FROM pg_roles x, pg_attribute a WHERE x.oid <> (SELECT relowner FROM rel WHERE rel.oid = g.oid)
+                        AND NOT x.rolsuper AND x.rolname !~ '^pg_' AND a.attrelid = g.oid AND a.attname IN ('organization_id', 'unit_id')
+                        AND has_column_privilege(x.oid, a.attrelid, a.attnum, 'UPDATE')))),
+         coalesce('not as §4.6.3: ' || (SELECT string_agg(g.relation, ', ') FROM reg g WHERE g.class = 'fcp' AND (
+           NOT EXISTS (SELECT FROM fk WHERE fk.conrelid = g.oid AND fk.confrelid = 'ppg.units'::regclass
+                         AND (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a
+                              WHERE a.attrelid = fk.conrelid AND a.attnum = ANY (fk.conkey)) = ARRAY['organization_id', 'unit_id'])
+           OR EXISTS (SELECT FROM fk JOIN reg t ON t.oid = fk.confrelid WHERE fk.conrelid = g.oid AND t.class IN ('tenant', 'fcp')
+                        AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = fk.conrelid AND a.attnum = ANY (fk.conkey)
+                               AND a.attname IN ('organization_id', 'unit_id')) < 2)
+           OR EXISTS (SELECT FROM pg_index i WHERE i.indrelid = g.oid AND i.indisunique
+                        AND (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = g.oid AND a.attnum = ANY (i.indkey::int2[])
+                               AND a.attname IN ('organization_id', 'unit_id')) < 2)
+           OR EXISTS (SELECT FROM pg_roles x, pg_attribute a WHERE x.oid <> (SELECT relowner FROM rel WHERE rel.oid = g.oid)
+                        AND NOT x.rolsuper AND x.rolname !~ '^pg_' AND a.attrelid = g.oid AND a.attname IN ('organization_id', 'unit_id')
+                        AND has_column_privilege(x.oid, a.attrelid, a.attnum, 'UPDATE')))),
+           'FCP tables: key to units(organization_id, id), links and unique rules include both keys, keys never updated')
+  ---------------------------------------------------------------- T4: the policy manifest (§4.2, §7.4)
+  UNION ALL
+  SELECT 'T4.policies',
+         (SELECT array_agg(line ORDER BY line) FROM pol) IS NOT DISTINCT FROM (SELECT array_agg(line ORDER BY line) FROM pol_spec),
+         coalesce('missing: ' || (SELECT string_agg(line, '; ') FROM pol_spec WHERE line NOT IN (SELECT line FROM pol)) || ' ', '')
+         || coalesce('extra: ' || (SELECT string_agg(line, '; ') FROM pol WHERE line NOT IN (SELECT line FROM pol_spec)), '')
+         || CASE WHEN (SELECT array_agg(line ORDER BY line) FROM pol) IS NOT DISTINCT FROM (SELECT array_agg(line ORDER BY line) FROM pol_spec)
+                 THEN (SELECT count(*) FROM pol) || ' policies, as §4.2' ELSE '' END
+  UNION ALL
+  SELECT 'T4.policy_functions_executable',
+         NOT EXISTS (SELECT FROM pol p JOIN pg_depend d ON d.classid = 'pg_policy'::regclass AND d.objid = p.oid
+                       AND d.refclassid = 'pg_proc'::regclass, unnest(p.polroles) x
+                     WHERE x = 0 OR NOT has_function_privilege(x, d.refobjid, 'EXECUTE')),
+         coalesce('not executable: ' || (SELECT string_agg(DISTINCT format('%s for %s', d.refobjid::regprocedure, x::regrole), ', ')
+                     FROM pol p JOIN pg_depend d ON d.classid = 'pg_policy'::regclass AND d.objid = p.oid
+                       AND d.refclassid = 'pg_proc'::regclass, unnest(p.polroles) x
+                     WHERE x = 0 OR NOT has_function_privilege(x, d.refobjid, 'EXECUTE')),
+                  'every function in a policy is executable by the role the policy is for')
+  UNION ALL
+  -- No cycle: policies read no other table directly, and call only ppg_security's definer functions, whose own
+  -- tables have ppg_security policies that call nothing.
+  SELECT 'T4.no_cycles',
+         NOT EXISTS (SELECT FROM pol p JOIN pg_depend d ON d.classid = 'pg_policy'::regclass AND d.objid = p.oid
+                     WHERE (d.refclassid = 'pg_class'::regclass AND d.refobjid <> p.polrelid)
+                        OR (d.refclassid = 'pg_proc'::regclass AND (NOT EXISTS (SELECT FROM pg_proc f WHERE f.oid = d.refobjid
+                              AND f.prosecdef AND f.proowner = 'ppg_security'::regrole)
+                              OR 'ppg_security'::regrole = ANY (p.polroles)))),
+         coalesce('reads another table or an unexpected function: ' || (SELECT string_agg(DISTINCT p.line, '; ')
+                     FROM pol p JOIN pg_depend d ON d.classid = 'pg_policy'::regclass AND d.objid = p.oid
+                     WHERE (d.refclassid = 'pg_class'::regclass AND d.refobjid <> p.polrelid)
+                        OR (d.refclassid = 'pg_proc'::regclass AND (NOT EXISTS (SELECT FROM pg_proc f WHERE f.oid = d.refobjid
+                              AND f.prosecdef AND f.proowner = 'ppg_security'::regrole)
+                              OR 'ppg_security'::regrole = ANY (p.polroles)))),
+                  'no policy reads another table; policy functions are ppg_security''s definer functions only')
+  ---------------------------------------------------------------- T3a: grants (§3.4)
+  UNION ALL
+  SELECT 'T3a.grants',
+         (SELECT array_agg(line ORDER BY line) FROM grant_actual) IS NOT DISTINCT FROM (SELECT array_agg(line ORDER BY line) FROM grant_spec),
+         coalesce('missing: ' || (SELECT string_agg(line, '; ') FROM grant_spec WHERE line NOT IN (SELECT line FROM grant_actual)) || ' ', '')
+         || coalesce('extra: ' || (SELECT string_agg(line, '; ') FROM grant_actual WHERE line NOT IN (SELECT line FROM grant_spec)), '')
+         || CASE WHEN (SELECT array_agg(line ORDER BY line) FROM grant_actual) IS NOT DISTINCT FROM (SELECT array_agg(line ORDER BY line) FROM grant_spec)
+                 THEN (SELECT count(*) FROM grant_actual) || ' table and column grants, as §3.4' ELSE '' END
+  UNION ALL
+  SELECT 'T3a.matches_registry',
+         (SELECT applied FROM b4) = (to_regclass('ppg_identity.unit_memberships') IS NOT NULL)
+         AND (SELECT applied FROM b4) = EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_auth'::regnamespace),
+         format('0003 in the registry %s, unit_memberships %s, functions in ppg_auth %s', (SELECT applied FROM b4),
+                to_regclass('ppg_identity.unit_memberships') IS NOT NULL, EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_auth'::regnamespace))
   UNION ALL
   -- §12a, revision 14: only the owner may change an Organization's other columns or delete one.
   SELECT 'T2.organizations_no_other_writes',
@@ -174,14 +375,14 @@ checks(id, ok, detail) AS (
          AND NOT EXISTS (SELECT FROM pg_roles r WHERE NOT r.rolsuper AND r.oid <> 'ppg_owner'::regrole AND r.rolname !~ '^pg_'
                            AND has_table_privilege(r.oid, 'ppg.organizations'::regclass, 'DELETE')),
          'no role but the owner can update other columns or delete'
-  ---------------------------------------------------------------- T3a: the functions of migration 0002 (§3.5, §7.3)
+  ---------------------------------------------------------------- T3a: the functions of migrations 0002 and 0003 (§3.5, §7.3)
   UNION ALL
   SELECT 'T3a.function.' || s.sig,
-         p.oid IS NOT NULL AND p.proowner::regrole::text = s.owner AND p.prosecdef = s.definer
+         p.oid IS NOT NULL AND p.proowner::regrole::text = s.owner AND p.prosecdef = s.definer AND p.provolatile = s.vol
          AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp'] AND p.proacl IS NOT NULL
          AND coalesce((SELECT array_agg(a.grantee::regrole::text ORDER BY a.grantee::regrole::text)
                        FROM aclexplode(p.proacl) a WHERE a.grantee <> p.proowner), '{}') = s.grantees,
-         format('owner %s, definer %s, access %s', p.proowner::regrole, p.prosecdef, p.proacl)
-  FROM fn_spec s LEFT JOIN pg_proc p ON p.oid = to_regprocedure(s.sig)
+         format('owner %s, definer %s, volatility %s, access %s', p.proowner::regrole, p.prosecdef, p.provolatile, p.proacl)
+  FROM fn_spec s LEFT JOIN pg_proc p ON p.oid = to_regprocedure(s.sig) WHERE s.stage = 3 OR (SELECT applied FROM b4)
 )
 SELECT CASE WHEN ok IS TRUE THEN 'PASS' ELSE 'FAIL' END || '|' || id || '|' || coalesce(detail, '') FROM checks ORDER BY id;
