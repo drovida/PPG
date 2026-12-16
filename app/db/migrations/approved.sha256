@@ -1,0 +1,5 @@
+# Migrations approved to run on the development instance (ADR-001 §8.5.4 item 3). One line each:
+#   <SHA-256 of the file>  <file name>
+# A line is added only after the Product Owner approves that migration. pg-dev.ts migrate refuses any other file.
+# 0001: approved 16 Dec 2026, "Accept, approve 0001" (OI-017 build plan, B2 result).
+671624f4e648dde6072a126efa4e94526a9c560520c79f143af050ec83713963  0001_migration_registry.sql

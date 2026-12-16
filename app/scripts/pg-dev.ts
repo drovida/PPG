@@ -1,31 +1,61 @@
-// The PostgreSQL development instance for the move of Feature 01 (A-7; ADR-001 §12 step 1, §13).
+// The PostgreSQL instances for the move of Feature 01 (A-7; ADR-001 §12 step 1, §13, §14.1).
 //
 //   node scripts/pg-dev.ts install --zip <path to postgresql-18.7-4-windows-x64-binaries.zip>
-//   node scripts/pg-dev.ts init      create the cluster (once)
-//   node scripts/pg-dev.ts start     start it by hand (D-073: never a Windows service)
-//   node scripts/pg-dev.ts status    check that it is set up as the ADR says; exits 1 if not
+//   node scripts/pg-dev.ts init         create the cluster (once)
+//   node scripts/pg-dev.ts start        start it by hand (D-073: never a Windows service)
+//   node scripts/pg-dev.ts status       check that it is set up as the ADR says; exits 1 if not
+//   node scripts/pg-dev.ts setup        B1: roles, the ppg database, schemas, change logging (once; db/install)
+//   node scripts/pg-dev.ts verify       B1's read-only checks; exits 1 if one fails
+//   node scripts/pg-dev.ts fingerprint  dump the roles and the ppg schema; prints the dump's SHA-256
+//   node scripts/pg-dev.ts window-open  B2: give ppg_migrator its login and memberships for a change window
+//   node scripts/pg-dev.ts migrate      B2: apply the approved migrations in db/migrations, as ppg_migrator
+//   node scripts/pg-dev.ts window-close B2: take the login, sessions, memberships and password away again
 //   node scripts/pg-dev.ts stop
 //
-// Everything lives in %USERPROFILE%\PPG_Dev, outside the repository and outside OneDrive.
+// Add --throwaway <folder> to any command except install to use a disposable instance in that folder
+// instead: port 55433, marker ppg.disposable_instance. Only there:
+//   node scripts/pg-dev.ts t25 --throwaway <folder>   T25, which changes the database and undoes it
+//   node scripts/pg-dev.ts migrate --throwaway <folder> --migrations <folder>   test migrations
+// This script never deletes a folder.
+//
+// On the development instance, a window is opened only with the Product Owner's approval of the
+// migrations it runs, and those migrations' hashes are added to db/migrations/approved.sha256 (ADR §8.5.4).
+//
+// The development instance lives in %USERPROFILE%\PPG_Dev, outside the repository and outside OneDrive.
 // Synthetic data only. This script never touches app/.data, which holds real records.
-// The superuser password is generated here and kept only in PPG_Dev\secrets\pgpass.conf,
-// readable by this Windows user only. It is never printed.
+// Passwords are generated here and kept only in <instance>\secrets (this Windows user only): the superuser's
+// in pgpass.conf, the migrator's in migrator.pgpass while a window is open. They are never printed.
 import { spawnSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, createReadStream, existsSync, mkdirSync, openSync, rmSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
 const ZIP_SIZE = 389_514_203;
 const ZIP_SHA256 = 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'; // EDB's published checksum
 const VERSION = '18.7';
-const PORT = 55432; // the development port (ADR §14.1 Tier P checks it)
+const DEV_PORT = 55432; // the development port (ADR §14.1 Tier P checks it)
 
-const ROOT = join(homedir(), 'PPG_Dev');
-const BIN = join(ROOT, 'pgsql', 'bin');
+const args = process.argv.slice(2);
+const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const THROWAWAY = flag('--throwaway');
+const HOME = join(homedir(), 'PPG_Dev');
+const REPO = resolve(import.meta.dirname, '..', '..');
+const SQL = join(import.meta.dirname, '..', 'db', 'install');
+const ROOT = THROWAWAY ? resolve(THROWAWAY) : HOME;
+const inside = (dir: string, parent: string) => (dir + sep).toLowerCase().startsWith((parent + sep).toLowerCase());
+if (THROWAWAY && (inside(ROOT, HOME) || inside(HOME, ROOT) || inside(ROOT, REPO) || inside(REPO, ROOT))) {
+  stop('A throwaway instance must be outside PPG_Dev and outside the repository.');
+}
+const PORT = THROWAWAY ? 55433 : DEV_PORT;
+// The marker Tier P requires (development) or Tier C requires (throwaway); never set on a pilot or production instance.
+const MARKER = THROWAWAY ? ['ppg.disposable_instance', 'on'] : ['ppg.instance_purpose', 'development'];
+const BIN = join(HOME, 'pgsql', 'bin');
 const DATA = join(ROOT, 'data');
 const SECRETS = join(ROOT, 'secrets');
 const PGPASS = join(SECRETS, 'pgpass.conf');
+const MIGRATOR_PGPASS = join(SECRETS, 'migrator.pgpass'); // a separate store from the superuser's (§8.5.4 item 1)
+const MIGRATIONS = join(import.meta.dirname, '..', 'db', 'migrations');
 const LOG = join(ROOT, 'log');
 const SYSTEM32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
 
@@ -34,14 +64,15 @@ function stop(message: string): never {
   process.exit(1);
 }
 
-function run(exe: string, args: string[], opts: { env?: NodeJS.ProcessEnv; logFile?: string; allowFail?: boolean } = {}) {
+function run(exe: string, args: string[], opts: { env?: NodeJS.ProcessEnv; logFile?: string; allowFail?: boolean; input?: string } = {}) {
   // A log file instead of pipes, so that pg_ctl returns while the server keeps running.
   const fd = opts.logFile ? openSync(opts.logFile, 'a') : undefined;
   const r = spawnSync(exe, args, {
     env: opts.env ?? process.env,
     encoding: 'utf8',
     windowsHide: true,
-    stdio: fd === undefined ? ['ignore', 'pipe', 'pipe'] : ['ignore', fd, fd],
+    input: opts.input, // secrets go through stdin, never the command line
+    stdio: fd === undefined ? [opts.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] : ['ignore', fd, fd],
   });
   if (fd !== undefined) closeSync(fd);
   if (r.error) stop(`${exe} could not start: ${r.error.message}`);
@@ -68,13 +99,14 @@ function checkVersion() {
 }
 
 async function install(zip: string | undefined) {
+  if (THROWAWAY) stop('install puts the programs in PPG_Dev; a throwaway instance uses them from there.');
   if (!zip) stop('Give the zip with --zip <path>.');
-  if (existsSync(join(ROOT, 'pgsql'))) stop(`${join(ROOT, 'pgsql')} already exists.`);
+  if (existsSync(join(HOME, 'pgsql'))) stop(`${join(HOME, 'pgsql')} already exists.`);
   if (statSync(zip).size !== ZIP_SIZE) stop('The zip has the wrong size.');
   if ((await sha256(zip)) !== ZIP_SHA256) stop("The zip's SHA-256 doesn't match EDB's published checksum.");
-  mkdirSync(ROOT, { recursive: true });
+  mkdirSync(HOME, { recursive: true });
   // pgAdmin and debug symbols aren't needed.
-  run(join(SYSTEM32, 'tar.exe'), ['-xf', zip, '-C', ROOT, '--exclude', 'pgsql/pgAdmin 4/*', '--exclude', 'pgsql/symbols/*']);
+  run(join(SYSTEM32, 'tar.exe'), ['-xf', zip, '-C', HOME, '--exclude', 'pgsql/pgAdmin 4/*', '--exclude', 'pgsql/symbols/*']);
   checkVersion();
 }
 
@@ -105,6 +137,7 @@ local    all                         all                                        
 function init() {
   if (!existsSync(BIN)) stop('Run install first.');
   if (existsSync(DATA)) stop(`${DATA} already exists; it is never overwritten.`);
+  if (THROWAWAY && existsSync(ROOT)) stop(`${ROOT} already exists; a throwaway instance needs a new folder.`);
   mkdirSync(SECRETS, { recursive: true });
   lockDown(SECRETS);
   mkdirSync(LOG, { recursive: true });
@@ -121,15 +154,14 @@ function init() {
   writeFileSync(PGPASS, ['localhost', '127.0.0.1', '::1'].map((h) => `${h.replace(/:/g, '\\:')}:${PORT}:*:postgres:${password}\n`).join(''));
   writeFileSync(join(DATA, 'pg_hba.conf'), PG_HBA);
   appendFileSync(join(DATA, 'postgresql.conf'), [
-    '', '# PPG development instance (ADR-001 §13, §14.1). Written by scripts/pg-dev.ts.',
+    '', `# PPG ${THROWAWAY ? 'throwaway' : 'development'} instance (ADR-001 §13, §14.1). Written by scripts/pg-dev.ts.`,
     "listen_addresses = 'localhost'", `port = ${PORT}`, "unix_socket_directories = ''",
     'max_connections = 20', 'shared_buffers = 128MB', 'work_mem = 4MB',
     "password_encryption = 'scram-sha-256'",
-    // Statements, and with them session tokens, stay out of the server log.
-    // shortcut: the full logging settings of ADR §6.3 and §8.3 come with step 1's security objects.
+    // Until setup applies ADR §11's logging settings (db/install/01_cluster.sql), log no statements.
+    // A statement that fails is never written to the log in any case.
     "log_statement = 'none'", "log_min_error_statement = 'panic'", 'log_min_duration_statement = -1', 'log_min_duration_sample = -1',
-    // The marker Tier P requires; never set on a pilot or production instance.
-    "ppg.instance_purpose = 'development'", '',
+    `${MARKER[0]} = '${MARKER[1]}'`, '',
   ].join('\n'));
   console.log(`Created ${DATA}. The superuser password is in ${PGPASS} (this user only).`);
 }
@@ -157,7 +189,7 @@ function status() {
   };
   expect('port', psql('SHOW port'), String(PORT));
   expect('listen_addresses', psql('SHOW listen_addresses'), 'localhost');
-  expect('development marker', psql("SELECT current_setting('ppg.instance_purpose', true)"), 'development');
+  expect('instance marker', psql(`SELECT current_setting('${MARKER[0]}', true)`), MARKER[1]);
   expect('data checksums', psql('SHOW data_checksums'), 'on');
   expect('password_encryption', psql('SHOW password_encryption'), 'scram-sha-256');
   expect('pg_hba rules with errors', psql('SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL'), '0');
@@ -171,12 +203,131 @@ function status() {
   console.log('All checks passed.');
 }
 
-const [command, ...rest] = process.argv.slice(2);
-switch (command) {
-  case 'install': await install(rest.includes('--zip') ? rest[rest.indexOf('--zip') + 1] : undefined); break;
+const psqlFile = (db: string, file: string, extra: string[] = [], allowFail = false) =>
+  run(join(BIN, 'psql.exe'), ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', ...extra, '-d', db, '-f', join(SQL, file)], { env: pgEnv(), allowFail });
+
+function setup() {
+  psqlFile('postgres', '01_cluster.sql');
+  psqlFile('ppg', '02_ppg.sql', ['-1']);
+  console.log('B1 setup applied.');
+}
+
+function verify() {
+  const lines = psqlFile('ppg', 'checks.sql').stdout.split(/\r?\n/).filter(Boolean);
+  lines.forEach((l) => console.log(l));
+  const failed = lines.filter((l) => !l.startsWith('PASS|'));
+  if (failed.length || !lines.length) stop(`${failed.length} of ${lines.length} checks failed.`);
+  console.log(`All ${lines.length} checks passed.`);
+}
+
+function t25() {
+  if (!THROWAWAY) stop('T25 changes the database, so it runs only with --throwaway.');
+  const r = psqlFile('ppg', 't25.sql', [], true);
+  const lines = `${r.stdout}\n${r.stderr}`.split(/\r?\n/)
+    .map((l) => l.replace(/^.*?((RESULT|RECORD)\|)/, '$1')).filter((l) => /^(RESULT|RECORD)\|/.test(l));
+  lines.forEach((l) => console.log(l));
+  if (r.status !== 0) stop(`psql stopped (exit ${r.status}): ${r.stderr.trim().split(/\r?\n/).at(-1)}`);
+  const results = lines.filter((l) => l.startsWith('RESULT|'));
+  const failed = results.filter((l) => l.split('|')[2] !== 'pass');
+  if (failed.length || !results.length) stop(`${failed.length} of ${results.length} T25 results failed.`);
+  console.log(`All ${results.length} T25 results passed; ${lines.length - results.length} recorded.`);
+}
+
+/** Roles and the ppg schema as pg_dump writes them; equal hashes mean the same setup. No data, no password hashes. */
+function fingerprint() {
+  const key = ['--restrict-key', 'ppgfingerprint']; // fixed, so that two dumps can be compared
+  const roles = run(join(BIN, 'pg_dumpall.exe'), ['--roles-only', '--no-role-passwords', ...key], { env: pgEnv() }).stdout;
+  const schema = run(join(BIN, 'pg_dump.exe'), ['--schema-only', ...key, '-d', 'ppg'], { env: pgEnv() }).stdout;
+  const out = join(LOG, `fingerprint-${new Date().toISOString().replace(/[:.]/g, '')}.sql`);
+  writeFileSync(out, roles + schema);
+  console.log(`${createHash('sha256').update(roles + schema).digest('hex')}  ${out}`);
+}
+
+const sha256Of = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+/** The SCRAM-SHA-256 hash PostgreSQL stores (RFC 5803 form), so the password itself never reaches the server. */
+function scramVerifier(password: string) {
+  const salt = randomBytes(16);
+  const salted = pbkdf2Sync(password, salt, 4096, 32, 'sha256');
+  const storedKey = createHash('sha256').update(createHmac('sha256', salted).update('Client Key').digest()).digest();
+  const serverKey = createHmac('sha256', salted).update('Server Key').digest();
+  return `SCRAM-SHA-256$4096:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
+}
+
+function windowOpen() {
+  if (existsSync(MIGRATOR_PGPASS)) stop('A window is already open: close it first (window-close).');
+  psqlFile('postgres', 'window_open.sql');
+  // §11: a new password for every window, set as a SCRAM hash with statement logging off.
+  const password = randomBytes(24).toString('base64url');
+  run(join(BIN, 'psql.exe'), ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres'], {
+    env: pgEnv(), input: `SET log_statement = 'none';\nALTER ROLE ppg_migrator PASSWORD '${scramVerifier(password)}';\n`,
+  });
+  writeFileSync(MIGRATOR_PGPASS, ['localhost', '127.0.0.1', '::1'].map((h) => `${h.replace(/:/g, '\\:')}:${PORT}:*:ppg_migrator:${password}\n`).join(''));
+  console.log('Window open: ppg_migrator can log in, with its memberships, until window-close.');
+}
+
+function windowClose() {
+  psqlFile('postgres', 'window_close.sql');
+  if (existsSync(MIGRATOR_PGPASS)) rmSync(MIGRATOR_PGPASS);
+  console.log('Window closed: no login, no session, no membership, no password.');
+}
+
+function migrate() {
+  if (flag('--migrations') && !THROWAWAY) stop('Another migrations folder is for throwaway instances only.');
+  const dir = flag('--migrations') ? resolve(flag('--migrations')!) : MIGRATIONS;
+  if (!existsSync(MIGRATOR_PGPASS)) stop('No change window is open (window-open).');
+  const env = { ...pgEnv(), PGPASSFILE: MIGRATOR_PGPASS, PGUSER: 'ppg_migrator', PGDATABASE: 'ppg' };
+  const psqlM = (extra: string[], allowFail = false) =>
+    run(join(BIN, 'psql.exe'), ['-X', '-q', '-At', '-w', '-v', 'ON_ERROR_STOP=1', ...extra], { env, allowFail });
+
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const badNames = files.filter((f) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(f));
+  if (badNames.length) stop(`Not a migration file name: ${badNames.join(', ')}`);
+  const approved = new Map(readFileSync(join(dir, 'approved.sha256'), 'utf8').split(/\r?\n/)
+    .map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    .map((l) => { const [hash, name] = l.split(/\s+/); return [name, hash] as const; }));
+  const hasRegistry = psqlM(['-c', "SET ROLE ppg_owner; SELECT to_regclass('ppg_meta.schema_migrations') IS NOT NULL"]).stdout.trim() === 't';
+  const applied = new Map(hasRegistry
+    ? psqlM(['-c', "SET ROLE ppg_owner; SELECT name || ' ' || sha256 FROM ppg_meta.schema_migrations ORDER BY name"])
+        .stdout.split(/\r?\n/).filter(Boolean).map((l) => l.split(' ') as [string, string])
+    : []);
+
+  // An applied migration never changes, and none is skipped.
+  for (const [name, hash] of applied) {
+    if (!files.includes(name)) stop(`${name} was applied, but its file is missing.`);
+    if (sha256Of(join(dir, name)) !== hash) stop(`${name} has changed since it was applied.`);
+  }
+  const pending = files.filter((f) => !applied.has(f));
+  const last = [...applied.keys()].sort().at(-1);
+  const skipped = pending.filter((f) => last !== undefined && f < last);
+  if (skipped.length) stop(`Older than the last applied migration (${last}): ${skipped.join(', ')}`);
+  // Every pending file must be approved with exactly this content, before anything runs.
+  const unapproved = pending.filter((f) => approved.get(f) !== sha256Of(join(dir, f)));
+  if (unapproved.length) stop(`Not on the approved list with this content (approved.sha256): ${unapproved.join(', ')}`);
+  if (!pending.length) return console.log('Nothing to apply.');
+
+  for (const f of pending) {
+    // One transaction per migration: the checks before it, the migration, and its registry row.
+    const r = psqlM(['-1', '-v', `name=${f}`, '-v', `sha=${sha256Of(join(dir, f))}`, '-f', join(SQL, 'migrate_before.sql'),
+      '-f', join(dir, f), '-f', join(SQL, 'migrate_after.sql')], true);
+    if (r.status !== 0) stop(`${f} failed and was undone: ${r.stderr.trim().split(/\r?\n/).at(-1)}`);
+    console.log(`Applied ${f}.`);
+  }
+}
+
+switch (args[0]) {
+  case 'install': await install(flag('--zip')); break;
+  case 'window-open': windowOpen(); break;
+  case 'window-close': windowClose(); break;
+  case 'migrate': migrate(); break;
   case 'init': init(); break;
   case 'start': start(); break;
   case 'stop': stopServer(); break;
   case 'status': status(); break;
-  default: stop('Use one of: install --zip <path>, init, start, status, stop.');
+  case 'setup': setup(); break;
+  case 'verify': verify(); break;
+  case 't25': t25(); break;
+  case 'fingerprint': fingerprint(); break;
+  default: stop('Use one of: install --zip <path>, init, start, status, setup, verify, fingerprint, t25, '
+    + 'window-open, migrate [--migrations <folder>], window-close, stop [--throwaway <folder>].');
 }
