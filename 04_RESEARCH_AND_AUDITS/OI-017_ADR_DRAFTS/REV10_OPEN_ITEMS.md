@@ -12,6 +12,7 @@
 > - **§C "Not executed" is out of date** for the trial tests above. They ran as a trial, not as the ADR's acceptance runs; T1 to T28 as a whole have not run.
 > - **§D is out of date:** `--reset-passwords` is removed and the reseed refuses it (commit `b10d55d`; test `app/test/seed-dev.test.ts`). The logout response now tells the user they are signed out but the record could not be saved (commit `9096ca0`), and a separate failure record exists (commit `c83c8dc`, D-054; not yet independently verified).
 > - **Still open, with recommendations:** `../../06_EXECUTION_READINESS/OI-017_RESOLUTION_AND_CLOSURE_PLAN_2026-12-15.md` §8 (P-7 to P-11).
+> - **Later on 15 Dec 2026:** the Product Owner approved that answer sheet: D-075 to D-096 (`DECISION_LOG.md` §2.19). ADR revision 12 records them. Still open: the ADR's identifier and location (the rest of D13).
 
 This is the single consolidated list of what remains before the ADR can be finalized. It was updated on 6 Dec 2026 for the Product Owner decision alignment. It uses existing IDs only, with no new decision or issue IDs. Items without a D-number are listed under their existing blocker or direction. Alternatives and consequences appear only where the ADR documents them; otherwise this says "Not documented".
 

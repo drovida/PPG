@@ -32,6 +32,7 @@ This section only describes the layout. It changes no rule or decision.
 | `app/` | Feature 01 code (D-051). How to run and test it: `app/README.md`. |
 | `00_READ_FIRST/` | The 27 Nov 2026 handoff record. The read-only ingestion task in `CLAUDE_DOCUMENT_INGESTION_PROMPT.md` is complete (see `README_FIRST.md`); do not run it again as a current task. |
 | `02_ENGINEERING_GOVERNANCE/` | Pointer notes only; edit the root agent files. |
+| `03_ARCHITECTURE_DECISIONS/` | Added 16 Dec 2026: approved architecture decisions. `ADR-001_DATABASE_AND_TENANT_ISOLATION.md` is the approved OI-017 ADR (A-6, `DECISION_LOG.md` §2.27). Not to be confused with the old `03_ORIGINAL_SOURCE_MATERIAL/`, which is outside this repository (below). |
 | `04_RESEARCH_AND_AUDITS/` | Audits, Codex reviews, research and the OI-017 ADR drafts. These are evidence, not approved decisions. |
 | `06_EXECUTION_READINESS/` | Added 12 Dec 2026: readiness gates, requirements completeness matrix, and the consolidation report. Start there to see what is ready and what is blocked. |
 | `.claude/settings.json` | Claude Code permission controls for this project. **Local only, not committed:** by Product Owner instruction it is not to be modified or committed until a security plan has been prepared. |

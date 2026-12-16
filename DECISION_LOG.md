@@ -508,6 +508,181 @@ These approve work. They are not new decisions and get no Decision ID.
 
 **`OI-017` stays OPEN.** Not authorized by these decisions: approving the ADR, a new installation, a driver or any npm package, a new branch, implementation, merge or deployment. The next unused Decision ID is D-075.
 
+### 2.19 `OI-017`: answers to the remaining ADR items (Product Owner, 15 December 2026)
+
+**Question:** "Do you approve the recommendations on the answer sheet for P-7 to P-11 as written?" (`06_EXECUTION_READINESS/OI-017_RESOLUTION_AND_CLOSURE_PLAN_2026-12-15.md` §8)
+**Answer:** "Yes, approve all"
+
+**Decision IDs: D-075 to D-096**, one for each line of the answer sheet, in its order. The sheet said that approved answers go into the Decision Log under the next free IDs, from D-075; they were assigned under the same approval. Verified before assignment: D-074 was the highest ID in use, and none of D-075 to D-096 had been used in any commit on any branch (D-075 appeared only as "the next unused Decision ID"). The wording below follows the sheet; nothing was added to it.
+
+| ID | Date | Decision | Decision Status | Qualification |
+|---|---|---|---|---|
+| D-075 | 15 Dec 2026 | **ADR D11, part 2: driver (P-7a).** The PostgreSQL driver is node-postgres (`pg`), PPG's first npm package. Its exact version is pinned with its checksum, and it is assessed and reviewed before use. A hand-written client is not used. | CONFIRMED | The version and the assessment are OPEN. Adding it is part of implementation (closure plan P-13), which is not authorized |
+| D-076 | 15 Dec 2026 | **ADR D11, part 2: branch (P-7b).** The move to PostgreSQL is built on one new branch from `feature/01-organization-fcp-management`, created only at gate G (closure plan step 6). The SQLite version stays intact until the PostgreSQL version passes the tests. This is the approval D-047 requires, for that one branch. | CONFIRMED | The branch is not created now. Any other branch still needs separate approval (D-047) |
+| D-077 | 15 Dec 2026 | **ADR D1, the rest (P-8a).** A disabled or deleted Organization's display name may not be reused by another Organization. | CONFIRMED | Completes D-052 (ADR §12 step 3) |
+| D-078 | 15 Dec 2026 | **ADR D3, the rest (P-8b).** Option (b) stays as agreed (D-054). The failure record's database version is designed during the move to PostgreSQL and checked by the outside reviewer (D-095). D-054 is not complete until it is independently verified. | CONFIRMED | D-054's open details stay OPEN: who investigates a failure, who may read the record, retention, deletion and alerting |
+| D-079 | 15 Dec 2026 | **ADR D4, the rest, and D5 (P-8c).** No flood-limit numbers are set now. Real traffic is measured first; engineering then proposes per-user, per-session and network limits with alert thresholds, for Product Owner approval. Retention of denial records follows `OI-011`. | CONFIRMED | The limits and the monitoring stay OPEN until that proposal is approved. The ADR tests that depend on them (T23(b)) do not count until then |
+| D-080 | 15 Dec 2026 | **ADR D6 (P-8d).** Privileged operations follow a strict allow-list. Revoking other users' sessions is on it only where a documented business and security need exists. Each entry names who may do it, to what, with which checks and which audit record. | CONFIRMED | The entries are OPEN |
+| D-081 | 15 Dec 2026 | **ADR D7 (P-8e).** `unit.created` is not written by a trigger for now. A trigger is first compared with writing the record inside the function. | CONFIRMED | The comparison is OPEN |
+| D-082 | 15 Dec 2026 | **ADR D9, option M2 (P-8f).** The migrator role stays, but its memberships are removed between change windows. Each window is planned downtime, because the drift check fails closed (D-056). | CONFIRMED, subject to testing and the outside review | The control of `ppg_backup` and `postgres` (the rest of D9) stays OPEN |
+| D-083 | 15 Dec 2026 | **ADR D10, option (c) (P-8g).** The backup role cannot read session data. Every new table then needs its own backup grant. | CONFIRMED | Backup tooling and key custody (the rest of D10) stay OPEN |
+| D-084 | 15 Dec 2026 | **ADR D15, the rest (P-8h).** The agreed principle (D-057) stays. A role-to-permission matrix is approved before any read path for audit events is built. | CONFIRMED | The matrix is OPEN (`BR-ROLE-05` is PROPOSED) |
+| D-085 | 15 Dec 2026 | **ADR D16, the rest (P-8i).** The agreed principle (D-058) stays. Creating accounts beyond the reseed, and resetting one user's password, are designed as controlled, audited processes in the accounts and roles feature, not before. | CONFIRMED | Their design is OPEN; that feature needs its own gate |
+| D-086 | 15 Dec 2026 | **Revocation guarantee, approved direction 9 (P-9a).** R1 with R3 (the isolation check in the context functions, ADR §5.1) and a monitoring bound for long transactions (D-087). R3 is adopted. | CONFIRMED | Nothing gives instant revocation (ADR §5.1) |
+| D-087 | 15 Dec 2026 | **Long-transaction monitoring (P-9b).** In development, the operator watches long `ppg_app` transactions, alert only; the threshold is measured in the T26 benchmark. For the pilot, it is decided with the host (`OI-124`). | CONFIRMED | The threshold value is OPEN until measured |
+| D-088 | 15 Dec 2026 | **Connection limit (P-9c).** `ppg_app` gets no `CONNECTION LIMIT` in development: under D-053 it no longer limits password hashing. Login rate limiting is decided with `OI-021` before the pilot. | CONFIRMED for development | `OI-021` stays OPEN |
+| D-089 | 15 Dec 2026 | **Test arrangement, ADR blocker 7a (P-9d).** Tier P, the identity rule, the larger Tier C, its provisioning path, the evidence export and the deletion safeguards are approved as written in ADR revision 11 §14.1. Tier C automatic deletion stays off until §18 item 63 is shown. | CONFIRMED | Approves the arrangement only. Building the test harness is part of implementation (P-13) |
+| D-090 | 15 Dec 2026 | **Run evidence, development (P-9e).** Kept as in the trial: outside Git, read-only, with a SHA-256 list, until the final ADR decision. | CONFIRMED for development only | `OI-011` stays OPEN for the pilot |
+| D-091 | 15 Dec 2026 | **Test database (P-9f).** One database per run (Tier P), not one pre-created database, which has no safe reset procedure. | CONFIRMED | — |
+| D-092 | 15 Dec 2026 | **Lifecycle library (P-9g).** One shared library for Tier P and Tier C, with tests for both paths. | CONFIRMED | — |
+| D-093 | 15 Dec 2026 | **Schema-owner reach (P-9h).** Accepted for development as detection only: `ppg_owner` can damage the security schemas (ADR §8.5.5). The outside reviewer is asked about it before the pilot. | CONFIRMED for development only | Remaining risk, recorded in the ADR |
+| D-094 | 15 Dec 2026 | **FCP separation questions, ADR revision 11 §4.6.8 (P-10).** (1) When the PF is absent, an FCP assignment is approved by a deputy PF named in advance, with a time limit and an audit record, never by the Organization administrator. (2) By default, one person may not be both Organization administrator and FCP staff. (3) No exception to the administrator block in the first release. (4) Members may see the names and codes of the other FCPs in their Organization, nothing more. (5) The Organization owns the policy profile, the FCP list and the user accounts; each FCP owns everything about its plans, money, bids and deliveries; supplier data is decided with `OI-023`. | CONFIRMED | (1) applies to the Compassion/FCP profile only, not as a universal default. Who names the deputy and the time limit are OPEN. No Business Rule ID was added |
+| D-095 | 15 Dec 2026 | **ADR D14 (P-11a).** The outside security review is done by an independent PostgreSQL and application-security specialist who did not design the controls. | CONFIRMED | Who it is stays OPEN. Engaging one is a paid service and needs separate Product Owner approval |
+| D-096 | 15 Dec 2026 | **ADR D2, the rest (P-11b).** Argon2id is the candidate for the outside reviewer to assess, with explicit settings, a byte limit and no silent truncation, an upgrade rule, and measurements on this PC and on the pilot host. | CONFIRMED as the candidate only | The algorithm and its settings are final only after the outside review (D-095) |
+
+**Work approval (no Decision ID):**
+
+| # | Approved | Not approved | State |
+|---|---|---|---|
+| After §8 | Claude writes ADR revision 12 with these answers, as the answer sheet said | Approving revision 12; its Codex review; any installation, code or commit | Written: `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev12_DRAFT.md`. DRAFT, NOT APPROVED. Its Codex review (15 Dec 2026, approved by the Product Owner's request of the same day): NOT READY, corrected the same day, third follow-up check RESOLVED (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev12_2026-12-15.md`) |
+
+**Still OPEN after these answers:** the ADR's identifier and location (the rest of D13), and the details named in the qualifications above. **`OI-017` stays OPEN.** Not authorized by these decisions: approving the ADR, a new installation, the driver or any npm package, creating the branch, implementation, merge, deployment or any paid service. The next unused Decision ID is D-097.
+
+### 2.20 `OI-017`: when the outside security specialist reviews (Product Owner, 15 December 2026)
+
+**Question (M-1 in `06_EXECUTION_READINESS/OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md`; Codex finding R12-12):** ADR revision 12 §16 says implementation is ready only after "the independent review of §6–§8 is done (including the D2 selection and the login redesign)". The §16 sequence note (12 Dec 2026) and the closure plan put the outside specialist before the pilot. Three options were put: (a) a design review before implementation and a second review after; (b) one review after implementation, with implementation of the password parts waiting for it; (c) Codex counts as the review before implementation, and the specialist comes before the pilot.
+
+**Answer:** "I choose (b)".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-097 (assigned 16 Dec 2026: the Product Owner accepted Claude's proposal to assign it, "Accept all proposals") | 15 Dec 2026 | **Review timing, option (b).** The outside specialist (D-095) reviews once, after implementation. Implementation of the password parts waits for that review. | CONFIRMED | **What "the password parts" means (Claude's reading, confirmed by the Product Owner on 16 Dec 2026, "Accept all proposals"):** the final password method under D2 and D-096: the algorithm, work factor, configuration, input policy and rehash rule. Until the review selects them, Feature 01 keeps its provisional application-layer scrypt scheme (ADR §6.2). The login redesign (§6.2) is designed in the ADR, reviewed by Codex, built with that provisional scheme, and reviewed by the specialist after implementation. Consequences: §16's "ready to implement" condition is reworded in ADR revision 13; the selected method is implemented and tested after the review; `OI-017` cannot close before the review, its fixes and their verification (the Product Owner's closure rule of 15 Dec 2026). Engaging the specialist and its cost still need separate approval (A-5) |
+
+**Not authorized by this decision:** engaging or contacting anyone, any cost, installation, implementation or approving the ADR. D-097 is assigned to this decision (16 Dec 2026).
+
+### 2.21 `OI-017`: the FCP design questions of ADR revision 13 (Product Owner, 16 December 2026)
+
+**Question:** the questions W6-1 to W6-6 and P-C1 in ADR revision 13 §4.6.9 item 10, with Claude's proposals as listed in `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev13_2026-12-15.md` §4, after Codex's review of revision 13 ended RESOLVED. Asked in chat: "Do you accept my proposals for W6-1 to W6-6, P-C1 and D-097, or do you want to change any?"
+
+**Answer:** "Accept all proposals".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-098 (assigned 16 Dec 2026: "Approve with D-098") | 16 Dec 2026 | **FCP design questions, ADR revision 13 §4.6.9 (W6-1 to W6-6, P-C1).** (1) W6-1: how the responsible PF and the deputy PF are recognized, who names the deputy and the time limit wait for `OI-029` and the accounts and roles feature; until then no FCP assignment can be approved. (2) W6-2: the FCP role values are decided with the role matrix (`OI-103`). (3) W6-3: members may not see other FCPs' creation time: the application role may read only the ID, Organization, name and code of an FCP (option (b)). (4) W6-4: the Organization administrator may remove an FCP assignment, pending or approved, without a second approval, because removal only reduces access. (5) W6-5: a removal stands when its audit write fails, as for logout (D3 option (b), D-078); the failure goes to the failure record. (6) W6-6 (M-2): the FCP boundary must exist, with T29 to T36 passed, before the Feature 01 merge. (7) P-C1: when a duplicate FCP code is refused, the answer may reveal that the code is used somewhere in PPG, never where (a consequence of D-065). | CONFIRMED | (1) and (2) defer the questions; they don't answer them: `OI-029` and `OI-103` stay OPEN. (3) changes one field of Feature 01's FCP response (the creation time); that change is made when Feature 01 moves to PostgreSQL (A-8), before its merge; no code is changed now. (5) needs the D-078 failure-record mechanism, not designed yet; removal after a failed audit write isn't built until that mechanism is designed and reviewed. (6) confirms what the closure rule of 15 Dec 2026 and D-051 already require. Approving the FCP design (A-2) and the final ADR (P-12) are separate decisions |
+
+**Not authorized by these decisions:** approving the FCP design or the ADR, implementation, PF functionality or PF permissions, changing Feature 01, installation, merge or deployment. No Business Rule ID was added. `OI-017` stays OPEN.
+
+**Approval (no Decision ID), as in §2.17.** Asked: "Do you approve revision 13's FCP design (A-2), with D-098 as the Decision ID for your answers?" Answer: "Approve with D-098".
+
+| # | Approved | Not approved | State |
+|---|---|---|---|
+| A-2 | The FCP separation design of ADR revision 13: §4.6 (§4.6.1 to §4.6.9), with the rows it adds to §3.4, §3.5, §4.2, §4.3, §7.2 and §7.4 and the tests it extends (T2, T29 to T31, T33 to T35), as reviewed by Codex (RESOLVED, `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev13_2026-12-15.md`) and with the answers in D-098 | The final ADR (A-6, P-12); §4.7 (later kinds of access, OPEN); anything left OPEN inside §4.6 (`OI-029`, `OI-103`, the D-078 mechanism, the D-084 matrix); implementation, moving Feature 01 (A-8); a PostgreSQL installation or the D-076 branch (A-7); any package; closing `OI-017` | VALIDATION REQUIRED: none of T29 to T36 has run. Revision 13 at approval: SHA-256 `f63cc40c372e1a34616927939a9e342a84055f19a2e915515bace2d8cc35c8c1` |
+
+The next unused Decision ID is D-099.
+
+### 2.22 `OI-017`: the ADR's identifier and location, the rest of ADR D13 (Product Owner, 16 December 2026)
+
+**Question (M-3 in `06_EXECUTION_READINESS/OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md`):** the part of ADR D13 still open after D-074. Claude recommended the decision package's wording (`04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_PO_DECISION_PACKAGE_D1-D18_v1.0.md` §15): "Keep the authoritative ADR in the approved repository location and use the document register to identify its current version and status." Asked: "Shall the ADR stay in the repository, with the document register naming the current version (M-3)?"
+
+**Answer:** "Keep it in the repo".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-099 (assigned 16 Dec 2026: "Approve D-099") | 16 Dec 2026 | **The ADR's identifier and location (the rest of ADR D13).** The ADR stays in this repository. The document register (`DOCUMENT_REGISTER.md` and `DOCUMENT_REGISTER.csv`) names its current version and status. | CONFIRMED | Which folder holds the final, approved ADR isn't decided by this answer. The drafts are in `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/`, which `README.md` describes as evidence, not approved decisions; the final ADR's folder is proposed in workstream 2, for approval with the ADR (A-6). No file is moved now. ADR revision 13 isn't changed: the final ADR (workstream 2) carries this answer into §19 |
+
+**Not authorized by this decision:** moving or renaming files, approving the ADR, commit. The next unused Decision ID is D-100.
+
+### 2.23 `OI-017`: the PostgreSQL connector version, A-4: **PENDING, NOT APPROVED** (corrected 16 December 2026)
+
+**Correction by the Product Owner (16 Dec 2026):** "A-4 (`pg` 8.23.1) was NOT approved by me. I reported a Kaspersky security alert; that was not approval. Change A-4 back to PENDING". **A-4 is PENDING.**
+
+**What happened:** `04_RESEARCH_AND_AUDITS/PPG_OI-017_POSTGRESQL_DRIVER_ASSESSMENT_2026-12-16.md` recommends node-postgres (`pg`) 8.23.1, under the conditions in its §6. Claude asked: "Do you approve `pg` 8.23.1 under these conditions (A-4)?" The reply Claude received in this session read "Approve pg 8.23.1", and Claude recorded A-4 as approved. The Product Owner states that they reported a Kaspersky security alert and didn't approve. **Why the received text differs from what the Product Owner sent isn't known.** It is recorded with the security event: `04_RESEARCH_AND_AUDITS/PPG_SECURITY_EVENT_2026-12-16_GIT_BASH_KASPERSKY.md`. The earlier version of this entry, which recorded an approval, was recorded in error and is not in force.
+
+| # | Proposed | State |
+|---|---|---|
+| A-4 | The connector `pg` 8.23.1 and its 13 supporting packages, under the conditions in the assessment's §6 | **PENDING.** Not approved. D-075 is unchanged: its version and assessment stay OPEN |
+
+**Not authorized:** downloading or installing the package, any change to `app/`, commit, merge or deployment. No Decision ID was created; the next unused Decision ID is D-100.
+
+### 2.24 `OI-017`: corrections C1 to C4 to ADR revision 14, including an addition to the approved FCP design rows (Product Owner, 16 December 2026)
+
+**Question:** Codex reviewed ADR revision 14 (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev14_2026-12-16.md`: NOT READY). Claude proposed corrections C1 to C4 and asked: "Shall I apply C1 (option a) and C2 to C4, then have Codex check them?"
+
+**Answer:** "Apply C1 to C4".
+
+**Approval (no Decision ID), as in §2.17.** C1 option (a) adds to the `units` rows of the FCP design approved under A-2 (§2.21). It adds a read for `ppg_provisioner` limited to platform-administrator sessions, with a column grant on `code`, used only by `set_organization_country_and_format` to count codes; that function records only the count. The rest of A-2 is unchanged.
+
+| # | Approved | Not approved | State |
+|---|---|---|---|
+| C1 to C4 | The corrections as proposed, applied to `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev14_DRAFT.md` (its §28) | The ADR as a whole (A-6); §12a's other proposals, which stay PROPOSED for A-6; any other change to A-2 | Applied 16 Dec 2026; Codex checks them, read-only |
+
+**Not authorized:** implementation, installation, commit, merge or deployment. No Decision ID was created; the next unused Decision ID is D-100.
+
+### 2.25 `OI-017`: how the "FCP created" audit event is written, ADR D7 (Product Owner, 16 December 2026)
+
+**Question:** D-081 left the trigger aside "for now" until a trigger was compared with writing the record inside a function. The comparison is `04_RESEARCH_AND_AUDITS/PPG_OI-017_D7_UNIT_CREATED_AUDIT_OPTIONS_2026-12-16.md`; it recommends option T. Asked: "Do you choose option T (the trigger) or option F (the function) for D7?"
+
+**Answer:** "Option T, trigger".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-100 (assigned 16 Dec 2026: "you have my all approval") | 16 Dec 2026 | **ADR D7.** The `unit.created` audit event is written by a database trigger on `ppg.units` (option T), in the same transaction as the new FCP. The application keeps its direct insert, as approved under A-2. | CONFIRMED | The trigger's design is PROPOSED and VALIDATION REQUIRED, under the five conditions in the comparison's §4: after each new row; a definer function owned by `ppg_audit_writer`; actor from the session, Organization from the row, name and code as details, no invented actor; a failed audit write undoes the new FCP; tests T2, T16 and T22, and a check of whether firing needs a grant. It ends D-081's "for now"; D-081's wording is unchanged (supersession record, §3) |
+
+**Correction C5 (approved 16 Dec 2026).** Codex's check of this recording found one Medium issue, D7-01: the design said an FCP added with no logged-in user is recorded with an empty actor, "marked as such", without saying how (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev14_2026-12-16.md` §5). Claude proposed C5 option (a): the trigger refuses such an insert, so no FCP and no event are saved. Asked: "Do you approve correction C5 with option (a), refusing an FCP insert when nobody is logged in?" **Answer:** "I wish everything to be accomplished, finish everything and let move forward, you have my all approval". Condition 2 now reads: with no logged-in user the trigger refuses the insert with a generic error; it never invents an actor. A one-time data load (a restore, or moving Feature 01's existing FCPs) is expected to load its rows before the trigger is created; that is not yet verified (T24 and the move plan must confirm it). Applied to the comparison §3 and §4 and to ADR revision 14 §12a, T16(c) and T24.
+
+**Not authorized by this decision:** implementation, installation, any change to `app/`, commit, merge or deployment. The ADR as a whole stays NOT APPROVED (A-6).
+
+### 2.26 `OI-017`: the closure rule, M-4 (Product Owner, 15 and 16 December 2026)
+
+**Source:** the Product Owner's request of 15 Dec 2026, which set the closure rule; it is in `06_EXECUTION_READINESS/OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md` (lines 5 to 12). M-4 in that plan asked for it to be recorded here with a Decision ID. **Approval of the ID:** "you have my all approval" (16 Dec 2026). M-4 was one of the items Claude had listed as waiting for the Product Owner (also in the D7 comparison, §5).
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-101 (assigned 16 Dec 2026: "you have my all approval") | 15 Dec 2026 | **`OI-017` closure rule.** `OI-017` is not marked GREEN or CLOSED until: all seven workstreams are complete; every Critical and High finding is resolved; every required test has passed; the independent security review is complete; the final ADR is approved; all closure evidence is recorded; and the Product Owner has reviewed that evidence and explicitly approved closure. | CONFIRMED | Stricter than D-074's closure condition (ADR approved, database-level isolation proven and accepted at gate G); D-074 isn't superseded, its condition is one part of this rule. The words are the plan's, which recorded the Product Owner's request; nothing was added |
+
+**Not authorized by this decision:** closing `OI-017` or marking any workstream GREEN. The next unused Decision ID is D-102.
+
+### 2.27 `OI-017`: approval of the final ADR, A-6 (Product Owner, 16 December 2026)
+
+**Question:** "Do you approve revision 14 as the final ADR (A-6)?" The same message named A-6 as: "approve revision 14 as the final ADR, kept at `03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md`". **Answer:** "Approve A-6".
+
+**Approval (no Decision ID):**
+
+| Item | Approved | Not approved by A-6 | Status |
+|---|---|---|---|
+| The final ADR | `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev14_DRAFT.md`, SHA-256 `46AE9FB5E0D3C1B0EFC1B0DB7EBC0C7416CB9F41EC97C3EA50A5DFFF4BAD8160`, as the architecture for database and tenant isolation, including §12a, which was proposed for approval with A-6 | Anything the ADR lists as OPEN or PENDING (§17, §19), each with its own approval: A-4 (connector), A-5 (outside specialist), A-7 (installation and branch), A-8 (implementation and the Feature 01 move), A-9 (closure) | APPROVED. Its designs labelled PROPOSED are the approved design. Each stays VALIDATION REQUIRED until its tests pass; nothing in it is implemented or proven yet |
+| Its location and identifier (the rest of D13; D-099) | A new folder for approved architecture decisions; the approved copy is `03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md`. The drafts and their reviews stay in `04_RESEARCH_AND_AUDITS/` as evidence | — | APPROVED |
+
+Codex's reviews of revision 14 left no open Critical or High finding. Its last three findings (D7-02 to D7-04) were fixed but not rechecked (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev14_2026-12-16.md` §6).
+
+**Not authorized by this approval:** installation, implementation, migration, creating a branch, commit, merge or deployment. `OI-017` stays OPEN until the closure rule D-101 is met. The next unused Decision ID is D-102.
+
+### 2.28 `OI-017`: approvals A-4, A-7 and A-8, the build and test phase (Product Owner, 16 December 2026)
+
+**Question:** "Do you approve A-4, A-7 and A-8 as described?" The same message described them as:
+- A-4: "download and install the `pg` 8.23.1 database connector and its pinned dependencies from npm into `app/`";
+- A-7: "a PostgreSQL development installation (synthetic data only), plus the one new branch D-076 allows";
+- A-8: "implementation, including moving Feature 01 to PostgreSQL and running tests T1–T36".
+
+**Answer:** "Approve all three".
+
+**Approval (no Decision ID):**
+
+| Item | Approved | Conditions (from the sources named) | Status |
+|---|---|---|---|
+| A-4 | `pg` 8.23.1 and its dependencies, downloaded from the npm registry into `app/` | As the connector assessment §6 sets them: exactly 8.23.1; every package pinned in `app/package-lock.json` with its sha512 integrity value, compared with the assessment's §3; no package scripts run; `pg-cloudflare` and `pg-native` not installed; advisories checked again on the day | APPROVED |
+| A-7 | A PostgreSQL development installation, and the one new branch of D-076 | D-073: PostgreSQL 18 or later from EDB's Windows zip, checked by size and SHA-256, started by hand, not as a Windows service. ADR §13: localhost only. Synthetic data only. D-076: the branch comes from `feature/01-organization-fcp-management`; the SQLite version stays intact until the PostgreSQL version passes the tests | APPROVED |
+| A-8 | Implementation as ADR-001 §12 sets out, including moving Feature 01 to PostgreSQL and running T1–T36 by tier (§14.1) | Synthetic data only. **Nothing from the development database `app/.data`, which holds real records, is opened, copied or moved.** Every open item keeps its own approval (ADR §17, §19) | APPROVED |
+
+**Not authorized by these approvals:**
+- commits, pushes and Codex reviews, which need approval each time (master plan §4);
+- merging, a pilot or deployment, which need your separate merge decision (ADR §12 step 12);
+- any other branch, and Feature 02;
+- paid services, and the outside specialist (A-5);
+- closing `OI-017` (A-9, D-101).
+
+The next unused Decision ID is D-102.
+
 ---
 
 ## 3. Supersession record
@@ -523,6 +698,7 @@ These approve work. They are not new decisions and get no Decision ID.
 | D-012 | D-050 | Full — research gate before coding and final architecture decisions | SUPERSEDED | Product Owner, 2 Dec 2026 (D-050) |
 | D-029 | D-049 | Partial — only the first sentence ("Each FCP is its own tenant"). The PF Oversight Agreement and the supplier platform account are kept. | PARTLY SUPERSEDED; remaining part PROPOSED | Product Owner, 2 Dec 2026 (D-049); recorded 12 Dec 2026 (§2.10) |
 | D-067 | D-068 | Partial — only the sentence "The rule applies to every code that starts with `RW`." The Rwanda format, the ban on child codes and the exact preservation of codes are kept. | PARTLY SUPERSEDED; remaining part CONFIRMED | Product Owner, 13 Dec 2026 (D-068) |
+| D-081 | D-100 | Full — D-081 set the `unit.created` trigger aside "for now", until it was compared with writing the record inside a function. The comparison was made, and the trigger was selected | SUPERSEDED (its condition was met) | Product Owner, 16 Dec 2026 (D-100) |
 
 The root 27 Nov edition recorded: "Any prior decision requiring synchronization across two development PCs is SUPERSEDED by D-031" and "Earlier product identity “FCP Procurement Governance” is SUPERSEDED by D-030". Under A-03 those references read **D-040** and **D-039**. Historical versions remain in the archive for traceability and must not be treated as current instructions.
 
@@ -650,6 +826,33 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-072 | — | — | — | ADR D18, option (c): statistics off and cleared for named free-text columns; money in `numeric`; IDs, sizes and counters accepted. | Added 15 Dec 2026 (§2.18) |
 | D-073 | — | — | — | ADR D11, part 1: PostgreSQL 18 or later, EDB zip checked by SHA-256, manual start for development. | Added 15 Dec 2026 (§2.18) |
 | D-074 | — | — | — | `OI-017` is split: hosting, storage and authentication providers move to `OI-124`. | Added 15 Dec 2026 (§2.18) |
+| D-075 | — | — | — | ADR D11 part 2: driver node-postgres (`pg`), pinned with its checksum, assessed before use. | Added 15 Dec 2026 (§2.19) |
+| D-076 | — | — | — | ADR D11 part 2: one new branch for the PostgreSQL move, created only at gate G. | Added 15 Dec 2026 (§2.19) |
+| D-077 | — | — | — | ADR D1: a disabled or deleted Organization's name is not reused. | Added 15 Dec 2026 (§2.19) |
+| D-078 | — | — | — | ADR D3: option (b) kept; the failure record's database version designed in the move and checked by the outside reviewer. | Added 15 Dec 2026 (§2.19) |
+| D-079 | — | — | — | ADR D4 and D5: no flood-limit numbers yet; measure traffic first; retention follows `OI-011`. | Added 15 Dec 2026 (§2.19) |
+| D-080 | — | — | — | ADR D6: strict allow-list for privileged operations. | Added 15 Dec 2026 (§2.19) |
+| D-081 | — | — | — | ADR D7: no `unit.created` trigger for now. | Added 15 Dec 2026 (§2.19) |
+| D-082 | — | — | — | ADR D9: option M2 for the migrator. | Added 15 Dec 2026 (§2.19) |
+| D-083 | — | — | — | ADR D10: option (c), the backup role cannot read session data. | Added 15 Dec 2026 (§2.19) |
+| D-084 | — | — | — | ADR D15: role-to-permission matrix before any audit-event read path. | Added 15 Dec 2026 (§2.19) |
+| D-085 | — | — | — | ADR D16: account creation and single password reset designed in the accounts and roles feature. | Added 15 Dec 2026 (§2.19) |
+| D-086 | — | — | — | Revocation guarantee: R1 with R3 and a monitoring bound. | Added 15 Dec 2026 (§2.19) |
+| D-087 | — | — | — | Long-transaction monitoring: operator, alert only, threshold from T26; pilot with `OI-124`. | Added 15 Dec 2026 (§2.19) |
+| D-088 | — | — | — | No `CONNECTION LIMIT` for `ppg_app` in development; rate limiting with `OI-021`. | Added 15 Dec 2026 (§2.19) |
+| D-089 | — | — | — | Test arrangement (blocker 7a) approved as in ADR revision 11 §14.1; Tier C automatic deletion off. | Added 15 Dec 2026 (§2.19) |
+| D-090 | — | — | — | Run evidence for development kept as in the trial. | Added 15 Dec 2026 (§2.19) |
+| D-091 | — | — | — | One test database per run (Tier P). | Added 15 Dec 2026 (§2.19) |
+| D-092 | — | — | — | One shared lifecycle library for Tier P and Tier C. | Added 15 Dec 2026 (§2.19) |
+| D-093 | — | — | — | Schema-owner reach accepted for development as detection only. | Added 15 Dec 2026 (§2.19) |
+| D-094 | — | — | — | FCP separation: the five answers to ADR revision 11 §4.6.8. | Added 15 Dec 2026 (§2.19) |
+| D-095 | — | — | — | ADR D14: an independent PostgreSQL and application-security specialist. | Added 15 Dec 2026 (§2.19) |
+| D-096 | — | — | — | ADR D2: Argon2id as the candidate for the outside review. | Added 15 Dec 2026 (§2.19) |
+| D-097 | — | — | — | Review timing for the outside specialist: option (b), one review after implementation. | Added 16 Dec 2026 (§2.20) |
+| D-098 | — | — | — | FCP design questions of ADR revision 13 §4.6.9: the answers to W6-1 to W6-6 and P-C1. | Added 16 Dec 2026 (§2.21) |
+| D-099 | — | — | — | ADR D13, the rest: the ADR stays in this repository; the document register names its current version and status. | Added 16 Dec 2026 (§2.22) |
+| D-100 | — | — | — | ADR D7: `unit.created` written by a trigger on `ppg.units` (option T); supersedes D-081. | Added 16 Dec 2026 (§2.25) |
+| D-101 | — | — | — | `OI-017` closure rule (M-4): seven conditions, ending with the Product Owner's explicit closure approval. | Added 16 Dec 2026 (§2.26) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -757,6 +960,19 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 14 Dec 2026, after the Product Owner's answer "Yes, accept all five": added §2.17, and updated the Stage A status in §2.16 to 7 of 8, because the strict type-check passed on the exact committed files. The "6 of 8" above is the earlier status. No decision wording, status or ID was changed.
 - 15 Dec 2026, after the Product Owner's answer "Yes, approve all": added §2.18, with four decisions whose IDs are pending (proposed D-071 to D-074) and two work approvals. No earlier entry was changed.
 - 15 Dec 2026, after the Product Owner's answer "Yes, assign them": assigned D-071 to D-074 in §2.18 and added their Appendix A rows. ID assignment only; the D-074 qualification now names `OI-124` instead of "none is assigned". The next unused ID is D-075.
+- 15 Dec 2026, after the Product Owner's answer "Yes, approve all" to the answer sheet in the closure plan §8: added §2.19 with D-075 to D-096 and their Appendix A rows, and one work approval (revision 12). No earlier entry was changed. The next unused ID is D-097.
+- 15 Dec 2026, after the Product Owner's answer "I choose (b)": added §2.20 with one decision whose ID was pending. No earlier entry was changed.
+- 16 Dec 2026, after the Product Owner's answer "Accept all proposals": assigned D-097 in §2.20, recorded that Claude's reading of "the password parts" is confirmed, and added its Appendix A row; added §2.21 with the answers to W6-1 to W6-6 and P-C1, ID pending (proposed D-098). No other entry was changed. The next unused ID is D-098.
+- 16 Dec 2026, after the Product Owner's answer "Approve with D-098": assigned D-098 in §2.21 and added its Appendix A row; recorded approval A-2 of the FCP design in §2.21 (no Decision ID). No other entry was changed. The next unused ID is D-099.
+- 16 Dec 2026, after the Product Owner's answer "Keep it in the repo" (M-3): added §2.22, ID pending (proposed D-099). No other entry was changed.
+- 16 Dec 2026, after the Product Owner's answer "Approve D-099": assigned D-099 in §2.22 and added its Appendix A row. ID assignment only. The next unused ID is D-100.
+- 16 Dec 2026, after a reply received as "Approve pg 8.23.1": added §2.23, approval A-4 (no Decision ID). No other entry was changed. **Recorded in error; corrected the same day (next line).**
+- 16 Dec 2026, on the Product Owner's correction ("A-4 (`pg` 8.23.1) was NOT approved by me"): §2.23 rewritten. A-4 is PENDING, not approved. No other entry was changed.
+- 16 Dec 2026, after the Product Owner's answer "Apply C1 to C4": added §2.24, approval of corrections C1 to C4 to ADR revision 14 (no Decision ID). No other entry was changed.
+- 16 Dec 2026, after the Product Owner's answer "Option T, trigger": added §2.25 (ADR D7), ID pending (proposed D-100). No other entry was changed.
+- 16 Dec 2026, after the Product Owner's answer "… you have my all approval": assigned D-100 in §2.25 and recorded correction C5 there; added §2.26 (the closure rule, M-4) as D-101; added the D-081 → D-100 supersession row and the Appendix A rows for D-100 and D-101. D-081's own wording wasn't changed. The next unused ID is D-102.
+- 16 Dec 2026, after the Product Owner's answer "Approve A-6": added §2.27, approval of the final ADR and its location (no Decision ID). No other entry was changed.
+- 16 Dec 2026, after the Product Owner's answer "Approve all three": added §2.28, approvals A-4, A-7 and A-8 (no Decision ID). No other entry was changed.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

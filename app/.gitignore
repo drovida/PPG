@@ -1,2 +1,4 @@
 # Local development database (synthetic data only) — never commit
 .data/
+# Installed packages: rebuilt from package-lock.json, never committed
+node_modules/

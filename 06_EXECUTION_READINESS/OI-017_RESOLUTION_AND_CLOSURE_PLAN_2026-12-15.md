@@ -4,6 +4,8 @@
 
 **Later on 15 Dec 2026:** Codex reviewed revision 11 (roadmap step 4, done early): READY WITH CONDITIONS, no Critical or High finding. Its one Medium finding, R11-01, was fixed, and Codex's check found it RESOLVED (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev11_2026-12-15.md`). **The next step is step 3: your answers to P-7 to P-11, on the answer sheet in §8.** Revision 12, which will record them, needs its own Codex review before step 5.
 
+**Later still on 15 Dec 2026: you approved the answer sheet in §8** ("Yes, approve all"): D-075 to D-096 (`DECISION_LOG.md` §2.19). Roadmap step 3 is done, except the ADR's identifier and location (the rest of D13), which can be settled with step 5. *(Decided 16 Dec 2026: `DECISION_LOG.md` §2.22, M-3.)* Revision 12 is written: `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev12_DRAFT.md`. **Next: its Codex review (step 4), then your decision on approving the ADR (step 5, P-12).** Step 4 was done the same day: NOT READY at first, corrected, and the third follow-up check found no open finding (`04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev12_2026-12-15.md`). The seven remaining workstreams are now tracked in `OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md`.
+
 **Status:** PROPOSED. Analysis and recommendations by Claude for the Product Owner. **It decides nothing.** `OI-017` stays **OPEN**. D8, D18 and D11 stay **OPEN**. The ADR, `DECISION_LOG.md` and `OPEN_ISSUES.md` are not changed. Nothing here authorizes installation, implementation, a commit or a merge.
 
 **State this plan is based on (checked 15 Dec 2026):**
@@ -365,7 +367,7 @@ Under P-5 option 2, `OI-017` can close after step 6, as P-5 says. The merge (ste
 
 ## 8. Answer sheet for step 3 (P-7 to P-11)
 
-**Status:** PROPOSED, added 15 Dec 2026. Recommendations only; they decide nothing. Each comes from the decision package (`04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_PO_DECISION_PACKAGE_D1-D18_v1.0.md`), from revision 11 or from §2.3 above; "Claude" marks a recommendation found in none of them. You may approve all, change any line, or leave any line open. Approved answers go into the Decision Log under the next free IDs (from D-075), with your approval, and then into ADR revision 12.
+**Status:** APPROVED on 15 Dec 2026 ("Yes, approve all"): D-075 to D-096, in the order of the table (`DECISION_LOG.md` §2.19). Added the same day as recommendations; the text below is kept as approved. Each comes from the decision package (`04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_PO_DECISION_PACKAGE_D1-D18_v1.0.md`), from revision 11 or from §2.3 above; "Claude" marks a recommendation found in none of them. You may approve all, change any line, or leave any line open. Approved answers go into the Decision Log under the next free IDs (from D-075), with your approval, and then into ADR revision 12.
 
 | # | Item | Question | Recommendation | Source |
 |---|---|---|---|---|

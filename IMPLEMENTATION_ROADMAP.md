@@ -13,7 +13,7 @@ This document does not authorize software implementation.
 > |---|---|
 > | Feature 01 (Organization and FCP management) | Development gate approved on 2 Dec 2026 (D-051). Extended on 13 Dec 2026 by FCP code rules (D-065, D-067), correction of an FCP's name only (D-066), and a country and approved FCP code format for each Organization (D-068), and on 14 Dec 2026 by Rwanda-only operation with a separate country catalogue (D-070). Code exists on `feature/01-organization-fcp-management`. Only synthetic data is authorized (D-051); this is a limit, not a description of every local file: the local development database holds real records, its use is not authorized, and how to handle those records is not decided (`DECISION_LOG.md` §2.16). **Not merged.** It stays unmerged until database-level tenant isolation is resolved |
 > | Every other feature | Not authorized. Each needs its own feature gate |
-> | Database and tenant isolation (`OI-017`) | OPEN. PostgreSQL with row-level security is the preferred design basis for continued design only (D-060). Nothing is installed or tested *(15 Dec 2026: a one-off local trial ran on PostgreSQL 18.7 with synthetic data, and the Product Owner decided D-071 to D-074. ADR revision 11 is drafted and reviewed by Codex, not approved. Nothing is implemented; an installation for development needs its own approval)* |
+> | Database and tenant isolation (`OI-017`) | OPEN. PostgreSQL with row-level security is the preferred design basis for continued design only (D-060). Nothing is installed or tested *(15 Dec 2026: a one-off local trial ran on PostgreSQL 18.7 with synthetic data, and the Product Owner decided D-071 to D-096. ADR revision 12 is drafted, not reviewed and not approved. Nothing is implemented; an installation for development needs its own approval)* |
 > | Pilot, production | Not authorized |
 >
 > The gates, with their evidence, reviewers and approvers, are in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`. That file is the one home for gate status.
@@ -217,4 +217,4 @@ No phase is considered complete because code exists. It is complete only when it
 
 ## Notes added 15 December 2026
 
-- Status row for `OI-017`: added the local trial, D-071 to D-074 and ADR revision 11. No phase, stage or exit criterion was changed.
+- Status row for `OI-017`: added the local trial, D-071 to D-096 and ADR revision 12. No phase, stage or exit criterion was changed.

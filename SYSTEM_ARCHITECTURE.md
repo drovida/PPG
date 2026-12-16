@@ -97,10 +97,10 @@ Create a secure, maintainable, multi-tenant procurement governance platform that
 > - The order from design to production is in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`.
 
 > **Note (15 Dec 2026):**
-> - **Database for development:** PostgreSQL 18 or later, from the EDB zip checked by SHA-256, started by hand (D-073). The driver and the branch strategy are still OPEN.
+> - **Database for development:** PostgreSQL 18 or later, from the EDB zip checked by SHA-256, started by hand (D-073). Driver: node-postgres (`pg`), pinned and assessed before use, not yet added (D-075). The move is built on one new branch, created only at gate G (D-076).
 > - **Schema-change log:** owned by its own limited role, design L (D-071). **Planner statistics:** cleared on named free-text columns, and money stored as `numeric` (D-072).
 > - **Hosting, storage and authentication providers** (the "Database platform" row above) are now `OI-124` (D-074). None is selected.
-> - `OI-017` stays OPEN. The design is ADR revision 11, a draft that is not approved. This is still not final architecture adoption.
+> - `OI-017` stays OPEN. The design is ADR revision 12 (with D-075 to D-096), a draft that is not approved. This is still not final architecture adoption.
 
 ## 5. Tenant and policy model
 
@@ -278,4 +278,4 @@ These are conceptual entities for design discussion, not a finalized database sc
 
 ## Notes added 15 December 2026
 
-- A dated note in §4 for D-071 to D-074. No original sentence was changed or removed.
+- A dated note in §4 for D-071 to D-076. No original sentence was changed or removed.
