@@ -4,7 +4,8 @@
 //
 //   node scripts/pg-access-test.ts --throwaway <folder> [--again]
 //
-// --again reruns everything after the migration step on an instance where a first run applied 0001 to 0003.
+// --again reruns everything after the migration step on an instance where a first run applied 0001 to 0003 (later
+// migrations, such as 0004 from pg-api-test.ts, may be there too).
 // The instance must be a new throwaway: B1 applied, no migration yet, no window open. It refuses the development
 // instance. ppg_app gets a password for the run and loses it at the end. Synthetic data only. The committed test rows
 // are deleted at the end; for their audit rows the append-only trigger is switched off inside that one transaction.
@@ -126,8 +127,10 @@ const AGAIN = args.includes('--again');
 if (AGAIN) {
   const applied = await one("SELECT to_regclass('ppg_meta.schema_migrations') IS NOT NULL")
     ? (await c.query('SELECT name, sha256 FROM ppg_meta.schema_migrations ORDER BY name')).rows.map((m) => `${m.sha256}  ${m.name}`).join('\n') : '';
-  if (applied !== MIGRATIONS.map((f) => `${sha256Of(join(REAL_MIGRATIONS, f))}  ${f}`).join('\n')) {
-    stop('--again needs exactly migrations 0001 to 0003 applied here, with the hashes of the files in the repository.');
+  // Later migrations may follow (pg-api-test.ts applies 0004), so B4 part 1 can be rerun on top of them.
+  const expected = MIGRATIONS.map((f) => `${sha256Of(join(REAL_MIGRATIONS, f))}  ${f}`).join('\n');
+  if (applied !== expected && !applied.startsWith(`${expected}\n`)) {
+    stop('--again needs migrations 0001 to 0003 applied here, with the hashes of the files in the repository.');
   }
 } else {
   if (await one("SELECT to_regclass('ppg_meta.schema_migrations') IS NOT NULL")) stop('A migration is already applied here; use a new throwaway instance.');

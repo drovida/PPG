@@ -202,6 +202,20 @@ checks(id, ok, detail) AS (
                      'ppg_auth.current_unit_roles()', 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_auth.is_platform_admin_session()',
                      'ppg_auth.lock_member(uuid,uuid)', 'ppg_auth.may_approve_unit(uuid)', 'ppg_auth.my_memberships()',
                      'ppg_auth.my_units()', 'ppg_auth.session_user_id()', 'ppg_identity.block_admin_membership()',
+                     'ppg_identity.freeze_unit_approval()', 'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
+               -- after migration 0004 (B4 Part 2)
+               ARRAY['ppg.organizations_fixed()', 'ppg.units_fixed()',
+                     'ppg_api.approve_unit_assignment(uuid,uuid,text)', 'ppg_api.correct_unit_name(uuid,text,text)',
+                     'ppg_api.create_organization(text,text,text,text,text)', 'ppg_api.list_organizations_for_admin()',
+                     'ppg_api.record_denial(text,text)', 'ppg_api.remove_unit_assignment(uuid,uuid,text)',
+                     'ppg_api.request_unit_assignment(uuid,uuid,text)',
+                     'ppg_api.set_organization_country_and_format(uuid,text,text,text,text)',
+                     'ppg_audit.audit_events_append_only()',
+                     'ppg_audit.on_unit_insert()', 'ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)',
+                     'ppg_auth.current_org()', 'ppg_auth.current_org_role()', 'ppg_auth.current_unit()',
+                     'ppg_auth.current_unit_roles()', 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_auth.is_platform_admin_session()',
+                     'ppg_auth.lock_member(uuid,uuid)', 'ppg_auth.may_approve_unit(uuid)', 'ppg_auth.my_memberships()',
+                     'ppg_auth.my_units()', 'ppg_auth.session_user_id()', 'ppg_identity.block_admin_membership()',
                      'ppg_identity.freeze_unit_approval()', 'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()']),
          (SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text) FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname ~ '^ppg')
