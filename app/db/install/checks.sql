@@ -142,12 +142,16 @@ checks(id, ok, detail) AS (
   FROM schema_spec s
   ---------------------------------------------------------------- T3a: tables (§3.4)
   UNION ALL
-  -- Before B3: the change log, and the migration registry once migration 0001 has run (B2).
+  -- The change log (B1); the migration registry after migration 0001 (B2); Feature 01's tables after 0002 (B3),
+  -- which checks_schema.sql then checks against the table registry (T2).
   SELECT 'T3a.tables',
          (SELECT array_agg(c.oid::regclass::text ORDER BY c.oid::regclass::text) FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname ~ '^ppg' AND c.relkind IN ('r', 'p', 'v', 'm', 'f'))
-           IN (ARRAY['ppg_privileged.ddl_log'], ARRAY['ppg_meta.schema_migrations', 'ppg_privileged.ddl_log']),
+           IN (ARRAY['ppg_privileged.ddl_log'], ARRAY['ppg_meta.schema_migrations', 'ppg_privileged.ddl_log'],
+               ARRAY['ppg.organizations', 'ppg.units', 'ppg_audit.audit_events', 'ppg_identity.memberships',
+                     'ppg_identity.sessions', 'ppg_identity.users', 'ppg_meta.schema_migrations',
+                     'ppg_meta.table_classification', 'ppg_privileged.ddl_log']),
          (SELECT string_agg(c.oid::regclass::text, ', ' ORDER BY c.oid::regclass::text) FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname ~ '^ppg' AND c.relkind IN ('r', 'p', 'v', 'm', 'f'))
@@ -184,7 +188,11 @@ checks(id, ok, detail) AS (
   SELECT 'T3a.functions',
          (SELECT array_agg(p.oid::regprocedure::text ORDER BY p.oid::regprocedure::text) FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace
-          WHERE n.nspname ~ '^ppg') = ARRAY['ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
+          WHERE n.nspname ~ '^ppg')
+           IN (ARRAY['ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
+               -- after migration 0002 (B3); their properties are in checks_schema.sql
+               ARRAY['ppg.organizations_fixed()', 'ppg.units_fixed()', 'ppg_audit.audit_events_append_only()',
+                     'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()']),
          (SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text) FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname ~ '^ppg')
   UNION ALL

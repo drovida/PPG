@@ -167,7 +167,8 @@ function init() {
 }
 
 const pgEnv = () => ({ ...process.env, PGPASSFILE: PGPASS, PGHOST: 'localhost', PGPORT: String(PORT), PGUSER: 'postgres', PGDATABASE: 'postgres' });
-const psql = (sql: string) => run(join(BIN, 'psql.exe'), ['-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', sql], { env: pgEnv() }).stdout.trim();
+const psql = (sql: string, db = 'postgres') =>
+  run(join(BIN, 'psql.exe'), ['-X', '-At', '-v', 'ON_ERROR_STOP=1', '-d', db, '-c', sql], { env: pgEnv() }).stdout.trim();
 
 function start() {
   if (!existsSync(DATA)) stop('Run init first.');
@@ -214,6 +215,10 @@ function setup() {
 
 function verify() {
   const lines = psqlFile('ppg', 'checks.sql').stdout.split(/\r?\n/).filter(Boolean);
+  // After migration 0002 (B3): T2 and the B3 part of T3a, against the table registry.
+  if (psql("SELECT to_regclass('ppg_meta.table_classification') IS NOT NULL", 'ppg') === 't') {
+    lines.push(...psqlFile('ppg', 'checks_schema.sql', ['-1']).stdout.split(/\r?\n/).filter(Boolean));
+  }
   lines.forEach((l) => console.log(l));
   const failed = lines.filter((l) => !l.startsWith('PASS|'));
   if (failed.length || !lines.length) stop(`${failed.length} of ${lines.length} checks failed.`);
