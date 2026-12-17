@@ -17,6 +17,7 @@
   - the open items in its §17 and §19.
 - **Not authorized by this approval:** installation, implementation, migration, a branch, commit, merge or deployment.
 - `OI-017` stays OPEN until the closure rule D-101 is met (`DECISION_LOG.md` §2.26).
+- **Decided after approval (17 Dec 2026):** choice 8 of the build phase extends §8.1's denial table and the grants of `record_denial` with six Feature 01 denials (D-102, `DECISION_LOG.md` §2.29). The text below isn't edited, so read §8.1 together with that entry.
 - The text's relative links were written for the drafts folder, so from here they point to the wrong folder. The files they name are in `04_RESEARCH_AND_AUDITS/`, `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/` or `06_EXECUTION_READINESS/`.
 
 ---

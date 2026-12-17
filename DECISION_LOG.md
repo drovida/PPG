@@ -683,6 +683,58 @@ Codex's reviews of revision 14 left no open Critical or High finding. Its last t
 
 The next unused Decision ID is D-102.
 
+### 2.29 `OI-017`: Feature 01's denials on PostgreSQL, choice 8 of B4 Part 2 (Product Owner, 17 December 2026)
+
+**Question:** B4 Part 2 left choice 8 open. `record_denial` follows ADR-001 §8.1's denial table, so it refuses denials that Feature 01 records (`06_EXECUTION_READINESS/OI-017_BUILD_PLAN_2026-12-16.md`, choice 8).
+- Claude's read-only analysis of 17 Dec 2026 found six such cases, not three, and recommended option C-1: extend `record_denial`.
+- A privacy check the same day refined C-1, so that another Organization's FCP ID is never stored.
+- Both reports were given in chat; they aren't saved as files.
+
+Asked: "Do you approve C-1 with this refinement as your choice 8 decision?"
+
+**Answer:** "Approve refined C-1".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-102 (assigned 17 Dec 2026: "Approve D-102") | 17 Dec 2026 | **Choice 8 of B4 Part 2: option C-1, refined.** `record_denial` is extended so that the six Feature 01 denials that ADR-001 §8.1's table leaves out are recorded on PostgreSQL (list below). As in the existing cases: the actor and Organization come from the database; the database checks each denial before writing it; no typed text is stored | CONFIRMED | Extends §8.1's PROPOSED denial design; the D4 principle (D-055) is unchanged. It decides one open D-055 detail: in case 1 the resource reference is the route (FCP, Organization, operation), without the FCP ID. VALIDATION REQUIRED until T15 and the B6 parity tests pass. Nothing is written or applied yet |
+
+**The six cases:**
+1. **An FCP a member can't see** (`unitOr404`: reading an FCP, or correcting its name, with an ID that is malformed, unknown or another Organization's):
+   - `access.denied`, target type `unit`, **target empty**, the caller's Organization.
+   - Reason `malformed_id` when the app passes no ID (typed text never reaches the database), otherwise `not_found`. An unknown ID and another Organization's FCP are recorded identically. With no ID, the database confirms the actor and Organization, but can't confirm that the ID was malformed.
+   - The FCP ID is passed only so the database can check that the FCP isn't visible in the caller's Organization. It is never stored.
+   - A visible FCP is refused, and nothing is written.
+2. **A member setting the country and code format** (any role, including the Organization admin; never the platform administrator): `permission.denied`, operation `organization.set_country_and_format`, target the Organization.
+3. **A member who isn't the Organization admin correcting an FCP name:** `permission.denied`, operation `unit.correct_name`, as for `unit.create` today.
+4. **A non-member on the country-and-format route:** `access.denied`, operation `organization.set_country_and_format`, as in §8.1's cases C1 to C3. Refused for the platform administrator, who is never refused there.
+5. **A non-member correcting an FCP name:** `access.denied`, operation `units.correct_name`, as in C1 to C3.
+6. **A non-member using an unsupported method on an FCP route:** `access.denied`, operation `units.unsupported_method` (a name Claude proposed), as in C1 to C3.
+
+**What it needs:**
+- A new migration, proposed `0005`; `0004` stays unchanged.
+- One optional FCP ID parameter on `record_denial`.
+- A read grant on FCP IDs in `ppg.units` to `ppg_audit_writer`, with a policy that shows only FCPs of the caller's own Organization, as is already done for Organizations.
+- T15 extended:
+  - each new case;
+  - the refusals;
+  - the cross-Organization checks: no record holds another Organization's FCP ID, name or code, and the writer can't see other Organizations' FCPs;
+  - a failed write.
+- In B6: the Feature 01 tests for these denials run on PostgreSQL. Case 1's empty target is an expected change, listed under T23.
+
+**Still OPEN, not decided here:**
+- flood limits (D5, D-079);
+- retention (`OI-011`);
+- who may read audit records (D-084);
+- the similar question for §8.1's Organization-level cases (an Organization that doesn't exist; a non-member's record that names the caller).
+
+**Not authorized by this decision:**
+- applying the migration to the development instance before you approve its SHA-256 (ADR §8.5.4);
+- starting B6;
+- any change to Feature 01's SQLite code;
+- commit, merge or deployment.
+
+Writing and testing the migration is the next build step; it starts when you say so. The next unused Decision ID is D-103.
+
 ---
 
 ## 3. Supersession record
@@ -853,6 +905,7 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-099 | — | — | — | ADR D13, the rest: the ADR stays in this repository; the document register names its current version and status. | Added 16 Dec 2026 (§2.22) |
 | D-100 | — | — | — | ADR D7: `unit.created` written by a trigger on `ppg.units` (option T); supersedes D-081. | Added 16 Dec 2026 (§2.25) |
 | D-101 | — | — | — | `OI-017` closure rule (M-4): seven conditions, ending with the Product Owner's explicit closure approval. | Added 16 Dec 2026 (§2.26) |
+| D-102 | — | — | — | Choice 8 of B4 Part 2 (option C-1, refined): `record_denial` also records Feature 01's six other denials; another Organization's FCP ID is never stored. | Added 17 Dec 2026 (§2.29) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -973,6 +1026,8 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 16 Dec 2026, after the Product Owner's answer "… you have my all approval": assigned D-100 in §2.25 and recorded correction C5 there; added §2.26 (the closure rule, M-4) as D-101; added the D-081 → D-100 supersession row and the Appendix A rows for D-100 and D-101. D-081's own wording wasn't changed. The next unused ID is D-102.
 - 16 Dec 2026, after the Product Owner's answer "Approve A-6": added §2.27, approval of the final ADR and its location (no Decision ID). No other entry was changed.
 - 16 Dec 2026, after the Product Owner's answer "Approve all three": added §2.28, approvals A-4, A-7 and A-8 (no Decision ID). No other entry was changed.
+- 17 Dec 2026, after the Product Owner's answer "Approve refined C-1": added §2.29 (choice 8 of B4 Part 2), ID pending (proposed D-102). No other entry was changed.
+- 17 Dec 2026, after the Product Owner's answer "Approve D-102": assigned D-102 in §2.29 and added its Appendix A row. ID assignment only. The next unused ID is D-103.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.
