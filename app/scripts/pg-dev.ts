@@ -137,7 +137,8 @@ local    all                         all                                        
 function init() {
   if (!existsSync(BIN)) stop('Run install first.');
   if (existsSync(DATA)) stop(`${DATA} already exists; it is never overwritten.`);
-  if (THROWAWAY && existsSync(ROOT)) stop(`${ROOT} already exists; a throwaway instance needs a new folder.`);
+  // A Tier C run folder (pg-cluster.ts) is new too: it holds only the run.token written right after its creation.
+  if (THROWAWAY && existsSync(ROOT) && readdirSync(ROOT).join() !== 'run.token') stop(`${ROOT} already exists; a throwaway instance needs a new folder.`);
   mkdirSync(SECRETS, { recursive: true });
   lockDown(SECRETS);
   mkdirSync(LOG, { recursive: true });

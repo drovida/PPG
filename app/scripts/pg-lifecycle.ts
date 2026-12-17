@@ -1,0 +1,333 @@
+// The test harness's shared database-lifecycle library (ADR-001 §14.1, D-092). Tier P (pg-test-db.ts: the development
+// instance) and Tier C (pg-cluster.ts: disposable instances) both use it. Each entry module fixes its own profile in code;
+// no configuration file, environment variable or argument can select or relax one. CREATE, DROP and ALTER DATABASE appear
+// only in this file and those two modules (test/harness-interlocks.test.ts checks that), and every function here that
+// issues one checks the caller's profile first. Synthetic data only; nothing here touches app/.data.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import pg from 'pg';
+
+export const DEV_PORT = 55432;
+export const TEMPLATE = 'ppg_test_template';
+export const DEV_HOME = join(homedir(), 'PPG_Dev');
+export const BIN = join(DEV_HOME, 'pgsql', 'bin');
+export const TIERC_ROOT = join(homedir(), 'PPG_TierC'); // fixed here, never from configuration (§14.1, safeguard 1)
+export const EVIDENCE_ROOT = join(homedir(), 'PPG_Dev_Evidence'); // D-090: outside Git, read-only, with a SHA-256 list
+export const APP = resolve(import.meta.dirname, '..');
+export const REPO = resolve(APP, '..');
+export const INSTALL = join(APP, 'db', 'install');
+export const MIGRATIONS = join(APP, 'db', 'migrations');
+const RESERVED = ['ppg', 'postgres', 'template0', 'template1', TEMPLATE];
+const TEST_DB = /^ppg_test_[0-9a-f]{16}$/;
+export const RUN_ID = /^[0-9a-f]{32}$/;
+const SYSTEM32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
+
+export class Refused extends Error {}
+export type Facts = { purpose: string; disposable: string; port: number; serverPort: number; dataDirectory: string; startedAt: Date };
+export type Profile = () => Promise<string | null>;
+export type RunRecord = { runId: string; database: string; oid: number; createdAt?: string };
+
+// ---------------------------------------------------------------- decisions (pure, so every wrong target can be tested)
+const parts = (p: string) => resolve(p).toLowerCase().split(/[\\/]+/).filter(Boolean);
+/** a is strictly inside b, compared by path components (so ...\scratch2 is not inside ...\scratch), ignoring case. */
+export function isInside(a: string, b: string) {
+  const pa = parts(a);
+  const pb = parts(b);
+  return pa.length > pb.length && pb.every((p, i) => pa[i] === p);
+}
+export const sameDir = (a: string, b: string) => parts(a).join('\\') === parts(b).join('\\');
+
+/** Tier P: only the development instance (its marker, its port). null means accepted. */
+export function tierPProblem(f: Facts): string | null {
+  if (f.disposable !== '') return 'the instance carries ppg.disposable_instance';
+  if (f.purpose !== 'development') return 'the instance does not carry ppg.instance_purpose = development';
+  if (f.port !== DEV_PORT || f.serverPort !== DEV_PORT) return `the port is not the development port ${DEV_PORT}`;
+  return null;
+}
+
+/** Tier C and Restore: only the disposable instance this run created and started. */
+export function tierCProblem(f: Facts, run: { dataDir: string; serverStartedAfter: Date }): string | null {
+  if (f.purpose !== '') return 'the instance carries ppg.instance_purpose';
+  if (f.disposable !== 'on') return 'the instance does not carry ppg.disposable_instance = on';
+  if (f.port === DEV_PORT || f.serverPort === DEV_PORT) return 'this is the development port';
+  if (!isInside(run.dataDir, TIERC_ROOT)) return "this run's data directory is not under the Tier C root";
+  if (!sameDir(f.dataDirectory, run.dataDir)) return "the server's data directory is not the one this run created";
+  if (!(f.startedAt > run.serverStartedAfter)) return 'the server was not started by this run';
+  return null;
+}
+
+export function nameProblem(name: string): string | null {
+  if (RESERVED.includes(name)) return `${name} is never a test database`;
+  return TEST_DB.test(name) ? null : `${JSON.stringify(name)} is not ppg_test_ followed by 16 hex digits`;
+}
+
+/** Tier P teardown: the database this run created, unchanged, with its evidence exported and verified. */
+export function dropProblem(rec: RunRecord, seen: { oid: number | null; marker: string | null; evidence: string | null }) {
+  return nameProblem(rec.database)
+    ?? (RUN_ID.test(rec.runId) ? null : 'not a run ID')
+    ?? (seen.oid === null ? `${rec.database} does not exist` : null)
+    ?? (seen.oid !== rec.oid ? `its OID ${seen.oid} is not the OID ${rec.oid} recorded at creation` : null)
+    ?? (seen.marker !== rec.runId ? "its ppg.test_run marker is not this run's ID" : null)
+    ?? (seen.evidence ? `no verified evidence export: ${seen.evidence}` : null);
+}
+
+/** Tier L: only inside the database Tier P provisioned for this run. */
+export function tierLProblem(seen: { database: string; marker: string | null }, runId: string) {
+  if (seen.database === 'ppg') return 'this is the ppg database';
+  return nameProblem(seen.database) ?? (seen.marker === runId ? null : "its ppg.test_run marker is not this run's ID");
+}
+
+/** Evidence is rejected, never trimmed, if it holds a secret (§14.1, run evidence item 6). */
+export function secretProblem(text: string, secrets: string[]) {
+  if (/SCRAM-SHA-256\$/.test(text)) return 'a SCRAM verifier';
+  if (/PASSWORD\s+'/i.test(text)) return 'a password statement';
+  if (secrets.some((s) => s.length >= 8 && text.includes(s))) return 'a password of this run';
+  return null;
+}
+
+// ---------------------------------------------------------------- the instance
+export const passwordIn = (secrets: string) => readFileSync(join(secrets, 'pgpass.conf'), 'utf8').split(/\r?\n/)[0].split(':').at(-1)!;
+export async function connect(port: number, password: string, database: string, user = 'postgres') {
+  const c = new pg.Client({ host: '127.0.0.1', port, user, password, database });
+  await c.connect();
+  return c;
+}
+export async function facts(c: pg.Client): Promise<Facts> {
+  return (await c.query(`SELECT coalesce(current_setting('ppg.instance_purpose', true), '') AS purpose,
+    coalesce(current_setting('ppg.disposable_instance', true), '') AS disposable, current_setting('port')::int AS port,
+    coalesce(inet_server_port(), -1) AS "serverPort", current_setting('data_directory') AS "dataDirectory",
+    pg_postmaster_start_time() AS "startedAt"`)).rows[0];
+}
+async function refuseUnless(profile: Profile) {
+  const p = await profile();
+  if (p) throw new Refused(`wrong instance: ${p}`);
+}
+export const pgEnv = (secrets: string, port: number) =>
+  ({ ...process.env, PGPASSFILE: join(secrets, 'pgpass.conf'), PGHOST: 'localhost', PGPORT: String(port), PGUSER: 'postgres', PGDATABASE: 'postgres' });
+export const psql = (env: NodeJS.ProcessEnv, args: string[]) => spawnSync(join(BIN, 'psql.exe'),
+  ['-X', '-q', '-At', '-w', '-v', 'ON_ERROR_STOP=1', ...args], { env, encoding: 'utf8', windowsHide: true });
+export const lastLine = (s: string) => s.trim().split(/\r?\n/).at(-1) ?? '';
+
+/** The B1 to B4 checks (T1, T2, T3a, T4, T25(7), logging), as pg-dev.ts verify runs them, in database db. */
+export function checkLines(env: NodeJS.ProcessEnv, db: string) {
+  const lines: string[] = [];
+  for (const [file, extra] of [['checks.sql', []], ['checks_schema.sql', ['-1']]] as const) {
+    const r = psql(env, [...extra, '-d', db, '-f', join(INSTALL, file)]);
+    if (r.status !== 0) return [`FAIL|${file}|psql exit ${r.status}: ${lastLine(r.stderr)}`];
+    lines.push(...r.stdout.split(/\r?\n/).filter(Boolean));
+  }
+  return lines;
+}
+
+export const sha256Of = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+export const approvedHashes = () => new Map(readFileSync(join(MIGRATIONS, 'approved.sha256'), 'utf8').split(/\r?\n/)
+  .map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+  .map((l) => { const [hash, name] = l.split(/\s+/); return [name, hash] as const; }));
+
+// ---------------------------------------------------------------- databases (each checks the profile first)
+export async function observe(c: pg.Client, name: string) {
+  const r = (await c.query(`SELECT d.oid::text AS oid, d.datallowconn AS "allowConn",
+      (SELECT substr(x, 14) FROM pg_db_role_setting s, unnest(s.setconfig) x
+       WHERE s.setdatabase = d.oid AND s.setrole = 0 AND starts_with(x, 'ppg.test_run=')) AS marker
+    FROM pg_database d WHERE d.datname = $1::text`, [name])).rows[0];
+  return { oid: r ? Number(r.oid) : null, marker: (r?.marker as string | null) ?? null, allowConn: r?.allowConn as boolean | undefined };
+}
+
+export async function leftovers(c: pg.Client) {
+  return (await c.query(`SELECT d.datname AS name, d.oid::text AS oid, (SELECT string_agg(x, ' ') FROM pg_db_role_setting s,
+      unnest(s.setconfig) x WHERE s.setdatabase = d.oid AND s.setrole = 0) AS settings
+    FROM pg_database d WHERE d.datname LIKE 'ppg\\_test\\_%' AND d.datname <> $1::text ORDER BY 1`, [TEMPLATE])).rows;
+}
+
+/** A test database for this run (§14.1): created, §3.2a re-applied, its run marker set. Returns its OID. */
+export async function createTestDb(c: pg.Client, profile: Profile, name: string, template: string, runId: string) {
+  await refuseUnless(profile);
+  const p = nameProblem(name) ?? (RUN_ID.test(runId) ? null : 'not a run ID')
+    ?? ([TEMPLATE, 'template0'].includes(template) ? null : `${template} is not a template this harness uses`);
+  if (p) throw new Refused(p);
+  await c.query(`CREATE DATABASE ${name} TEMPLATE ${template} OWNER postgres`);
+  // A copy gets the default permissions (PUBLIC may connect and create temporary tables) until §3.2a is applied again.
+  await c.query(`REVOKE ALL ON DATABASE ${name} FROM PUBLIC`);
+  await c.query(`GRANT CONNECT ON DATABASE ${name} TO ppg_app, ppg_migrator, ppg_backup`);
+  await c.query(`ALTER DATABASE ${name} SET ppg.test_run = '${runId}'`);
+  return (await observe(c, name)).oid!;
+}
+
+/** Tier P teardown: drops the database only if dropProblem finds nothing. Never WITH (FORCE). */
+export async function dropTestDb(c: pg.Client, profile: Profile, rec: RunRecord) {
+  await refuseUnless(profile);
+  const seen = await observe(c, rec.database);
+  const p = dropProblem(rec, { ...seen, evidence: verifyEvidence(rec.runId, 'tierp', rec.oid) });
+  if (p) throw new Refused(p);
+  await c.query(`DROP DATABASE ${rec.database}`); // fails if any session remains; the caller reports it
+}
+
+/** Tier P rebuild of ppg_test_template (an explicit command, never part of a normal run). */
+export async function dropTemplate(c: pg.Client, profile: Profile) {
+  await refuseUnless(profile);
+  if ((await observe(c, TEMPLATE)).oid !== null) await c.query(`DROP DATABASE ${TEMPLATE}`);
+}
+export async function createTemplate(c: pg.Client, profile: Profile) {
+  await refuseUnless(profile);
+  await c.query(`CREATE DATABASE ${TEMPLATE} TEMPLATE template0 OWNER postgres`);
+  await c.query(`REVOKE ALL ON DATABASE ${TEMPLATE} FROM PUBLIC`);
+  return (await observe(c, TEMPLATE)).oid!;
+}
+export async function closeTemplate(c: pg.Client, profile: Profile) {
+  await refuseUnless(profile);
+  await c.query(`ALTER DATABASE ${TEMPLATE} ALLOW_CONNECTIONS false`);
+}
+
+/** The T3a lines for a provisioned test database (§14.1, "Database-level settings after provisioning"). */
+export async function databaseChecks(c: pg.Client, name: string, runId: string) {
+  const r = await c.query(`
+    WITH d AS (SELECT * FROM pg_database WHERE datname = $1::text),
+    role AS (SELECT rolname AS name FROM pg_roles WHERE rolname LIKE 'ppg\\_%')
+    SELECT 'T3a.test_database' AS id,
+           d.datdba = 'postgres'::regrole AND NOT d.datistemplate AND d.datallowconn AND d.datacl IS NOT NULL
+           AND NOT EXISTS (SELECT FROM aclexplode(d.datacl) a WHERE a.grantee = 0) AS ok,
+           format('owner %s, template %s, connections allowed %s, access %s', d.datdba::regrole, d.datistemplate,
+                  d.datallowconn, d.datacl) AS detail
+    FROM d
+    UNION ALL
+    SELECT 'T3a.test_database.settings',
+           coalesce((SELECT array_agg(x ORDER BY x) FROM pg_db_role_setting s, unnest(s.setconfig) x
+                     WHERE s.setdatabase = d.oid AND s.setrole = 0), '{}') = ARRAY['ppg.test_run=' || $2::text]
+           AND NOT EXISTS (SELECT FROM pg_db_role_setting s WHERE s.setdatabase = d.oid AND s.setrole <> 0),
+           coalesce((SELECT string_agg(format('%s: %s', s.setrole::regrole, array_to_string(s.setconfig, ', ')), '; ')
+                     FROM pg_db_role_setting s WHERE s.setdatabase = d.oid), 'none')
+    FROM d
+    UNION ALL
+    SELECT 'T3a.test_database.' || r.name,
+           has_database_privilege(r.name, $1::text, 'CONNECT') = (r.name IN ('ppg_app', 'ppg_migrator', 'ppg_backup'))
+           AND NOT has_database_privilege(r.name, $1::text, 'CREATE') AND NOT has_database_privilege(r.name, $1::text, 'TEMPORARY'),
+           format('connect %s, create %s, temporary %s', has_database_privilege(r.name, $1::text, 'CONNECT'),
+                  has_database_privilege(r.name, $1::text, 'CREATE'), has_database_privilege(r.name, $1::text, 'TEMPORARY'))
+    FROM role r
+    ORDER BY 1`, [name, runId]);
+  return r.rows.map((x) => `${x.ok === true ? 'PASS' : 'FAIL'}|${x.id}|${x.detail}`);
+}
+
+// ---------------------------------------------------------------- run evidence (§14.1, D-090)
+const me = () => `${process.env.USERDOMAIN}\\${process.env.USERNAME}`.toLowerCase();
+function aclProblem(dir: string) {
+  const r = spawnSync(join(SYSTEM32, 'icacls.exe'), [dir], { encoding: 'utf8', windowsHide: true });
+  if (r.status !== 0) return 'its access rights could not be read';
+  const aces = r.stdout.replace(dir, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.includes(':('));
+  const others = aces.filter((a) => a.slice(0, a.indexOf(':(')).toLowerCase() !== me());
+  return aces.length && !others.length ? null : `others have access to it: ${others.join(', ') || 'no entries'}`;
+}
+
+/** The evidence folder: outside every test target and every folder that is cleaned automatically; this user only. */
+export function evidenceRootProblem() {
+  const root = EVIDENCE_ROOT;
+  const outside = [tmpdir(), process.env.TEMP, process.env.TMP, TIERC_ROOT, DEV_HOME, REPO, process.env.OneDrive]
+    .filter((x): x is string => !!x);
+  if (outside.some((x) => sameDir(root, x) || isInside(root, x) || isInside(x, root))) return `${root} is inside or around a test or temporary folder`;
+  if (!existsSync(root)) {
+    mkdirSync(root);
+    spawnSync(join(SYSTEM32, 'icacls.exe'), [root, '/inheritance:r', '/grant:r', `${process.env.USERDOMAIN}\\${process.env.USERNAME}:(OI)(CI)F`],
+      { encoding: 'utf8', windowsHide: true });
+  }
+  for (let p = root; dirname(p) !== p; p = dirname(p)) if (lstatSync(p).isSymbolicLink()) return `${p} is a link or junction`;
+  const acl = aclProblem(root);
+  return acl ? `${root}: ${acl}` : null;
+}
+
+function sourceCommit() {
+  const git = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'cmd', 'git.exe');
+  const head = spawnSync(git, ['-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true });
+  const dirty = spawnSync(git, ['-C', REPO, 'status', '--porcelain', '--', 'app'], { encoding: 'utf8', windowsHide: true });
+  if (head.status !== 0) return 'unknown';
+  return `${head.stdout.trim()}${dirty.stdout.trim() ? ' with uncommitted changes in app/' : ''}`;
+}
+
+export type Evidence = {
+  runId: string; tier: 'P' | 'C' | 'Restore'; label: string; database: string; oid: number; started: string;
+  results: string[]; catalog: string[]; logs: string[]; secrets: string[]; extra: Record<string, unknown>;
+};
+
+/** Exports the run's evidence from database e.database (c is connected to it), verifies it and makes it read-only. */
+export async function exportEvidence(c: pg.Client, e: Evidence) {
+  const root = evidenceRootProblem();
+  if (root) throw new Refused(root);
+  const rowCounts: Record<string, number> = {};
+  const tables: Record<string, unknown> = {};
+  let head: { database: string; oid: string; version: string };
+  // One read-only REPEATABLE READ snapshot: every count and every row from the same moment (item 4).
+  await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  try {
+    head = (await c.query(`SELECT current_database() AS database, (SELECT oid::text FROM pg_database
+      WHERE datname = current_database()) AS oid, version()`)).rows[0];
+    if (head.database !== e.database || Number(head.oid) !== e.oid) throw new Refused("connected to another database than the run's");
+    const registry = (await c.query("SELECT to_regclass('ppg_meta.table_classification') IS NOT NULL AS ok")).rows[0].ok
+      ? (await c.query('SELECT relation, class FROM ppg_meta.table_classification ORDER BY relation')).rows : [];
+    for (const { relation, class: cls } of registry as { relation: string; class: string }[]) {
+      if (!/^ppg[a-z_]*\.[a-z][a-z0-9_]*$/.test(relation)) throw new Refused(`unexpected table name ${relation}`);
+      rowCounts[relation] = Number((await c.query(`SELECT count(*) AS n FROM ${relation}`)).rows[0].n);
+      // identity_restricted tables (password and token hashes) only as counts (item 6).
+      if (cls === 'audit_restricted' || cls === 'privileged') {
+        const rows = (await c.query(`SELECT * FROM ${relation} ORDER BY 1`)).rows;
+        if (rows.length !== rowCounts[relation]) throw new Refused(`${relation}: ${rows.length} rows exported, ${rowCounts[relation]} counted`);
+        tables[relation] = rows;
+      }
+    }
+    tables['ppg_audit.denial_counters'] = (await c.query("SELECT to_regclass('ppg_audit.denial_counters') IS NOT NULL AS ok")).rows[0].ok
+      ? (await c.query('SELECT * FROM ppg_audit.denial_counters ORDER BY 1')).rows : 'not built: D-078 and D5 are OPEN';
+  } finally {
+    await c.query('COMMIT');
+  }
+  const prefix = `${e.runId}.${e.label}`;
+  const title = `# PPG run evidence: run ${e.runId}, ${e.label}, tier ${e.tier}, database ${e.database} (OID ${e.oid})\n`;
+  const adr = join(REPO, '03_ARCHITECTURE_DECISIONS', 'ADR-001_DATABASE_AND_TENANT_ISOLATION.md');
+  const files: [string, string][] = [
+    [`${prefix}.metadata.json`, JSON.stringify({
+      runId: e.runId, tier: e.tier, label: e.label, database: e.database, oid: e.oid, version: head.version,
+      sourceCommit: sourceCommit(), adr: `ADR-001 revision 14 (file SHA-256 ${sha256Of(adr)})`,
+      started: e.started, ended: new Date().toISOString(), rowCounts, ...e.extra,
+    }, null, 2)],
+    [`${prefix}.audit_and_ddl_log.json`, JSON.stringify({ runId: e.runId, oid: e.oid, tables }, null, 2)],
+    [`${prefix}.results.txt`, title + e.results.join('\n') + '\n'],
+    [`${prefix}.catalog.txt`, title + e.catalog.join('\n') + '\n'],
+    ...e.logs.map((f) => [`${prefix}.${basename(f)}`, title + readFileSync(f, 'utf8')] as [string, string]),
+  ];
+  for (const [name, text] of files) {
+    const s = secretProblem(text, e.secrets);
+    if (s) throw new Refused(`${name} would hold ${s}; nothing was exported`);
+  }
+  const dir = join(EVIDENCE_ROOT, e.runId);
+  const manifest = join(dir, `${prefix}.manifest.sha256`);
+  if ([manifest, ...files.map(([name]) => join(dir, name))].some((f) => existsSync(f))) {
+    throw new Refused(`this run's ${e.label} evidence is already in ${dir}; evidence is never overwritten`);
+  }
+  if (!existsSync(dir)) mkdirSync(dir);
+  // Never overwrite: 'wx' also fails if a file appeared meanwhile (item 5).
+  for (const [name, text] of files) writeFileSync(join(dir, name), text, { flag: 'wx' });
+  writeFileSync(manifest, files.map(([name]) => `${sha256Of(join(dir, name))}  ${name}\n`).join(''), { flag: 'wx' });
+  const problem = verifyEvidence(e.runId, e.label, e.oid);
+  if (problem) throw new Refused(`the export did not verify: ${problem}`);
+  for (const [name] of files) chmodSync(join(dir, name), 0o444);
+  chmodSync(manifest, 0o444);
+  return dir;
+}
+
+/** null if this run's export for this label and database is complete and unchanged. */
+export function verifyEvidence(runId: string, label: string, oid: number): string | null {
+  if (!RUN_ID.test(runId)) return 'not a run ID';
+  const dir = join(EVIDENCE_ROOT, runId);
+  const manifest = join(dir, `${runId}.${label}.manifest.sha256`);
+  if (!existsSync(manifest)) return 'no evidence export for this run';
+  const lines = readFileSync(manifest, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => l.split('  '));
+  const want = ['metadata.json', 'audit_and_ddl_log.json', 'results.txt', 'catalog.txt'].map((f) => `${runId}.${label}.${f}`);
+  if (!want.every((w) => lines.some(([, name]) => name === w))) return 'the export is incomplete';
+  for (const [hash, name] of lines) {
+    if (!name?.startsWith(`${runId}.${label}.`)) return `the manifest lists a file of another run: ${name}`;
+    if (!existsSync(join(dir, name))) return `${name} is missing`;
+    if (sha256Of(join(dir, name)) !== hash) return `${name} has changed`;
+  }
+  const meta = JSON.parse(readFileSync(join(dir, `${runId}.${label}.metadata.json`), 'utf8'));
+  return meta.runId === runId && meta.oid === oid ? null : 'the export is for another run or database';
+}
