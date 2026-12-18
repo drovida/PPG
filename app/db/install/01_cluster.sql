@@ -32,8 +32,11 @@ CREATE ROLE ppg_backup       LOGIN   INHERIT BYPASSRLS;
 GRANT pg_read_all_data TO ppg_backup WITH INHERIT TRUE;
 -- No role gets a password here. Passwords are set later as SCRAM hashes with logging off (§11).
 
--- §10. The three timeouts are named in the ADR without values; they wait for a decision.
+-- §10. Timeouts: development values, D-103. Defaults for a well-behaved application, not limits (§5.1).
 ALTER ROLE ppg_app SET default_transaction_isolation = 'read committed';
+ALTER ROLE ppg_app SET statement_timeout = '5s';
+ALTER ROLE ppg_app SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE ppg_app SET transaction_timeout = '15s';
 -- §8.3: every statement by the privileged roles is logged, data changes included.
 ALTER ROLE ppg_migrator SET log_statement = 'all';
 ALTER ROLE ppg_backup   SET log_statement = 'all';

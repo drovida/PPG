@@ -9,3 +9,5 @@
 01c6ba54ca3f27a9fc2751af2ddb148a5328fe8cfc1d31fb5c0f1539301d7032  0003_access_foundation.sql
 # 0004: approved 16 Dec 2026, "Accept, approve 0004" (OI-017 build plan, B4 Part 2 result).
 7a5ed0f2108164a1c8471205615a2df77e73beef7564062a501a9f9b05b30ef5  0004_application_functions.sql
+# 0005: approved 17 Dec 2026, "Approve 0005" (OI-017 build plan, "Timeouts and 0005"; D-102).
+adf8266d02bf0cf9da6662bdf2a0576447caa7dd2a82a06b95375ad941056e7b  0005_feature01_denials.sql

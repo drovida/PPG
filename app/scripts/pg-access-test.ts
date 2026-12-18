@@ -309,6 +309,9 @@ try {
   // ---------------------------------------------------------------- T11: revocation and expiry (§5.1)
   result('T11.a.read_committed', await val(app1, 'SHOW transaction_isolation') === 'read committed'
     && await val(app1, 'SHOW default_transaction_isolation') === 'read committed', 'real ppg_app login: READ COMMITTED, also by default');
+  const timeouts: string[] = [];
+  for (const s of ['statement_timeout', 'idle_in_transaction_session_timeout', 'transaction_timeout']) timeouts.push(await val(app1, `SHOW ${s}`));
+  result('T11.timeouts_default', timeouts.join(',') === '5s,10s,15s', `real ppg_app login, D-103 defaults: ${timeouts.join(', ')}`);
 
   await app1.query('BEGIN');
   await setCtx(app1, { token: T.adminA, org: orgA });

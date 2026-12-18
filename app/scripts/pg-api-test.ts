@@ -5,8 +5,9 @@
 //   node scripts/pg-api-test.ts --throwaway <folder> [--again]
 //
 // Run it after pg-access-test.ts on the same new throwaway instance, so 0004 meets 0001 to 0003 as on the development
-// instance. --again reruns the tests where a first run applied 0004. It refuses the development instance. ppg_app gets a
-// password for the run and loses it at the end. Synthetic data only. The committed fixture is deleted at the end; for its
+// instance. --again reruns the tests where a first run applied 0004 (0005 from pg-denial-test.ts may follow). It refuses
+// the development instance. ppg_app gets a password for the run and loses it at the end. Synthetic data only. The
+// committed fixture is deleted at the end; for its
 // audit rows the append-only trigger is switched off inside that one transaction. Every other test is rolled back.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -152,11 +153,14 @@ if (await one("SELECT current_setting('ppg.disposable_instance', true) = 'on' AN
 const registry = await one("SELECT to_regclass('ppg_meta.schema_migrations') IS NOT NULL")
   ? (await c.query('SELECT name, sha256 FROM ppg_meta.schema_migrations ORDER BY name')).rows.map((m) => `${m.sha256}  ${m.name}`).join('\n') : '';
 const expected = (n: number) => MIGRATIONS.slice(0, n).map((f) => `${sha256Of(join(REAL_MIGRATIONS, f))}  ${f}`).join('\n');
-if (AGAIN ? registry !== expected(4) : registry !== expected(3)) {
+if (AGAIN ? registry !== expected(4) && !registry.startsWith(`${expected(4)}\n`) : registry !== expected(3)) {
   stop(AGAIN ? '--again needs migrations 0001 to 0004 applied here, with the hashes of the files in the repository.'
     : 'Run pg-access-test.ts on this new throwaway instance first: 0001 to 0003 exactly, with the hashes of the files in the repository.');
 }
 if (!AGAIN && existsSync(TEST_MIGRATIONS)) stop(`${TEST_MIGRATIONS} already exists; use a new throwaway instance.`);
+// 0005 (D-102) gives record_denial a third, optional value.
+const WITH_0005 = registry.includes('  0005_');
+const RD_SIG = WITH_0005 ? 'ppg_api.record_denial(text,text,uuid)' : 'ppg_api.record_denial(text,text)';
 
 const KEYS = ['pa', 'adminA', 'admin2', 'alice', 'carol', 'pf', 'dave', 'bob', 'erin'];
 const T = Object.fromEntries(KEYS.map((k) => [k, randomBytes(32).toString('hex')]));
@@ -204,7 +208,7 @@ try {
     notPassing.length ? `not passing: ${notPassing.join('; ')}` : `${base.size} lines pass, ${fnLines.length} of them for the ppg_api functions`);
 
   const injections: [string, string][] = [
-    ['T3a.function.ppg_api.record_denial(text,text)', 'ALTER FUNCTION ppg_api.record_denial(text,text) SECURITY INVOKER'],
+    [`T3a.function.${RD_SIG}`, `ALTER FUNCTION ${RD_SIG} SECURITY INVOKER`],
     ['T3a.function.ppg_api.create_organization(text,text,text,text,text)',
       'GRANT EXECUTE ON FUNCTION ppg_api.create_organization(text,text,text,text,text) TO PUBLIC'],
     ['T3a.function.ppg_api.correct_unit_name(uuid,text,text)', 'ALTER FUNCTION ppg_api.correct_unit_name(uuid,text,text) OWNER TO ppg_security'],
@@ -559,7 +563,8 @@ try {
         && ev.length === want.length && want.every((w, i) => is(ev[i], w)) && !JSON.stringify(ev).includes('secret'),
       `${outcomes.join('; ')}; ${ev.length} denials written, each as §8.1's table, none with caller text`);
   });
-  record('T15.feature01_denials', "§8.1 lists units.list, units.read and units.create only. Feature 01 also records three denials it doesn't list: access.denied for an FCP "
+  if (WITH_0005) record('T15.feature01_denials', 'settled by D-102: 0005 is in place, the 16 cases above are unchanged, and pg-denial-test.ts tests the six other denials');
+  else record('T15.feature01_denials', "§8.1 lists units.list, units.read and units.create only. Feature 01 also records three denials it doesn't list: access.denied for an FCP "
     + 'of the caller\'s own Organization (unitOr404), and permission.denied for organization.set_country_and_format and unit.correct_name by a member. '
     + 'record_denial refuses all three, as §8.1 specifies. To settle before B6');
 

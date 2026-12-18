@@ -735,6 +735,20 @@ Asked: "Do you approve C-1 with this refinement as your choice 8 decision?"
 
 Writing and testing the migration is the next build step; it starts when you say so. The next unused Decision ID is D-103.
 
+### 2.30 `OI-017`: `ppg_app`'s timeouts, B1 choice 1 (Product Owner, 17 December 2026)
+
+**Question:** ADR-001 §10 names three timeouts for `ppg_app` without values, so none was set (build plan, B1 choice 1; test history G-11). They are needed before B6. Asked: "Do you approve 5, 10 and 15 seconds as the development timeouts (D-103), including applying them to the development instance?"
+
+**Answer:** "Approve the timeouts".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-103 | 17 Dec 2026 | **`ppg_app`'s development timeouts:** `statement_timeout` 5 s, `idle_in_transaction_session_timeout` 10 s, `transaction_timeout` 15 s, as role defaults set by the superuser part of the installation (`app/db/install/01_cluster.sql`), including on the development instance | CONFIRMED | Defaults for a well-behaved application, not limits: any `ppg_app` session can change them (ADR §5.1; T11 (i) records this). Development values: checked again against the T26 benchmark (B7); pilot values are decided with the host (`OI-124`), as for D-087 |
+
+**Not authorized by this decision:** starting B6; applying `0005`; commit, merge or deployment.
+
+The next unused Decision ID is D-104.
+
 ---
 
 ## 3. Supersession record
@@ -906,6 +920,7 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-100 | — | — | — | ADR D7: `unit.created` written by a trigger on `ppg.units` (option T); supersedes D-081. | Added 16 Dec 2026 (§2.25) |
 | D-101 | — | — | — | `OI-017` closure rule (M-4): seven conditions, ending with the Product Owner's explicit closure approval. | Added 16 Dec 2026 (§2.26) |
 | D-102 | — | — | — | Choice 8 of B4 Part 2 (option C-1, refined): `record_denial` also records Feature 01's six other denials; another Organization's FCP ID is never stored. | Added 17 Dec 2026 (§2.29) |
+| D-103 | — | — | — | `ppg_app`'s development timeouts: 5 s, 10 s and 15 s; defaults, not limits. | Added 17 Dec 2026 (§2.30) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -1028,6 +1043,7 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 16 Dec 2026, after the Product Owner's answer "Approve all three": added §2.28, approvals A-4, A-7 and A-8 (no Decision ID). No other entry was changed.
 - 17 Dec 2026, after the Product Owner's answer "Approve refined C-1": added §2.29 (choice 8 of B4 Part 2), ID pending (proposed D-102). No other entry was changed.
 - 17 Dec 2026, after the Product Owner's answer "Approve D-102": assigned D-102 in §2.29 and added its Appendix A row. ID assignment only. The next unused ID is D-103.
+- 17 Dec 2026, after the Product Owner's answer "Approve the timeouts": added §2.30 (D-103) and its Appendix A row. No other entry was changed. The next unused ID is D-104.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

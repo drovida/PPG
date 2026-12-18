@@ -43,6 +43,7 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 |---|---|---|---|
 | 2026-11-28 | `600602a` | `0EC90255433818AE91684C684F1A09C9FD4310BD20C889C053B457905B4A4910` | Passed: HEAD and tree identical, fsck clean, 29 files. Uploaded to Google Drive by the Product Owner the same day. |
 | 2026-11-29 | `f2ce068` | `2A63D6935C6E5EFB03B561D06011C7873C755262DCA9BD2FFDA05AB0CBFD78E3` | Passed: HEAD and tree identical, fsck clean, 45 Git objects. Uploaded to Google Drive by the Product Owner on 29 November 2026. |
+| 2026-12-17 | `8a566d9` | `DCF347F97BFB2B7D612A7DFD5FAEF95B08C637F93D8837012F6EA465388662DE` | Passed: HEAD, tree and all 5 branch tips identical, fsck clean, 506 Git objects. File `ppg-backup-2026-12-17-8a566d9.7z`, 1,093,522 bytes. Bundle made with `--branches --remotes --tags HEAD` instead of `--all`: `--all` would also have taken a Codex checkpoint ref (`refs/codex/turn-diffs/…`) that holds the two local-only files. Upload by the Product Owner: pending. |
 
 Also on 2026-11-28: a restore test by cloning from GitHub passed (same commit and tree; the 24 source documents match `PPG_Working`).
 

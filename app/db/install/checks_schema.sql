@@ -1,10 +1,11 @@
 -- B3 and B4 checks, read-only: T2 (ADR-001 §4.3, §4.6.5, §12a, §14.2), T4 (§4.2) and the T3a grants and functions
 -- (§3.4, §3.5), for what the migrations create. Run as the superuser in the ppg database once migration 0002 has run.
 -- One PASS or FAIL line per check. One statement, with no transaction of its own, so a test can run it after changing
--- something on purpose. What migrations 0003 and 0004 add is expected only once the registry lists them.
+-- something on purpose. What migrations 0003 to 0005 add is expected only once the registry lists them.
 WITH RECURSIVE
 b4(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0003\_%')),
 b5(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0004\_%')),
+b6(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0005\_%')),
 -- §4.1, §4.6.5: the two guard expressions, as PostgreSQL prints them.
 guard_expr(name, expr) AS (VALUES
   ('tenant_guard', '(organization_id = ( SELECT ppg_auth.current_org() AS current_org))'),
@@ -64,7 +65,9 @@ fn_spec(stage, sig, owner, definer, vol, grantees) AS (VALUES
   (5, 'ppg_api.request_unit_assignment(uuid,uuid,text)', 'ppg_provisioner', true, 'v', ARRAY['ppg_app']),
   (5, 'ppg_api.approve_unit_assignment(uuid,uuid,text)', 'ppg_provisioner', true, 'v', ARRAY['ppg_app']),
   (5, 'ppg_api.remove_unit_assignment(uuid,uuid,text)', 'ppg_provisioner', true, 'v', ARRAY['ppg_app']),
-  (5, 'ppg_api.record_denial(text,text)', 'ppg_audit_writer', true, 'v', ARRAY['ppg_app'])),
+  -- 0005 (D-102) replaces it with a third, optional value.
+  (5, (SELECT CASE WHEN applied THEN 'ppg_api.record_denial(text,text,uuid)' ELSE 'ppg_api.record_denial(text,text)' END FROM b6),
+   'ppg_audit_writer', true, 'v', ARRAY['ppg_app'])),
 -- The triggers. tgtype: row 1, before 2, insert 4, delete 8, update 16.
 trg_spec(stage, tbl, name, fn, tgtype) AS (VALUES
   (3, 'ppg.organizations', 'organizations_fixed', 'ppg.organizations_fixed()', 23),
@@ -100,7 +103,9 @@ pol_spec(line) AS (SELECT format('%s %s %s %s %s', v.tbl, v.name, v.kind, v.cmd,
   ('ppg.units', 'units_prov_correct', 'P', 'w', 'ppg_provisioner'),
   ('ppg.units', 'units_prov_admin_count', 'P', 'r', 'ppg_provisioner'),
   ('ppg_audit.audit_events', 'audit_insert', 'P', 'a', 'ppg_audit_writer')) AS v(tbl, name, kind, cmd, roles)
-  WHERE (SELECT applied FROM b4)),
+  WHERE (SELECT applied FROM b4)
+  UNION ALL
+  SELECT 'ppg.units units_audit_ids P r ppg_audit_writer' WHERE (SELECT applied FROM b6)),
 pol AS (
   SELECT p.oid, p.polrelid, p.polroles, format('%s %s %s %s %s', r.relation, p.polname, CASE WHEN p.polpermissive THEN 'P' ELSE 'R' END,
          p.polcmd, (SELECT string_agg(x::regrole::text, ',' ORDER BY x::regrole::text) FROM unnest(p.polroles) x)) AS line
@@ -134,7 +139,11 @@ grant_spec(line) AS (SELECT format('%s %s %s %s', v.role, v.tbl, v.priv, c.col) 
   ('ppg_audit_writer', 'ppg_audit.audit_events', 'INSERT',
    ARRAY['actor_user_id', 'actor_role', 'organization_id', 'unit_id', 'action', 'target_type', 'target_id', 'details']))
   AS v(role, tbl, priv, cols), unnest(coalesce(v.cols, ARRAY['*'])) AS c(col)
-  WHERE (SELECT applied FROM b4)),
+  WHERE (SELECT applied FROM b4)
+  UNION ALL
+  -- 0005 (D-102): the keys of an FCP, for record_denial's case 1.
+  SELECT format('ppg_audit_writer ppg.units SELECT %s', c.col) FROM unnest(ARRAY['id', 'organization_id']) AS c(col)
+  WHERE (SELECT applied FROM b6)),
 -- Every grant on a PPG table to a role other than its owner. ppg_privileged is checked by checks.sql.
 grant_actual(line) AS (
   SELECT format('%s %s %s *', a.grantee::regrole, r.relation, a.privilege_type)
@@ -359,6 +368,14 @@ checks(id, ok, detail) AS (
                               AND f.prosecdef AND f.proowner = 'ppg_security'::regrole)
                               OR 'ppg_security'::regrole = ANY (p.polroles)))),
                   'no policy reads another table; policy functions are ppg_security''s definer functions only')
+  UNION ALL
+  -- D-102: the audit writer sees the keys of its own Organization's FCPs only. T4.policies doesn't compare expressions.
+  SELECT 'T4.units_audit_ids_scope',
+         EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = 'ppg.units'::regclass AND p.polname = 'units_audit_ids'
+                   AND pg_get_expr(p.polqual, p.polrelid) = (SELECT expr FROM guard_expr WHERE name = 'tenant_guard')),
+         coalesce((SELECT pg_get_expr(p.polqual, p.polrelid) FROM pg_policy p
+                   WHERE p.polrelid = 'ppg.units'::regclass AND p.polname = 'units_audit_ids'), 'missing')
+  WHERE (SELECT applied FROM b6)
   ---------------------------------------------------------------- T3a: grants (§3.4)
   UNION ALL
   SELECT 'T3a.grants',
@@ -372,11 +389,15 @@ checks(id, ok, detail) AS (
          (SELECT applied FROM b4) = (to_regclass('ppg_identity.unit_memberships') IS NOT NULL)
          AND (SELECT applied FROM b4) = EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_auth'::regnamespace)
          AND (SELECT applied FROM b5) = EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_api'::regnamespace)
-         AND ((SELECT applied FROM b4) OR NOT (SELECT applied FROM b5)),
-         format('0003 in the registry %s, unit_memberships %s, functions in ppg_auth %s; 0004 in the registry %s, functions in ppg_api %s',
+         AND ((SELECT applied FROM b4) OR NOT (SELECT applied FROM b5))
+         AND (SELECT applied FROM b6) = (to_regprocedure('ppg_api.record_denial(text,text,uuid)') IS NOT NULL)
+         AND ((SELECT applied FROM b5) OR NOT (SELECT applied FROM b6)),
+         format('0003 in the registry %s, unit_memberships %s, functions in ppg_auth %s; 0004 in the registry %s, functions in ppg_api %s; '
+                || '0005 in the registry %s, record_denial with an FCP ID %s',
                 (SELECT applied FROM b4), to_regclass('ppg_identity.unit_memberships') IS NOT NULL,
                 EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_auth'::regnamespace), (SELECT applied FROM b5),
-                EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_api'::regnamespace))
+                EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_api'::regnamespace), (SELECT applied FROM b6),
+                to_regprocedure('ppg_api.record_denial(text,text,uuid)') IS NOT NULL)
   UNION ALL
   -- §12a, revision 14: only the owner may change an Organization's other columns or delete one.
   SELECT 'T2.organizations_no_other_writes',

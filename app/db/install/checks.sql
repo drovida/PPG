@@ -89,7 +89,8 @@ checks(id, ok, detail) AS (
          (SELECT array_agg(format('%s: %s', s.setrole::regrole, array_to_string(s.setconfig, ', '))
                            ORDER BY s.setrole::regrole::text)
           FROM pg_db_role_setting s WHERE s.setdatabase = 0 AND s.setrole <> 0)
-           = ARRAY['postgres: log_statement=all', 'ppg_app: default_transaction_isolation=read committed',
+           = ARRAY['postgres: log_statement=all',
+                   'ppg_app: default_transaction_isolation=read committed, statement_timeout=5s, idle_in_transaction_session_timeout=10s, transaction_timeout=15s',
                    'ppg_backup: log_statement=all', 'ppg_migrator: log_statement=all'],
          (SELECT string_agg(format('%s: %s', s.setrole::regrole, array_to_string(s.setconfig, ', ')), '; '
                             ORDER BY s.setrole::regrole::text)
@@ -208,6 +209,20 @@ checks(id, ok, detail) AS (
                      'ppg_api.approve_unit_assignment(uuid,uuid,text)', 'ppg_api.correct_unit_name(uuid,text,text)',
                      'ppg_api.create_organization(text,text,text,text,text)', 'ppg_api.list_organizations_for_admin()',
                      'ppg_api.record_denial(text,text)', 'ppg_api.remove_unit_assignment(uuid,uuid,text)',
+                     'ppg_api.request_unit_assignment(uuid,uuid,text)',
+                     'ppg_api.set_organization_country_and_format(uuid,text,text,text,text)',
+                     'ppg_audit.audit_events_append_only()',
+                     'ppg_audit.on_unit_insert()', 'ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)',
+                     'ppg_auth.current_org()', 'ppg_auth.current_org_role()', 'ppg_auth.current_unit()',
+                     'ppg_auth.current_unit_roles()', 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_auth.is_platform_admin_session()',
+                     'ppg_auth.lock_member(uuid,uuid)', 'ppg_auth.may_approve_unit(uuid)', 'ppg_auth.my_memberships()',
+                     'ppg_auth.my_units()', 'ppg_auth.session_user_id()', 'ppg_identity.block_admin_membership()',
+                     'ppg_identity.freeze_unit_approval()', 'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
+               -- after migration 0005 (D-102): record_denial takes a third, optional value
+               ARRAY['ppg.organizations_fixed()', 'ppg.units_fixed()',
+                     'ppg_api.approve_unit_assignment(uuid,uuid,text)', 'ppg_api.correct_unit_name(uuid,text,text)',
+                     'ppg_api.create_organization(text,text,text,text,text)', 'ppg_api.list_organizations_for_admin()',
+                     'ppg_api.record_denial(text,text,uuid)', 'ppg_api.remove_unit_assignment(uuid,uuid,text)',
                      'ppg_api.request_unit_assignment(uuid,uuid,text)',
                      'ppg_api.set_organization_country_and_format(uuid,text,text,text,text)',
                      'ppg_audit.audit_events_append_only()',
