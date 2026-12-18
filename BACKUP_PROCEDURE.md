@@ -46,6 +46,7 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 | 2026-11-29 | `f2ce068` | `2A63D6935C6E5EFB03B561D06011C7873C755262DCA9BD2FFDA05AB0CBFD78E3` | Passed: HEAD and tree identical, fsck clean, 45 Git objects. Uploaded to Google Drive by the Product Owner on 29 November 2026. |
 | 2026-12-17 | `8a566d9` | `DCF347F97BFB2B7D612A7DFD5FAEF95B08C637F93D8837012F6EA465388662DE` | Passed: HEAD, tree and all 5 branch tips identical, fsck clean, 506 Git objects. File `ppg-backup-2026-12-17-8a566d9.7z`, 1,093,522 bytes. Bundle made with `--branches --remotes --tags HEAD` instead of `--all`: `--all` would also have taken a Codex checkpoint ref (`refs/codex/turn-diffs/…`) that holds the two local-only files. Uploaded to Google Drive: confirmed by the Product Owner on 18 December 2026; the Drive copy was not hash-checked. |
 | 2026-12-18 | `69fd1bc` | `583AB36602A2A68D2B0BF961D2734014A071B5A7FA76EB7CBA0BFA43969CF53D` | Passed: HEAD, tree, all 5 branch tips and both remote refs identical, fsck clean, 525 Git objects. Both local-only files, in their own archive, came back byte-identical. Files listed below. Bundle made as on 2026-12-17, without the Codex checkpoint ref. Uploaded to Google Drive: confirmed by the Product Owner on 18 December 2026; the Drive copies were not hash-checked. |
+| 2026-12-18, second backup | `1a3bc9f` | `A1B293DD7365604F4BF00FFA8937531FD78FE8AD18D5DEBA993B43B49878BA78` | Passed: HEAD, tree, all 5 branch tips and both remote refs identical, all 40 commits present, fsck clean, 528 Git objects. The restored working copy was clean, with 166 files, and its `BACKUP_PROCEDURE.md` matched the committed version. Files listed below. Bundle made as on 2026-12-17; the Codex checkpoint was left out on purpose. Uploaded to Google Drive: confirmed by the Product Owner on 18 December 2026; the Drive copies were not hash-checked. |
 
 **Files of the 2026-12-18 backup.** Branch `feature/01-postgresql-move`, commit `69fd1bca325bf3c38642d6a6a5ec609d362d12a6` (`feat(db): add D-102 denial migration and D-103 timeouts`):
 
@@ -57,11 +58,22 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 
 **Google Drive, 2026-12-18:** the Product Owner confirmed that these three files and the 2026-12-17 archive were uploaded to the same Google Drive location as the previous PPG backups. The sizes and SHA-256 values in this record were verified on the local files only.
 
+**Files of the second 2026-12-18 backup.** Branch `feature/01-postgresql-move`, commit `1a3bc9f7dbdd78b9d3ce5ad2213550d553976c81` (`docs(backup): record verified Dec 17–18 backups and safe bundle procedure`):
+
+| File | Holds | Size (bytes) | SHA-256 |
+|---|---|---:|---|
+| `ppg-backup-2026-12-18-1a3bc9f.7z` | The Git bundle, encrypted | 1,108,690 | `A1B293DD7365604F4BF00FFA8937531FD78FE8AD18D5DEBA993B43B49878BA78` |
+| `ppg-backup-2026-12-18-1a3bc9f-MANIFEST.md` | Manifest and restoration guide, not encrypted | 9,152 | `53F42E5FE99247BF91FCABDF10ED0EB4DE3CBD854A120FCF6B9B0C25302954F7` |
+
+The two local-only files were not archived again. They had not changed, so `ppg-local-only-files-2026-12-18.7z`, listed above, still covers them.
+
+**Google Drive, second 2026-12-18 backup:** the Product Owner confirmed that both files were uploaded to the existing PPG backup location on 18 December 2026. Their sizes and SHA-256 values were verified on the local files only.
+
 Also on 2026-11-28: a restore test by cloning from GitHub passed (same commit and tree; the 24 source documents match `PPG_Working`).
 
 > **Gap found on 12 Dec 2026, since closed:** When checked on that date, no repository backup after 29 Nov 2026 was recorded or present in `C:\Users\HP\Projects\ppg-backups`, so the weekly backup was overdue. GitHub then had only `main` at `da2dac4`, and all of Feature 01, commit `a8f9c47` and the uncommitted documents existed **only on this PC**.
 >
-> The backups of 17 and 18 Dec 2026 closed this gap. Both are in that folder and passed the restore test (see the record above). A Git bundle holds commits only, so uncommitted files need a commit or a separate encrypted copy, as was made for the two local-only files on 18 Dec 2026.
+> The backups of 17 and 18 Dec 2026 closed this gap. All three are in that folder and passed the restore test (see the record above). A Git bundle holds commits only, so uncommitted files need a commit or a separate encrypted copy, as was made for the two local-only files on 18 Dec 2026.
 >
 > The folder also holds `ppg-historical-source-archive-2026-12-10.7z` (SHA-256 `9d551e22538a015299ebe03b225cc8bc912cdc0e00f442eeffcb01aaa34e0356`). It contains the historical source documents, not the repository.
 
