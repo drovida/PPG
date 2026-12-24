@@ -47,6 +47,7 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 | 2026-12-17 | `8a566d9` | `DCF347F97BFB2B7D612A7DFD5FAEF95B08C637F93D8837012F6EA465388662DE` | Passed: HEAD, tree and all 5 branch tips identical, fsck clean, 506 Git objects. File `ppg-backup-2026-12-17-8a566d9.7z`, 1,093,522 bytes. Bundle made with `--branches --remotes --tags HEAD` instead of `--all`: `--all` would also have taken a Codex checkpoint ref (`refs/codex/turn-diffs/…`) that holds the two local-only files. Uploaded to Google Drive: confirmed by the Product Owner on 18 December 2026; the Drive copy was not hash-checked. |
 | 2026-12-18 | `69fd1bc` | `583AB36602A2A68D2B0BF961D2734014A071B5A7FA76EB7CBA0BFA43969CF53D` | Passed: HEAD, tree, all 5 branch tips and both remote refs identical, fsck clean, 525 Git objects. Both local-only files, in their own archive, came back byte-identical. Files listed below. Bundle made as on 2026-12-17, without the Codex checkpoint ref. Uploaded to Google Drive: confirmed by the Product Owner on 18 December 2026; the Drive copies were not hash-checked. |
 | 2026-12-18, second backup | `1a3bc9f` | `A1B293DD7365604F4BF00FFA8937531FD78FE8AD18D5DEBA993B43B49878BA78` | Passed: HEAD, tree, all 5 branch tips and both remote refs identical, all 40 commits present, fsck clean, 528 Git objects. The restored working copy was clean, with 166 files, and its `BACKUP_PROCEDURE.md` matched the committed version. Files listed below. Bundle made as on 2026-12-17; the Codex checkpoint was left out on purpose. Uploaded to Google Drive: confirmed by the Product Owner on 18 December 2026; the Drive copies were not hash-checked. |
+| 2026-12-24 | `5427cf0` | `2AC05656481B20D1DB4B72B8ED5AD6ADA4A141B3802554902912093E5F82342C` | Passed: HEAD, tree, all 5 branch tips and both remote refs identical, all 42 commits present, fsck clean, 538 Git objects. The restored working copy was clean, with 167 files identical to the source. The 50 drafts that are not in Git, in their own archive, came back identical to their originals. Files listed below. Bundle made as on 2026-12-17; the Codex checkpoint was left out on purpose. Uploaded to Google Drive: confirmed by the Product Owner on 24 December 2026; the Drive copies were not hash-checked. |
 
 **Files of the 2026-12-18 backup.** Branch `feature/01-postgresql-move`, commit `69fd1bca325bf3c38642d6a6a5ec609d362d12a6` (`feat(db): add D-102 denial migration and D-103 timeouts`):
 
@@ -68,6 +69,20 @@ No USB or external drive was available on 28 Nov 2026, so the separate backup li
 The two local-only files were not archived again. They had not changed, so `ppg-local-only-files-2026-12-18.7z`, listed above, still covers them.
 
 **Google Drive, second 2026-12-18 backup:** the Product Owner confirmed that both files were uploaded to the existing PPG backup location on 18 December 2026. Their sizes and SHA-256 values were verified on the local files only.
+
+**Files of the 2026-12-24 backup.** Branch `feature/01-postgresql-move`, commit `5427cf0295429e18d09ef9850c17d4347ec5eaa2` (`docs(security): close OI-125 and record D-104`):
+
+| File | Holds | Size (bytes) | SHA-256 |
+|---|---|---:|---|
+| `ppg-backup-2026-12-24-5427cf0.7z` | The Git bundle, encrypted | 1,117,394 | `2AC05656481B20D1DB4B72B8ED5AD6ADA4A141B3802554902912093E5F82342C` |
+| `ppg-drafts-not-in-git-2026-12-24.7z` | 50 drafts that are not in Git, encrypted | 400,048 | `5302A1BB42C7232E0E852F5A446AE58B1BA7B2CC295DD0506C8F228C0EF17F76` |
+| `ppg-backup-2026-12-24-5427cf0-MANIFEST.md` | Manifest and restoration guide, not encrypted | 11,113 | `2BFEB03D85C0A5B9983D25588AC5A0DBC6B12D1220A7CAFDE99DE634341F7FB3` |
+
+The 50 drafts are the OI-017 sign-in design of 18 Dec 2026, the 44 files in `04_RESEARCH_AND_AUDITS/REVISION_REVIEWS/`, and five D-056 reports of 22 and 23 Dec 2026, copied from a temporary folder because they are not in the project folder. Being in this backup doesn't approve any of them.
+
+The two local-only files had not changed, so `ppg-local-only-files-2026-12-18.7z`, listed above, still covers them. The `OI-125` evidence on the Product Owner's Desktop is not in this backup, because the Product Owner said not to share or upload it.
+
+**Google Drive, 2026-12-24 backup:** the Product Owner was asked to upload these three files to the same place as the previous PPG backups, and confirmed the upload on 24 December 2026. Their sizes and SHA-256 values were verified on the local files only.
 
 Also on 2026-11-28: a restore test by cloning from GitHub passed (same commit and tree; the 24 source documents match `PPG_Working`).
 
