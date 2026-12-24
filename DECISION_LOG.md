@@ -749,6 +749,24 @@ Writing and testing the migration is the next build step; it starts when you say
 
 The next unused Decision ID is D-104.
 
+### 2.31 `OI-125`: closure of the Kaspersky and Git Bash investigation (Product Owner, 24 December 2026)
+
+**Direction:** "Close OI-125 as: INVESTIGATION CONCLUDED — CAUSE PARTIALLY IDENTIFIED; COMPROMISE NOT CONFIRMED OR RULED OUT. This is an administrative closure of the investigation, not a declaration that the PC is clean or that no compromise occurred." And: "Record the remaining uncertainty as a documented residual risk. Do not present missing evidence as proof of safety."
+
+**This entry:** asked "Do you want me to add the Decision Log entry (as D-104) and the Document Register row?"; answered "Add both entries".
+
+| ID | Date | Decision | Status | Qualifications |
+|---|---|---|---|---|
+| D-104 | 24 Dec 2026 | **`OI-125` is closed** as: INVESTIGATION CONCLUDED — CAUSE PARTIALLY IDENTIFIED; COMPROMISE NOT CONFIRMED OR RULED OUT. The closure is administrative. The remaining uncertainty is recorded as a documented residual risk | CONFIRMED | CONFIRMED covers the closure only. It says nothing about whether the PC was compromised. The residual risk is documented, not removed; the direction doesn't say that it is accepted |
+
+**Reason:** the Product Owner concluded `OI-125` "on the basis of the evidence already reviewed and the limitations documented above" (the limitations listed in the same direction). The final position, the unresolved questions and the residual risk are in the closure report, §2, §5 and §7.
+
+**Impacted documents:** `OPEN_ISSUES.md` §7 (entry `OI-125`), `04_RESEARCH_AND_AUDITS/PPG_OI-125_FINAL_CLOSURE_REPORT_2026-12-24.md` and `DOCUMENT_REGISTER.csv` (a row for that report). The report was written before this entry, so its §10 says that this entry and the row weren't added yet. No earlier decision is superseded.
+
+**Not authorized by this decision:** using Git Bash again (the direction doesn't mention it); commit, merge or deployment.
+
+The next unused Decision ID is D-105.
+
 ---
 
 ## 3. Supersession record
@@ -921,6 +939,7 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 | D-101 | — | — | — | `OI-017` closure rule (M-4): seven conditions, ending with the Product Owner's explicit closure approval. | Added 16 Dec 2026 (§2.26) |
 | D-102 | — | — | — | Choice 8 of B4 Part 2 (option C-1, refined): `record_denial` also records Feature 01's six other denials; another Organization's FCP ID is never stored. | Added 17 Dec 2026 (§2.29) |
 | D-103 | — | — | — | `ppg_app`'s development timeouts: 5 s, 10 s and 15 s; defaults, not limits. | Added 17 Dec 2026 (§2.30) |
+| D-104 | — | — | — | `OI-125` closed: cause partially identified; compromise not confirmed or ruled out. An administrative closure with a documented residual risk. | Added 24 Dec 2026 (§2.31) |
 
 **Historical references to the former root IDs.** These original files cite the 27 Nov numbers and are not edited (A-23). Read them through this table:
 
@@ -1044,6 +1063,7 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 17 Dec 2026, after the Product Owner's answer "Approve refined C-1": added §2.29 (choice 8 of B4 Part 2), ID pending (proposed D-102). No other entry was changed.
 - 17 Dec 2026, after the Product Owner's answer "Approve D-102": assigned D-102 in §2.29 and added its Appendix A row. ID assignment only. The next unused ID is D-103.
 - 17 Dec 2026, after the Product Owner's answer "Approve the timeouts": added §2.30 (D-103) and its Appendix A row. No other entry was changed. The next unused ID is D-104.
+- 24 Dec 2026, after the Product Owner's direction to close `OI-125` and the answer "Add both entries": added §2.31 (D-104) and its Appendix A row. No other entry was changed. The next unused ID is D-105.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.
