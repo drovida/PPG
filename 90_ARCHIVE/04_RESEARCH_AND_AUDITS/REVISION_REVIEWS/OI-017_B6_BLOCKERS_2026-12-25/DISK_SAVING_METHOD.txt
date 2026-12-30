@@ -1,0 +1,6 @@
+RECORD|BL21.today|wal_sync_method as PPG's setup leaves it: open_datasync; can be changed: sighup
+PASS|BL21.open_datasync|in force after a reload: open_datasync; 300 saves, middle value 0.97 ms, slowest of 100 2.6 ms
+PASS|BL21.fdatasync|in force after a reload: fdatasync; 300 saves, middle value 2.91 ms, slowest of 100 6.4 ms
+PASS|BL21.open_datasync|in force after a reload: open_datasync; 300 saves, middle value 0.47 ms, slowest of 100 1.7 ms
+PASS|BL21.fdatasync|in force after a reload: fdatasync; 300 saves, middle value 2.72 ms, slowest of 100 34.0 ms
+# stopped; folder left: C:\Users\HP\PPG_TierC\ppg_disk_5dac37821b9547b592639289988702de

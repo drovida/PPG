@@ -1,5 +1,6 @@
 # Migrations approved to run on the development instance (ADR-001 §8.5.4 item 3). One line each:
 #   <SHA-256 of the file>  <file name>
+#   <SHA-256 of the file>  <file name>  disposable-only     approved for disposable test installations only; refused everywhere else
 # A line is added only after the Product Owner approves that migration. pg-dev.ts migrate refuses any other file.
 # 0001: approved 16 Dec 2026, "Accept, approve 0001" (OI-017 build plan, B2 result).
 671624f4e648dde6072a126efa4e94526a9c560520c79f143af050ec83713963  0001_migration_registry.sql
@@ -11,3 +12,6 @@
 7a5ed0f2108164a1c8471205615a2df77e73beef7564062a501a9f9b05b30ef5  0004_application_functions.sql
 # 0005: approved 17 Dec 2026, "Approve 0005" (OI-017 build plan, "Timeouts and 0005"; D-102).
 adf8266d02bf0cf9da6662bdf2a0576447caa7dd2a82a06b95375ad941056e7b  0005_feature01_denials.sql
+# 0006: authorized 30 Dec 2026 "in disposable test installations containing synthetic data only", NOT for the development or a
+# production database (Decision C on PO-R4-07; M2 implementation report). A changed file needs its new SHA-256 here and in that report.
+9e8a3d58cf9af174b14e775c211e5b2e89e6dd24ba2600a8ad7bba6e8ccd1009  0006_sign_in.sql  disposable-only

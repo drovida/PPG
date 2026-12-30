@@ -1,0 +1,19 @@
+The project's own check on the final code, 27 December 2026, evening
+Totals only: the full output can hold names from the tests that do not belong in a report. TypeScript types are not checked by it.
+
+1. Ended at 20:46: node --disable-warning=ExperimentalWarning scripts/check.ts, exit code 1
+   tests 400, suites 44, pass 399, fail 1, cancelled 0, skipped 0, todo 0
+   The failed test: test/harness-interlocks.test.ts, "only the harness lifecycle modules create, drop or alter a database".
+   Cause: a new test in scripts/pg-limits-test.ts (Claude's own file, SHA-256 588C5E58E367F774...) held the statements CREATE DATABASE and
+   DROP DATABASE. The project allows them only in scripts/pg-lifecycle.ts, pg-test-db.ts and pg-cluster.ts.
+   Correction: that test now uses disposableChange() of scripts/pg-lifecycle.ts, which first proves that the server is a throwaway one.
+   The project's check itself was not changed.
+
+2. Ended at 20:49, after the correction (scripts/pg-limits-test.ts, SHA-256 66B7D1AE633F37FF...): the same command, exit code 0
+   tests 400, suites 44, pass 400, fail 0, cancelled 0, skipped 0, todo 0
+
+3. Ended at 21:01, after one more correction in the same test file (which of two valid stop reasons a test accepts; scripts/pg-limits-test.ts,
+   SHA-256 A0D317865970CD47...): the same command, exit code 0
+   tests 400, suites 44, pass 400, fail 0, cancelled 0, skipped 0, todo 0
+
+Unit tests of the watcher alone: node --test test/pg-watch.test.ts, exit code 0, 15 of 15.

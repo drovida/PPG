@@ -1,0 +1,120 @@
+# built in 25 s: PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit
+# 25 s
+PASS|BL05.hidden_from_ppg_app|24 settings are missing from ppg_app's list, without an error: config_file, data_directory, dynamic_library_path, extension_control_path, external_pid_file, hba_file, ident_file, jit_provider, krb_server_keyfile, log_directory, log_filename, oauth_validator_libraries, output_plugin_libraries, primary_conninfo, session_preload_libraries, shared_preload_libraries, ssl_ciphers, ssl_dh_params_file, ssl_groups, ssl_max_protocol_version, ssl_min_protocol_version, ssl_passphrase_command, ssl_tls13_ciphers, unix_socket_directories
+PASS|BL05.by_name_refused|asked by name, ppg_app gets "permission denied" for 24 of 24
+PASS|BL05.readable_by_ppg_watch|24 of 24 are readable by ppg_watch
+RECORD|BL05.values|config_file=C:/Users/HP/PPG_TierC/ppg_watch_20261227_130605/data/postgresql.conf (default null) [postmaster]; data_directory=C:/Users/HP/PPG_TierC/ppg_watch_20261227_130605/data (default null) [postmaster]; dynamic_library_path=$libdir [superuser]; extension_control_path=$system [superuser]; external_pid_file= (default null) [postmaster]; hba_file=C:/Users/HP/PPG_TierC/ppg_watch_20261227_130605/data/pg_hba.conf (default null) [postmaster]; ident_file=C:/Users/HP/PPG_TierC/ppg_watch_20261227_130605/data/pg_ident.conf (default null) [postmaster]; jit_provider=llvmjit [postmaster]; krb_server_keyfile= [sighup]; log_directory=log [sighup]; log_filename=postgresql-%Y-%m-%d_%H%M%S.log [sighup]; oauth_validator_libraries= [sighup]; output_plugin_libraries=pgoutput, test_decoding [superuser]; primary_conninfo= [sighup]; session_preload_libraries= [superuser]; shared_preload_libraries= [postmaster]; ssl_ciphers=HIGH:MEDIUM:+3DES:!aNULL [sighup]; ssl_dh_params_file= [sighup]; ssl_groups=X25519:prime256v1 [sighup]; ssl_max_protocol_version= [sighup]; ssl_min_protocol_version=TLSv1.2 [sighup]; ssl_passphrase_command= [sighup]; ssl_tls13_ciphers= [sighup]; unix_socket_directories= [postmaster]
+# 26 s
+PASS|PRIV.ppg_watch_refused|refused: tables, sessions, users, audit trail, writing, password hashes, new roles and tables, settings, reload, SET ROLE, files, ending sessions
+PASS|PRIV.no_statement_texts|ppg_watch sees who is connected, not the text of anybody's statements
+PASS|PRIV.ppg_app_unchanged|ppg_app has no new attribute, membership or function
+RECORD|BL18.what_ppg_app_reads|catalogs inside ppg: the same as ppg_watch. For the whole server: pg_db_role_setting ok, pg_auth_members ok, pg_database ok, pg_roles ok, pg_parameter_acl ok, pg_authid 42501, pg_file_settings 42501, pg_hba_file_rules 42501
+# 27 s
+PASS|QUIET.idle|10 looks at an unchanged server
+PASS|QUIET.normal_use|ppg_app on 6 connections, 360 transactions
+PASS|QUIET.upkeep|VACUUM ANALYZE of ppg and a checkpoint
+# 61 s
+PASS|BL05.changed_while_running|each of the 16 is reported by name
+PASS|BL05.no_secret_in_findings|passwords inside a setting are kept as a fingerprint only
+PASS|BL05.waiting_for_a_restart|4 of the 8 are reported before the restart that would apply them
+PASS|BL05.changed_by_a_restart|each of the 8 is reported by name after the restart
+# 74 s
+PASS|BL02.unexpected_name|database|ppg_extra: not an expected database
+PASS|BL02.disguised_as_test_database|database|ppg_test_00000000deadbeef: not an expected database
+PASS|BL02.made_and_dropped_between_two_looks|folder|16695: a database or tablespace folder was made or removed that nobody registered
+PASS|BL02.renamed|database|ppg_extra: not an expected database
+PASS|BL02.deleted_without_the_harness|database|ppg_test_4553dc58b5724e6b: registered, but it isn't on the server
+PASS|BL02.replaced_under_the_same_name|another database under a registered name has another OID
+PASS|BL02.copy_refused_while_watched|copying ppg while the watcher is connected: source database "ppg" is being accessed by other users
+PASS|BL02.copy_of_ppg|made while the watcher was off, noticed when it is back: database|ppg_copy: not an expected database
+PASS|BL02.finding_stays|the finding stays after the database is gone, until a new baseline is approved
+PASS|BL02.finding_survives_a_restart_of_the_watcher|the finding is taken from the record
+# 117 s
+PASS|BL03.everybody_may_connect_to_ppg|database|ppg: is owner postgres, access =c/postgres postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, c...; approved is owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, connections t...
+PASS|BL03.right_on_postgres|database|postgres: is owner postgres, access =Tc/postgres postgres=CTc/postgres ppg_app=C/postgres, template f, connections t, limit -1, tablespace pg_default, login trigger f; approved is owner postgres, access default, template f, connections t, limit -1, tablespace pg_default, login trigger f
+PASS|BL03.right_on_template1|database|template1: is owner postgres, access =c/postgres postgres=CTc/postgres ppg_backup=C/postgres, template t, connections t, limit -1, tablespace pg_default, login trigger f; approved is owner postgres, access =c/postgres postgres=CTc/postgres, template t, connections t, limit -1, tablespace pg_default, login trigger f
+PASS|BL03.membership|membership|ppg_app in ppg_owner, given by postgres: not in the approved baseline: admin f, inherit f, set t
+PASS|BL03.ignores_row_security|role|ppg_app: is superuser f, inherit f, create role f, create db f, login t, replication f, bypass rls t, limit -1, until ; approved is superuser f, inherit f, create role f, create db f, login t, replication f, bypass rls f, limit -1, until 
+PASS|BL03.new_superuser|role|other_admin: not in the approved baseline: superuser t, inherit t, create role f, create db f, login t, replication f, bypass rls f, limit -1, until 
+PASS|BL03.setting_for_every_account|role settings|every account: not in the approved baseline: statement_timeout=1h
+PASS|BL03.setting_in_one_database|database settings|ppg|ppg_app: not in the approved baseline: row_security=off
+PASS|BL03.right_to_change_a_setting|right on a setting|log_statement: not in the approved baseline: postgres=sA/postgres ppg_app=s/postgres
+PASS|BL03.table_right|in ppg|pg_class|ppg_identity.users pg_toast.pg_toast_16457 16457: is owner ppg_owner, access ppg_app=r/ppg_owner ppg_owner=arwdDxtm/ppg_owner ppg_security=r/ppg_owner, db09568a41361d1f8b7eb3bb923ec71f; approved is owner ppg_owner, access ppg_owner=arwdDxtm/ppg_owner ppg_security=r/ppg_owner, 1ccd4c90522f7c956b98d503b83dd82c
+PASS|BL03.schema_right|in ppg|pg_namespace|ppg_identity 16394: is owner ppg_owner, access ppg_app=U/ppg_owner ppg_owner=UC/ppg_owner ppg_provisioner=U/ppg_owner ppg_security=U/ppg_owner, de435d8c966df9205f1db03837d272ab; approved is owner ppg_owner, access ppg_owner=UC/ppg_owner ppg_provisioner=U/ppg_owner ppg_security=U/ppg_owner, 2ffa662044c4d393f364bdd663555cdb
+PASS|BL03.built_in_function_right|in postgres|pg_proc|built in: is dc719fb8c37ada975556d2d70405ee76; approved is 8d7fa05b1751fc7ba05d5633580a78a7
+PASS|BL03.function_in_postgres|in postgres|pg_proc|public.planted() 16708: not in the approved baseline: owner postgres, access default, 96d78565ccf78e4d1d2e3a6094b81c5a
+PASS|BL03.test_database_right|database|ppg_test_e824b59998dce6b5: is owner postgres, access postgres=CTc/postgres ppg_app=Cc/postgres ppg_backup=c/postgres ppg_migrator=c/postgres, template f, connections t, limit -1, table...
+PASS|BL03.owner_of_ppg|database|ppg: is owner ppg_app, access ppg_app=CTc/ppg_app ppg_backup=c/ppg_app ppg_migrator=c/ppg_app ppg_watch=c/ppg_app, template f, connections t, limit -1, tablespace pg...; approved is owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, connections t...
+PASS|BL03.owner_of_a_test_database|database|ppg_test_e185ea3be9f5e9ee: is owner ppg_app, access ppg_app=CTc/ppg_app ppg_backup=c/ppg_app ppg_migrator=c/ppg_app, template f, connections t, limit -1, tablespace pg_default, login t...
+# 130 s
+PASS|BL18.T22_changes|all 22 noticed
+PASS|BL18.formerly_missed|function_body_changed: in ppg|pg_proc|ppg_privileged.deny_truncate() 16424: is owner postgres, access postgres=X/; extension_added: setting|pgcrypto.builtin_crypto_enabled: not in the approved baseline: on; statistics_target: in ppg|pg_attribute|name ppg.units 16543 3: is access ppg_app=ar/ppg_owner ppg_provisioner
+PASS|BL18.T22_alter_system|setting|log_statement: is none; approved is ddl
+PASS|BL18.password_changed|role|ppg_app: reads as approved, but it was written again since (changed and put back, or a new password)
+# 148 s
+PASS|BL04.unauthorized_connection|session|stranger in postgres from 127.0.0.1 (client backend)
+PASS|BL04.replication_connection|session|postgres in ppg from 127.0.0.1 (walsender): a superuser connection; process 34564, since 2026-12-27T11:08:40.041Z
+PASS|BL04.authorized_connection|ppg_app in ppg raises nothing
+PASS|BL04.superuser_in_a_window|expected, and still a reason to stop: maintenance|postgres in ppg from 127.0.0.1 (client backend), window MW-2026-12-25-0, process 42252, since 2026-12-27T11:08:44.365Z
+RECORD|BL04.opened_and_closed_between_two_looks|NOT NOTICED by the watcher
+RECORD|BL04.refused_attempt|NOT NOTICED by the watcher; the server's own log holds the line
+# 163 s
+RECORD|BL06.cause_of_7c|making one test database wrote 1 row into pg_db_role_setting (its mark). A counter for that table can't say which database the row belongs to; the row itself does
+PASS|BL06.no_false_alarm|20 test databases made and 10 dropped during 44 looks: no finding
+PASS|BL06.real_change_while_a_test_database_is_made.row_security|role|ppg_app: is superuser f, inherit f, create role f, create db f, login t, replication f, bypass rls t, limit -1, until ; approved is superuser f, inherit f, create role f, create db f, login t, replication f, bypass rls f, limit -1, until 
+PASS|BL06.real_change_while_a_test_database_is_made.membership|membership|ppg_app in ppg_owner, given by postgres: not in the approved baseline: admin f, inherit f, set t
+PASS|BL06.real_change_while_a_test_database_is_made.database_right|database|ppg: is owner postgres, access =c/postgres postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, c...; approved is owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, connections t...
+PASS|BL06.real_change_while_a_test_database_is_made.setting|role settings|every account: not in the approved baseline: row_security=off
+PASS|BL06.unexpected_beside_expected|database|ppg_extra: not an expected database
+PASS|BL06.unfinished_creation_is_reported|an announced database that never became ready is reported after 60 seconds
+# 241 s
+PASS|BL13.right_to_ignore_row_security|noticed 10 of 10. role|ppg_app: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL13.own_setting_of_an_account|noticed 10 of 10. role settings|ppg_backup: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL13.the_same_inside_a_code_block|noticed 10 of 10. role settings|ppg_app: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL13.right_on_ppg|noticed 10 of 10. database|ppg: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL13.change_log_trigger|noticed 10 of 10. in ppg|pg_event_trigger|ppg_ddl_end 16425: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL13.server_setting|noticed 10 of 10. file|postgresql.auto.conf: reads as approved, but it was written again since (changed and put back, or a new password)
+RECORD|BL13.membership|noticed 0 of 10: the row is removed again, so nothing is left to compare
+RECORD|BL13.new_account|noticed 0 of 10: the row is removed again, so nothing is left to compare
+RECORD|BL13.new_setting_for_every_account|noticed 0 of 10: the row is removed again, so nothing is left to compare
+# 279 s
+PASS|BL14.system_view_falsified|in postgres|pg_rewrite|built in: is b5269fd79f341ab856aac14840154ee2; approved is 81efc35302d5ad8ce7bd5e4b596bbe92
+PASS|BL14.session_function_falsified|in postgres|pg_proc|ppg_watch.sessions() 16682: is owner postgres, access postgres=X/postgres ppg_watch=X/postgres, 542bc830b07060b18f352618b1953977; approved is owner postgres, access postgres=X/postgres ppg_watch=X/postgres, 359cf2a33f2eb646d5c11f4e8f394a65
+PASS|BL14.watcher_loses_its_right|setting|hba_file: can't be read, so it isn't checked
+PASS|BL14.watcher_locked_out|watcher|can't check: role "ppg_watch" is not permitted to log in
+# 290 s
+PASS|BL16.connection_rules_file|file|pg_hba.conf: is ba1ec8be595629f3ad9c02df15eb49e3c7195a8bed061cb638e45a1cc4e546bd; approved is 08c0772890f9beb936043996a12574a459ef1a84559969b346e72e5faa58da08
+PASS|BL17.record_line_changed|record|line 4 doesn't follow from the line before it
+PASS|BL17.record_line_removed|record|line 4 doesn't follow from the line before it
+PASS|BL17.record_end_removed|record|its end is missing or was replaced
+PASS|BL17.state_deleted|record|the last state is missing, so its end and the log cannot be compared
+PASS|BL16.program_file_replaced|program file|lib/pgcrypto.dll: is 78b617b525a808143783282b6cf55548420f3e6bb7d9d88d50e83f1957bed0d8; approved is 43486a14617c717ed2c6f5e7bb8433b6cc548e10e166751afa079f6ed53a27d3
+PASS|BL16.program_file_added|program file|lib/llvmjit.dll: not in the approved baseline: 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881
+PASS|BL03.windows_right_on_a_folder|folder rights|register: is BUILTIN\Administrators:(I)(OI)(CI)(F); BUILTIN\Users:(RX); JAH\CodexSandboxUsers:(I)(OI)(CI)(RX); JAH\HP:(I)(OI)(CI)(F); NT AUTHORITY\SYSTEM:(I)(OI)(CI)(F); approved is BUILTIN\Administrators:(I)(OI)(CI)(F); JAH\CodexSandboxUsers:(I)(OI)(CI)(RX); JAH\HP:(I)(OI)(CI)(F); NT AUTHORITY\SYSTEM:(I)(OI)(CI)(F)
+PASS|BL01.silent_watcher_means_stop|an answer older than 15 seconds gives no clearance
+PASS|BL01.current_watcher_gives_clearance|a current, clean answer does
+# 326 s
+PASS|BL19.server_stopped|watcher|can't check: connect ECONNREFUSED 127.0.0.1:55433
+PASS|BL19.normal_restart_is_quiet|clear again after a normal stop and start
+PASS|BL19.change_put_back_before_crash_1|role|ppg_app: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL19.change_put_back_before_crash_2|role|ppg_app: reads as approved, but it was written again since (changed and put back, or a new password)
+PASS|BL19.crash_without_a_change_is_quiet|no finding. PPG has to treat a crash as a stop by itself (B6); the watcher only says that nothing was changed
+PASS|BL17.log_changed_while_the_server_is_down|log|an already recorded part of the server's log was changed
+PASS|BL17.log_shortened|log|the server's log is shorter than before (1421707 of 1421907 bytes)
+RECORD|BL17.damaged_before_the_first_look|NOT NOTICED by design: a line that is changed or left out before the watcher has seen it leaves nothing to compare
+# 368 s
+PASS|BL06.all_109_databases_quiet|109 registered copies of the template made during 29 looks: no finding
+RECORD|BL28.time_and_size|109 fresh databases in 128.9 s (middle value 1015 ms while the watcher looks without rest, 1135 ms with a look every 5 s; longest 2315 ms), about 927 MB on disk; one look takes 1090 ms (longest 2600 ms) with the server under that load
+PASS|BL06.one_unexpected_among_109|database|ppg_extra: not an expected database
+PASS|BL06.made_and_dropped_beside_109|folder|17198: a database or tablespace folder was made or removed that nobody registered
+PASS|BL06.made_and_dropped_among_new_ones|6 registered databases were made, and between them one that nobody registered came and went: folder|17203: a database or tablespace folder was made or removed that nobody registered
+PASS|BL06.the_helper_is_ended|watcher|the database folders aren't watched any more
+PASS|BL06.a_dropped_message_is_an_alarm|Windows is made to drop messages on purpose: watcher|messages about flood were lost, after 1365 ms
+RECORD|BL28.drop_time|109 databases dropped in 41.0 s
+PASS|BL06.quiet_after_dropping_all|no finding
+PASS|QUIET.end|10 looks at the end
+RECORD|COST.one_look|middle value 1354 ms on an idle server; baseline of 1588 lines
+RECORD|ROLLBACK.verify_with_the_account|verify objects to: T1.no_other_roles, T3a.pg_hba. Its lists would have to change with the ADR if the account is approved
+PASS|ROLLBACK.complete|account, function, rights and pg_hba lines removed; every one of the original checks passes again
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_watch_20261227_130605; 847 s
+# 90 PASS, 13 RECORD

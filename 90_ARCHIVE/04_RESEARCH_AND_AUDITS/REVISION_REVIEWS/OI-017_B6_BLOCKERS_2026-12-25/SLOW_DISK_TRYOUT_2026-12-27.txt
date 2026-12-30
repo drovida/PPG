@@ -1,0 +1,71 @@
+# Slow disk: two try-outs on a disposable server, 27 December 2026, about 18:36 to 18:39
+#
+# Installation: C:\Users\HP\PPG_TierC\play-2026-12-27a (disposable, port 55433), PostgreSQL 18.7. Only the server: no PPG stand-in and no watcher ran.
+# Another program (the script itself) opens the file into which PostgreSQL has to write its next saves, for itself alone, as a virus scanner or
+# a backup program might. Then 6 connections send COMMIT at the same moment.
+# Note for whoever looks at the Windows error list: the crash of postgres.exe on 27 December 2026 at 18:38 is the second try-out.
+
+## 1. The file is free again after 1.5 seconds
+now 000000010000000000000007 next 000000010000000000000008 files 7
+waiting after 1.5 s null/null, LWLock/WALWrite, LWLock/WALWrite, LWLock/WALWrite, LWLock/WALWrite, LWLock/WALWrite
+visible 0
+saved after 1596, 1609, 1610, 1610, 1610, 1609 ms
+visible 6
+
+## 2. The file stays held until PostgreSQL gives up
+start 0
+could not open file "pg_wal/00000001000000000000000F": Permission denied after 32279 ms / read ECONNRESET after 51598 ms / read ECONNRESET after 51596 ms / read ECONNRESET after 51596 ms / read ECONNRESET after 51594 ms / read ECONNRESET after 51592 ms
+the server answers again 52701 ms after the COMMITs; rows kept: 0 of 6
+  exit 0
+stop 0
+
+## The server's log during the second try-out
+2026-12-27 18:37:25.234 SAST [42384] @ LOG:  database system is ready to accept connections
+2026-12-27 18:37:28.339 SAST [30704] @ LOG:  checkpoint complete: wrote 22 buffers (0.1%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 6 recycled; write=0.009 s, sync=0.057 s, total=0.208 s; sync files=22, longest=0.004 s, average=0.003 s; distance=98275 kB, estimate=98275 kB; lsn=0/E000080, redo lsn=0/E000028
+2026-12-27 18:37:34.509 SAST [31860] postgres@ppg LOG:  could not open file "pg_wal/00000001000000000000000F": sharing violation
+2026-12-27 18:38:01.390 SAST [31860] postgres@ppg PANIC:  could not open file "pg_wal/00000001000000000000000F": Permission denied
+2026-12-27 18:38:20.691 SAST [42384] @ LOG:  client backend (PID 31860) was terminated by exception 0xC0000409
+2026-12-27 18:38:20.691 SAST [42384] @ LOG:  terminating any other active server processes
+2026-12-27 18:38:20.726 SAST [42384] @ LOG:  all server processes terminated; reinitializing
+2026-12-27 18:38:21.436 SAST [7800] @ LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-27 18:38:21.450 SAST [7800] @ LOG:  redo starts at 0/E000028
+2026-12-27 18:38:21.454 SAST [7800] @ LOG:  redo done at 0/E004648 system usage: CPU: user: 0.00 s, system: 0.01 s, elapsed: 0.00 s
+2026-12-27 18:38:21.528 SAST [31580] @ LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 1 removed, 0 recycled; write=0.006 s, sync=0.018 s, total=0.065 s; sync files=6, longest=0.004 s, average=0.003 s; distance=16384 kB, estimate=16384 kB; lsn=0/F000028, redo lsn=0/F000028
+2026-12-27 18:38:21.551 SAST [42384] @ LOG:  database system is ready to accept connections
+2026-12-27 18:38:22.141 SAST [31580] @ LOG:  checkpoint complete: wrote 8 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.004 s, sync=0.021 s, total=0.046 s; sync files=9, longest=0.003 s, average=0.003 s; distance=30 kB, estimate=14748 kB; lsn=0/F007BB8, redo lsn=0/F007BB8
+
+## The script of the second try-out (the first one is the same with 1.5 seconds)
+// Try-out on the disposable instance: the file that PostgreSQL needs next is held for longer than the 30 seconds after which it gives up.
+import { closeSync, constants, openSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { createRequire } from 'node:module';
+const pg = createRequire('C:/Users/HP/Projects/partnership-procurement-governance/app/package.json')('pg');
+const ROOT = 'C:/Users/HP/PPG_TierC/play-2026-12-27a';
+const pw = (await import('file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-lifecycle.ts')).passwordIn(join(ROOT, 'secrets'));
+const open = async () => { const c = new pg.Client({ host: '127.0.0.1', port: 55433, user: 'postgres', password: pw, database: 'ppg', connectionTimeoutMillis: 5000 }); c.on('error', () => {}); await c.connect(); return c; };
+const c = await open();
+await c.query('CREATE SCHEMA IF NOT EXISTS held; CREATE TABLE IF NOT EXISTS held.rows (n int)');
+for (let i = 0; i < 6; i++) await c.query("SELECT pg_logical_emit_message(false, 'test', 'x'), pg_switch_wal()");
+await c.query('CHECKPOINT');
+const WAL = join(ROOT, 'data', 'pg_wal');
+const savers = await Promise.all(Array.from({ length: 6 }, open));
+for (const s of savers) { await s.query('BEGIN'); await s.query('INSERT INTO held.rows VALUES (1)'); }
+const now = (await c.query('SELECT pg_walfile_name(pg_current_wal_insert_lsn()) AS f')).rows[0].f;
+const files = readdirSync(WAL).filter((f) => /^[0-9A-F]{24}$/.test(f)).sort();
+const f = openSync(join(WAL, files[files.indexOf(now) + 1]), constants.O_RDWR | 0x10000000);
+await c.query('SELECT pg_switch_wal()');
+const from = performance.now();
+const how = await Promise.all(savers.map((s) => s.query('COMMIT').then(() => 'saved', (e) => e.message).then((x) => `${x} after ${Math.round(performance.now() - from)} ms`)));
+console.log(how.join(' / '));
+closeSync(f);
+for (let i = 0; i < 40; i++) {
+  await sleep(250);
+  const a = await open().catch(() => null);
+  if (!a) continue;
+  console.log(`the server answers again ${Math.round(performance.now() - from)} ms after the COMMITs; rows kept: ${(await a.query('SELECT count(*)::int AS n FROM held.rows')).rows[0].n} of 6`);
+  await a.query('DROP SCHEMA held CASCADE');
+  await a.end();
+  break;
+}
+process.exit(0);

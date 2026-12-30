@@ -132,7 +132,7 @@ describe('correcting an FCP name', () => {
 
   it('does not change the name when the audit record cannot be saved', async () => {
     const before = units();
-    s.t.db.exec("CREATE TRIGGER test_break BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;");
+    s.t.breakOn('audit_events', 'INSERT');
     assert.equal((await correct(s.token.alice, { name: 'Test FCP Beta', reason: REASON })).status, 500);
     assert.deepEqual(units(), before);
   });

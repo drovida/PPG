@@ -1,11 +1,12 @@
 -- B3 and B4 checks, read-only: T2 (ADR-001 §4.3, §4.6.5, §12a, §14.2), T4 (§4.2) and the T3a grants and functions
 -- (§3.4, §3.5), for what the migrations create. Run as the superuser in the ppg database once migration 0002 has run.
 -- One PASS or FAIL line per check. One statement, with no transaction of its own, so a test can run it after changing
--- something on purpose. What migrations 0003 to 0005 add is expected only once the registry lists them.
+-- something on purpose. What migrations 0003 to 0006 add is expected only once the registry lists them.
 WITH RECURSIVE
 b4(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0003\_%')),
 b5(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0004\_%')),
 b6(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0005\_%')),
+b7(applied) AS (SELECT EXISTS (SELECT FROM ppg_meta.schema_migrations WHERE name LIKE '0006\_%')),
 -- §4.1, §4.6.5: the two guard expressions, as PostgreSQL prints them.
 guard_expr(name, expr) AS (VALUES
   ('tenant_guard', '(organization_id = ( SELECT ppg_auth.current_org() AS current_org))'),
@@ -38,7 +39,7 @@ reach(src, target) AS (
   SELECT fk.conrelid, fk.confrelid FROM fk JOIN reg t ON t.oid = fk.confrelid WHERE t.class IN ('tenant_root', 'tenant')
   UNION
   SELECT fk.conrelid, reach.target FROM fk JOIN reach ON reach.src = fk.confrelid),
--- §3.5: the functions of migrations 0002 (stage 3), 0003 (stage 4) and 0004 (stage 5). vol: s = STABLE, v = VOLATILE.
+-- §3.5: the functions of migrations 0002 (stage 3), 0003 (stage 4), 0004 (stage 5) and 0006 (stage 6). vol: s = STABLE, v = VOLATILE.
 fn_spec(stage, sig, owner, definer, vol, grantees) AS (VALUES
   (3, 'ppg.units_fixed()', 'ppg_security', true, 'v', ARRAY['ppg_owner']),
   (3, 'ppg.organizations_fixed()', 'ppg_security', true, 'v', ARRAY['ppg_owner']),
@@ -67,7 +68,20 @@ fn_spec(stage, sig, owner, definer, vol, grantees) AS (VALUES
   (5, 'ppg_api.remove_unit_assignment(uuid,uuid,text)', 'ppg_provisioner', true, 'v', ARRAY['ppg_app']),
   -- 0005 (D-102) replaces it with a third, optional value.
   (5, (SELECT CASE WHEN applied THEN 'ppg_api.record_denial(text,text,uuid)' ELSE 'ppg_api.record_denial(text,text)' END FROM b6),
-   'ppg_audit_writer', true, 'v', ARRAY['ppg_app'])),
+   'ppg_audit_writer', true, 'v', ARRAY['ppg_app']),
+  -- 0006: ppg_login has exactly these six (PO-R4-08). create_user belongs to nobody between change windows (§8.5.3).
+  (6, 'ppg_api.login_lookup(text)', 'ppg_security', true, 's', ARRAY['ppg_login']),
+  (6, 'ppg_api.login_succeed(uuid,integer)', 'ppg_security', true, 'v', ARRAY['ppg_login']),
+  (6, 'ppg_api.login_fail(uuid)', 'ppg_security', true, 'v', ARRAY['ppg_login']),
+  (6, 'ppg_api.purge_expired_sessions()', 'ppg_security', true, 'v', ARRAY['ppg_login']),
+  (6, 'ppg_api.end_session()', 'ppg_security', true, 'v', ARRAY['ppg_login']),
+  (6, 'ppg_api.sessions_exist()', 'ppg_security', true, 's', ARRAY['ppg_login']),
+  (6, 'ppg_api.current_user_profile()', 'ppg_security', true, 's', ARRAY['ppg_app']),
+  (6, 'ppg_api.logout()', 'ppg_security', true, 'v', ARRAY['ppg_app']),
+  (6, 'ppg_api.revoke_session()', 'ppg_security', true, 'v', ARRAY['ppg_app']),
+  (6, 'ppg_api.remove_unit_assignment_fallback(uuid,uuid,text)', 'ppg_provisioner', true, 'v', ARRAY['ppg_app']),
+  (6, 'ppg_audit.write_failure(text,uuid,uuid,uuid,text)', 'ppg_audit_writer', true, 'v', ARRAY['ppg_provisioner', 'ppg_security']),
+  (6, 'ppg_admin.create_user(text,text,text,boolean)', 'ppg_security', true, 'v', '{}')),
 -- The triggers. tgtype: row 1, before 2, insert 4, delete 8, update 16.
 trg_spec(stage, tbl, name, fn, tgtype) AS (VALUES
   (3, 'ppg.organizations', 'organizations_fixed', 'ppg.organizations_fixed()', 23),
@@ -75,7 +89,8 @@ trg_spec(stage, tbl, name, fn, tgtype) AS (VALUES
   (3, 'ppg_audit.audit_events', 'audit_events_append_only', 'ppg_audit.audit_events_append_only()', 27),
   (4, 'ppg_identity.unit_memberships', 'freeze_unit_approval', 'ppg_identity.freeze_unit_approval()', 19),
   (4, 'ppg_identity.memberships', 'block_admin_membership', 'ppg_identity.block_admin_membership()', 23),
-  (4, 'ppg.units', 'on_unit_insert', 'ppg_audit.on_unit_insert()', 5)),
+  (4, 'ppg.units', 'on_unit_insert', 'ppg_audit.on_unit_insert()', 5),
+  (6, 'ppg_audit.audit_failures', 'audit_failures_append_only', 'ppg_audit.audit_events_append_only()', 27)),
 -- §4.2, all from migration 0003. kind: P permissive, R restrictive. cmd: r select, a insert, w update, d delete, * all.
 pol_spec(line) AS (SELECT format('%s %s %s %s %s', v.tbl, v.name, v.kind, v.cmd, v.roles) FROM (VALUES
   ('ppg_identity.users', 'users_sec_read', 'P', 'r', 'ppg_security'),
@@ -105,7 +120,9 @@ pol_spec(line) AS (SELECT format('%s %s %s %s %s', v.tbl, v.name, v.kind, v.cmd,
   ('ppg_audit.audit_events', 'audit_insert', 'P', 'a', 'ppg_audit_writer')) AS v(tbl, name, kind, cmd, roles)
   WHERE (SELECT applied FROM b4)
   UNION ALL
-  SELECT 'ppg.units units_audit_ids P r ppg_audit_writer' WHERE (SELECT applied FROM b6)),
+  SELECT 'ppg.units units_audit_ids P r ppg_audit_writer' WHERE (SELECT applied FROM b6)
+  UNION ALL
+  SELECT 'ppg_audit.audit_failures audit_failures_insert P a ppg_audit_writer' WHERE (SELECT applied FROM b7)),
 pol AS (
   SELECT p.oid, p.polrelid, p.polroles, format('%s %s %s %s %s', r.relation, p.polname, CASE WHEN p.polpermissive THEN 'P' ELSE 'R' END,
          p.polcmd, (SELECT string_agg(x::regrole::text, ',' ORDER BY x::regrole::text) FROM unnest(p.polroles) x)) AS line
@@ -143,7 +160,14 @@ grant_spec(line) AS (SELECT format('%s %s %s %s', v.role, v.tbl, v.priv, c.col) 
   UNION ALL
   -- 0005 (D-102): the keys of an FCP, for record_denial's case 1.
   SELECT format('ppg_audit_writer ppg.units SELECT %s', c.col) FROM unnest(ARRAY['id', 'organization_id']) AS c(col)
-  WHERE (SELECT applied FROM b6)),
+  WHERE (SELECT applied FROM b6)
+  UNION ALL
+  -- 0006: the failure rows, and their backup (D-083).
+  SELECT format('ppg_audit_writer ppg_audit.audit_failures INSERT %s', c.col)
+  FROM unnest(ARRAY['id', 'action', 'actor_user_id', 'organization_id', 'unit_id', 'target_user_id', 'target_role']) AS c(col)
+  WHERE (SELECT applied FROM b7)
+  UNION ALL
+  SELECT 'ppg_backup ppg_audit.audit_failures SELECT *' WHERE (SELECT applied FROM b7)),
 -- Every grant on a PPG table to a role other than its owner. ppg_privileged is checked by checks.sql.
 grant_actual(line) AS (
   SELECT format('%s %s %s *', a.grantee::regrole, r.relation, a.privilege_type)
@@ -274,7 +298,7 @@ checks(id, ok, detail) AS (
          EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid = to_regclass(s.tbl) AND t.tgname = s.name AND t.tgtype = s.tgtype
                    AND t.tgenabled IN ('O', 'A') AND t.tgfoid = to_regprocedure(s.fn) AND cardinality(t.tgattr::int2[]) = 0),
          format('on %s, function %s', s.tbl, s.fn)
-  FROM trg_spec s WHERE s.stage = 3 OR (SELECT applied FROM b4)
+  FROM trg_spec s WHERE s.stage = 3 OR (s.stage = 4 AND (SELECT applied FROM b4)) OR (s.stage = 6 AND (SELECT applied FROM b7))
   ---------------------------------------------------------------- T2: the guards (§4.1, §4.6.5)
   UNION ALL
   SELECT 'T2.' || e.name,
@@ -391,13 +415,16 @@ checks(id, ok, detail) AS (
          AND (SELECT applied FROM b5) = EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_api'::regnamespace)
          AND ((SELECT applied FROM b4) OR NOT (SELECT applied FROM b5))
          AND (SELECT applied FROM b6) = (to_regprocedure('ppg_api.record_denial(text,text,uuid)') IS NOT NULL)
-         AND ((SELECT applied FROM b5) OR NOT (SELECT applied FROM b6)),
+         AND ((SELECT applied FROM b5) OR NOT (SELECT applied FROM b6))
+         AND (SELECT applied FROM b7) = (to_regprocedure('ppg_api.logout()') IS NOT NULL)
+         AND ((SELECT applied FROM b6) OR NOT (SELECT applied FROM b7)),
          format('0003 in the registry %s, unit_memberships %s, functions in ppg_auth %s; 0004 in the registry %s, functions in ppg_api %s; '
-                || '0005 in the registry %s, record_denial with an FCP ID %s',
+                || '0005 in the registry %s, record_denial with an FCP ID %s; 0006 in the registry %s, logout %s',
                 (SELECT applied FROM b4), to_regclass('ppg_identity.unit_memberships') IS NOT NULL,
                 EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_auth'::regnamespace), (SELECT applied FROM b5),
                 EXISTS (SELECT FROM pg_proc WHERE pronamespace = 'ppg_api'::regnamespace), (SELECT applied FROM b6),
-                to_regprocedure('ppg_api.record_denial(text,text,uuid)') IS NOT NULL)
+                to_regprocedure('ppg_api.record_denial(text,text,uuid)') IS NOT NULL,
+                (SELECT applied FROM b7), to_regprocedure('ppg_api.logout()') IS NOT NULL)
   UNION ALL
   -- §12a, revision 14: only the owner may change an Organization's other columns or delete one.
   SELECT 'T2.organizations_no_other_writes',
@@ -409,7 +436,7 @@ checks(id, ok, detail) AS (
          AND NOT EXISTS (SELECT FROM pg_roles r WHERE NOT r.rolsuper AND r.oid <> 'ppg_owner'::regrole AND r.rolname !~ '^pg_'
                            AND has_table_privilege(r.oid, 'ppg.organizations'::regclass, 'DELETE')),
          'no role but the owner can update other columns or delete'
-  ---------------------------------------------------------------- T3a: the functions of migrations 0002 to 0004 (§3.5, §7.3)
+  ---------------------------------------------------------------- T3a: the functions of migrations 0002 to 0006 (§3.5, §7.3)
   UNION ALL
   SELECT 'T3a.function.' || s.sig,
          p.oid IS NOT NULL AND p.proowner::regrole::text = s.owner AND p.prosecdef = s.definer AND p.provolatile = s.vol
@@ -419,5 +446,6 @@ checks(id, ok, detail) AS (
          format('owner %s, definer %s, volatility %s, access %s', p.proowner::regrole, p.prosecdef, p.provolatile, p.proacl)
   FROM fn_spec s LEFT JOIN pg_proc p ON p.oid = to_regprocedure(s.sig)
   WHERE s.stage = 3 OR (s.stage = 4 AND (SELECT applied FROM b4)) OR (s.stage = 5 AND (SELECT applied FROM b5))
+    OR (s.stage = 6 AND (SELECT applied FROM b7))
 )
 SELECT CASE WHEN ok IS TRUE THEN 'PASS' ELSE 'FAIL' END || '|' || id || '|' || coalesce(detail, '') FROM checks ORDER BY id;

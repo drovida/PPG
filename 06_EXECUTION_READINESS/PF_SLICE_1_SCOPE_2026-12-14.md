@@ -167,4 +167,6 @@ Still open and **not needed** for slice 1: the PF's exact authority (`OI-027`), 
 
 Use by **real** people also needs the written authorization (`OI-004`) and the data-protection review (`OI-034`).
 
+> **State on 30 Dec 2026:** all four conditions are still open. For condition 1, the database half is built, with the functions for asking, approving and removing an assignment (migrations `0003` to `0005`), but PPG isn't connected to it (B6 is BLOCKED). This scope is still not approved. The remediation package that this scope came from is archived.
+
 **Main risks:** an administrator asks access for an account they control, which only the PF can notice; a PF approves without looking; an FCP has no PF and work stops. Slice 1 shows the facts needed to notice each one. It cannot prevent all of them.

@@ -102,6 +102,11 @@ Create a secure, maintainable, multi-tenant procurement governance platform that
 > - **Hosting, storage and authentication providers** (the "Database platform" row above) are now `OI-124` (D-074). None is selected.
 > - `OI-017` stays OPEN. The design is ADR revision 12 (with D-075 to D-096), a draft that is not approved. This is still not final architecture adoption.
 
+> **Note (30 Dec 2026), replacing the last point above and the "candidate" status of the database:**
+> - **The database architecture is approved:** PostgreSQL 18, one shared schema, forced row-level security (`03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md`, 16 Dec 2026, A-6). Driver: `pg` 8.23.1 (A-4).
+> - **Built and tested in the database:** migrations `0001` to `0005`, the access rules and the FCP boundary. **PPG itself still runs on SQLite.** Connecting it is build step B6, which is BLOCKED.
+> - **Not selected:** hosting, storage and authentication providers (`OI-124`), web framework, background jobs. `OI-017` stays OPEN.
+
 ## 5. Tenant and policy model
 
 Each organization is a tenant. Organization-owned records must carry tenant scope and be protected at all layers.
@@ -123,7 +128,7 @@ A tenant policy profile should be versioned and include:
 
 > **v0.3 note (28 Nov 2026):** The list above is the content of a policy profile, not approved values. Profile items and activation rules: `BR-ORG-02`, `BR-ORG-08`, `BR-ORG-09`. Whether each FCP is its own tenant is OPEN (`BR-ORG-05`, `OI-030`). The Compassion/FCP settings are one profile and never universal defaults (A-13).
 >
-> **Note (12 Dec 2026), replacing "Whether each FCP is its own tenant is OPEN":** the Organization is the tenant, and several FCPs may belong to one Organization (D-049). Organization-level isolation therefore does **not** separate two FCPs in the same Organization. **Decided 12 Dec 2026:** each FCP is a protected boundary inside its Organization, enforced in the database (D-062). Revision 10 of the `OI-017` draft does not include this boundary. A draft design for it is in `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md` and must be reviewed and merged into revision 11 before the final ADR.
+> **Note (12 Dec 2026), replacing "Whether each FCP is its own tenant is OPEN":** the Organization is the tenant, and several FCPs may belong to one Organization (D-049). Organization-level isolation therefore does **not** separate two FCPs in the same Organization. **Decided 12 Dec 2026:** each FCP is a protected boundary inside its Organization, enforced in the database (D-062). Revision 10 of the `OI-017` draft does not include this boundary. A draft design for it is in `PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md` and must be reviewed and merged into revision 11 before the final ADR. *(Done: it is part of the approved ADR-001, §4.6. Approved 16 Dec 2026, A-2.)*
 
 Each procurement stores the policy version used at initiation. Later profile changes apply only as permitted by approved policy and must not silently rewrite existing procurements.
 
@@ -279,3 +284,7 @@ These are conceptual entities for design discussion, not a finalized database sc
 ## Notes added 15 December 2026
 
 - A dated note in §4 for D-071 to D-076. No original sentence was changed or removed.
+
+## Notes added 30 December 2026
+
+- Dated notes in §4 (ADR-001 approved, what is built) and §5 (the FCP design is approved). No original sentence was changed or removed.

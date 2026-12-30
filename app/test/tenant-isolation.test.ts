@@ -113,40 +113,88 @@ describe('tenant isolation between organizations', () => {
   });
 
   describe('data-access layer (below the HTTP layer)', () => {
-    it("a tenant context for A never returns B's rows", () => {
+    it("a tenant context for A never returns B's rows", async () => {
+      if (t.postgres) {
+        return t.postgres.request(alice, orgA, async (data) => {
+          assert.ok(await data.enter(orgA));
+          assert.deepEqual((await data.listUnits()).map((u) => u.organizationId), [orgA]);
+          assert.equal(await data.getUnit(unitB), null);
+        });
+      }
       const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA);
       assert.ok(ctxA);
       assert.deepEqual(store.listUnits(t.db, ctxA).map((u) => u.organizationId), [orgA]);
       assert.equal(store.getUnit(t.db, ctxA, unitB), null);
     });
 
-    it('no tenant context is issued to a non-member', () => {
+    it('no tenant context is issued to a non-member', async () => {
+      if (t.postgres) {
+        assert.equal(await t.postgres.request(alice, orgB, (data) => data.enter(orgB)), null);
+        assert.equal(await t.postgres.request(admin, orgA, (data) => data.enter(orgA)), null);
+        return;
+      }
       assert.equal(resolveTenantContext(t.db, t.users.alice.id, orgB), null);
       assert.equal(resolveTenantContext(t.db, t.users.admin.id, orgA), null);
     });
 
-    it('rejects a hand-made tenant context, even one with real ids', () => {
+    it('rejects a hand-made tenant context, even one with real ids', async () => {
+      if (t.postgres) {
+        // PostgreSQL has no such object. The same mistake there: A's request that names B's organization.
+        const bs = async () => (await t.api('GET', `/api/organizations/${orgB}/units`, { token: bob })).json;
+        const before = await bs();
+        assert.ok(before.units.length > 0);
+        const listed = await t.postgres.request(alice, orgA, async (data) => {
+          await data.enter(orgB);
+          return data.listUnits();
+        });
+        assert.deepEqual(listed, []);
+        await assert.rejects(
+          t.postgres.request(alice, orgA, async (data) => {
+            await data.enter(orgB);
+            return data.createUnit({ name: 'Forged', code: 'RW9025' });
+          }),
+          { status: 404, code: 'not_found' },
+        );
+        assert.deepEqual(await bs(), before);
+        return;
+      }
       const forged = { organizationId: orgB, userId: t.users.alice.id, role: 'org_admin' as const };
       assert.throws(() => store.listUnits(t.db, forged), /TenantContext/);
       assert.throws(() => store.createUnit(t.db, forged, { name: 'Forged', code: 'RW9025' }), /TenantContext/);
     });
 
-    it("writes new FCPs into the context's organization only", () => {
-      const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA)!;
-      const unit = store.createUnit(t.db, ctxA, { name: 'Layer test FCP', code: 'RW9023' });
+    it("writes new FCPs into the context's organization only", async () => {
+      const input = { name: 'Layer test FCP', code: 'RW9023' };
+      const unit = t.postgres
+        ? await t.postgres.request(alice, orgA, async (data) => {
+            await data.enter(orgA);
+            return (await data.createUnit(input)) as store.Unit;
+          })
+        : store.createUnit(t.db, resolveTenantContext(t.db, t.users.alice.id, orgA)!, input);
       const row = t.db.prepare('SELECT organization_id FROM units WHERE id = ?').get(unit.id) as { organization_id: string };
       assert.equal(row.organization_id, orgA);
     });
 
-    it("never corrects the name of B's FCP with A's context, and records no correction", () => {
-      const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA)!;
-      const ofB = store.getUnit(t.db, resolveTenantContext(t.db, t.users.bob.id, orgB)!, unitB)!;
+    it("never corrects the name of B's FCP with A's context, and records no correction", async () => {
       const state = () => JSON.stringify([
         t.db.prepare('SELECT * FROM units ORDER BY id').all(),
         t.db.prepare('SELECT * FROM audit_events ORDER BY id').all(),
       ]);
       const before = state();
-      assert.throws(() => store.correctUnitName(t.db, ctxA, ofB, 'Changed by A', 'Synthetic reason'), /not in this organization/);
+      if (t.postgres) {
+        const ofB = (await t.api('GET', `/api/organizations/${orgB}/units/${unitB}`, { token: bob })).json.unit;
+        await assert.rejects(
+          t.postgres.request(alice, orgA, async (data) => {
+            await data.enter(orgA);
+            return data.correctUnitName(ofB, 'Changed by A', 'Synthetic reason');
+          }),
+          { code: 'P0002', message: 'not_found' },
+        );
+      } else {
+        const ctxA = resolveTenantContext(t.db, t.users.alice.id, orgA)!;
+        const ofB = store.getUnit(t.db, resolveTenantContext(t.db, t.users.bob.id, orgB)!, unitB)!;
+        assert.throws(() => store.correctUnitName(t.db, ctxA, ofB, 'Changed by A', 'Synthetic reason'), /not in this organization/);
+      }
       assert.equal(state(), before);
     });
   });
@@ -213,8 +261,9 @@ describe('signed-in user who belongs to zero organizations', () => {
     assert.deepEqual(real.json, missing.json);
   });
 
-  it('is never issued a tenant context and every denial is audited', () => {
-    assert.equal(resolveTenantContext(t.db, t.users.bob.id, orgA), null);
+  it('is never issued a tenant context and every denial is audited', async () => {
+    const context = t.postgres ? await t.postgres.request(bob, orgA, (data) => data.enter(orgA)) : resolveTenantContext(t.db, t.users.bob.id, orgA);
+    assert.equal(context, null);
     const denied = t.db
       .prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'access.denied' AND actor_user_id = ? AND organization_id = ?")
       .get(t.users.bob.id, orgA) as { n: number };

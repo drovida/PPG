@@ -1064,6 +1064,10 @@ Every decision ID that has existed is listed. No ID is deleted or reused.
 - 17 Dec 2026, after the Product Owner's answer "Approve D-102": assigned D-102 in §2.29 and added its Appendix A row. ID assignment only. The next unused ID is D-103.
 - 17 Dec 2026, after the Product Owner's answer "Approve the timeouts": added §2.30 (D-103) and its Appendix A row. No other entry was changed. The next unused ID is D-104.
 - 24 Dec 2026, after the Product Owner's direction to close `OI-125` and the answer "Add both entries": added §2.31 (D-104) and its Appendix A row. No other entry was changed. The next unused ID is D-105.
+- 30 Dec 2026, factual notes under the Product Owner's document governance reset (no entry added or changed; the next unused ID stays D-105):
+  - Superseded documents moved into `90_ARCHIVE/`, each under its old path. If a path named in this log isn't found, look for the same path there. The list is `90_ARCHIVE/ARCHIVE_INDEX.csv`.
+  - The Product Owner's twenty decisions of 19 Dec 2026 (PO-R4-…, PO-R5-…) aren't recorded here yet, on the Product Owner's instruction of 24 Dec 2026. Their exact words are in `06_EXECUTION_READINESS/B6_DESIGN/PRODUCT_OWNER_DECISIONS_2026-12-19.md`.
+  - D-047 (interim documentation merges without the Codex step) ends on 30 Dec 2026 by its own words. Its entry is unchanged.
 - 10 Dec 2026, factual notes (no entry changed):
   - D-047's rationale says Codex "is not yet installed". Codex CLI 0.173.0 was used for the Feature 01 review on 2 Dec 2026. D-047's wording and its end date (no later than 30 Dec 2026) are unchanged.
   - The planning references PD-04, PD-15 (§2.2) and VS-2 (D-047) are not defined in any file in this repository.

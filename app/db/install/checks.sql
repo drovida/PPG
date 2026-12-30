@@ -7,7 +7,7 @@ role_spec(name, login, bypass, inherit) AS (VALUES
   ('ppg_owner', false, false, false), ('ppg_security', false, false, false),
   ('ppg_provisioner', false, false, false), ('ppg_audit_writer', false, false, false),
   ('ppg_ddl_logger', false, false, false), ('ppg_migrator', false, false, false),
-  ('ppg_app', true, false, false), ('ppg_backup', true, true, true)),
+  ('ppg_app', true, false, false), ('ppg_login', true, false, false), ('ppg_backup', true, true, true)),
 ppg_role AS (SELECT r.oid, r.rolname FROM pg_roles r JOIN role_spec s ON s.name = r.rolname),
 -- §3.2b. ppg_backup is left out: it reads everything through pg_read_all_data.
 usage_spec(schema, role) AS (VALUES
@@ -16,7 +16,7 @@ usage_spec(schema, role) AS (VALUES
   ('ppg_audit', 'ppg_audit_writer'), ('ppg_audit', 'ppg_owner'), ('ppg_audit', 'ppg_provisioner'), ('ppg_audit', 'ppg_security'),
   ('ppg_auth', 'ppg_app'), ('ppg_auth', 'ppg_audit_writer'), ('ppg_auth', 'ppg_owner'), ('ppg_auth', 'ppg_provisioner'),
   ('ppg_auth', 'ppg_security'),
-  ('ppg_api', 'ppg_app'), ('ppg_api', 'ppg_owner'),
+  ('ppg_api', 'ppg_app'), ('ppg_api', 'ppg_login'), ('ppg_api', 'ppg_owner'),
   ('ppg_admin', 'ppg_migrator'), ('ppg_admin', 'ppg_owner'),
   ('ppg_meta', 'ppg_app'), ('ppg_meta', 'ppg_owner'),
   ('ppg_privileged', 'ppg_ddl_logger'), ('ppg_privileged', 'ppg_owner')),
@@ -28,12 +28,15 @@ hba(n, line) AS (VALUES
   (1, 'host replication all all reject'), (2, 'local replication all reject'),
   (3, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_app 127.0.0.1 scram-sha-256'),
   (4, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_app ::1 scram-sha-256'),
-  (5, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_migrator 127.0.0.1 scram-sha-256'),
-  (6, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_migrator ::1 scram-sha-256'),
-  (7, 'host ppg ppg_backup 127.0.0.1 scram-sha-256'), (8, 'host ppg ppg_backup ::1 scram-sha-256'),
-  (9, 'host all ppg_app,ppg_migrator,ppg_backup all reject'), (10, 'local all ppg_app,ppg_migrator,ppg_backup reject'),
-  (11, 'host all postgres 127.0.0.1 scram-sha-256'), (12, 'host all postgres ::1 scram-sha-256'),
-  (13, 'host all all all reject'), (14, 'local all all reject')),
+  (5, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_login 127.0.0.1 scram-sha-256'),
+  (6, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_login ::1 scram-sha-256'),
+  (7, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_migrator 127.0.0.1 scram-sha-256'),
+  (8, 'host ppg,/^ppg_test_[0-9a-f]+$ ppg_migrator ::1 scram-sha-256'),
+  (9, 'host ppg ppg_backup 127.0.0.1 scram-sha-256'), (10, 'host ppg ppg_backup ::1 scram-sha-256'),
+  (11, 'host all ppg_app,ppg_login,ppg_migrator,ppg_backup all reject'),
+  (12, 'local all ppg_app,ppg_login,ppg_migrator,ppg_backup reject'),
+  (13, 'host all postgres 127.0.0.1 scram-sha-256'), (14, 'host all postgres ::1 scram-sha-256'),
+  (15, 'host all all all reject'), (16, 'local all all reject')),
 checks(id, ok, detail) AS (
   ---------------------------------------------------------------- T1: roles (§3.1)
   SELECT 'T1.role.' || s.name,
@@ -88,10 +91,12 @@ checks(id, ok, detail) AS (
   SELECT 'T1.role_settings',
          (SELECT array_agg(format('%s: %s', s.setrole::regrole, array_to_string(s.setconfig, ', '))
                            ORDER BY s.setrole::regrole::text)
-          FROM pg_db_role_setting s WHERE s.setdatabase = 0 AND s.setrole <> 0)
+          FROM pg_db_role_setting s WHERE s.setdatabase = 0) -- setrole 0, shown as -, is ALTER ROLE ALL
            = ARRAY['postgres: log_statement=all',
                    'ppg_app: default_transaction_isolation=read committed, statement_timeout=5s, idle_in_transaction_session_timeout=10s, transaction_timeout=15s',
-                   'ppg_backup: log_statement=all', 'ppg_migrator: log_statement=all'],
+                   'ppg_backup: log_statement=all',
+                   'ppg_login: default_transaction_isolation=read committed, statement_timeout=5s, idle_in_transaction_session_timeout=10s, transaction_timeout=15s',
+                   'ppg_migrator: log_statement=all'],
          (SELECT string_agg(format('%s: %s', s.setrole::regrole, array_to_string(s.setconfig, ', ')), '; '
                             ORDER BY s.setrole::regrole::text)
           FROM pg_db_role_setting s)
@@ -106,7 +111,7 @@ checks(id, ok, detail) AS (
   FROM pg_database d WHERE d.datname = 'ppg'
   UNION ALL
   SELECT 'T3a.database.' || r.rolname,
-         has_database_privilege(r.rolname, 'ppg', 'CONNECT') = (r.rolname IN ('ppg_app', 'ppg_migrator', 'ppg_backup'))
+         has_database_privilege(r.rolname, 'ppg', 'CONNECT') = (r.rolname IN ('ppg_app', 'ppg_login', 'ppg_migrator', 'ppg_backup'))
          AND NOT has_database_privilege(r.rolname, 'ppg', 'CREATE')
          AND NOT has_database_privilege(r.rolname, 'ppg', 'TEMPORARY'),
          format('connect %s, create %s, temporary %s', has_database_privilege(r.rolname, 'ppg', 'CONNECT'),
@@ -144,7 +149,7 @@ checks(id, ok, detail) AS (
   ---------------------------------------------------------------- T3a: tables (§3.4)
   UNION ALL
   -- The change log (B1); the migration registry after migration 0001 (B2); Feature 01's tables after 0002 (B3);
-  -- the FCP assignments after 0003 (B4). checks_schema.sql then checks them against the table registry (T2).
+  -- the FCP assignments after 0003 (B4); the failure rows after 0006 (M2). checks_schema.sql then checks them against the table registry (T2).
   SELECT 'T3a.tables',
          (SELECT array_agg(c.oid::regclass::text ORDER BY c.oid::regclass::text COLLATE "C") FROM pg_class c
           JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -154,6 +159,9 @@ checks(id, ok, detail) AS (
                      'ppg_identity.sessions', 'ppg_identity.users', 'ppg_meta.schema_migrations',
                      'ppg_meta.table_classification', 'ppg_privileged.ddl_log'],
                ARRAY['ppg.organizations', 'ppg.units', 'ppg_audit.audit_events', 'ppg_identity.memberships',
+                     'ppg_identity.sessions', 'ppg_identity.unit_memberships', 'ppg_identity.users',
+                     'ppg_meta.schema_migrations', 'ppg_meta.table_classification', 'ppg_privileged.ddl_log'],
+               ARRAY['ppg.organizations', 'ppg.units', 'ppg_audit.audit_events', 'ppg_audit.audit_failures', 'ppg_identity.memberships',
                      'ppg_identity.sessions', 'ppg_identity.unit_memberships', 'ppg_identity.users',
                      'ppg_meta.schema_migrations', 'ppg_meta.table_classification', 'ppg_privileged.ddl_log']),
          (SELECT string_agg(c.oid::regclass::text, ', ' ORDER BY c.oid::regclass::text) FROM pg_class c
@@ -227,6 +235,24 @@ checks(id, ok, detail) AS (
                      'ppg_api.set_organization_country_and_format(uuid,text,text,text,text)',
                      'ppg_audit.audit_events_append_only()',
                      'ppg_audit.on_unit_insert()', 'ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)',
+                     'ppg_auth.current_org()', 'ppg_auth.current_org_role()', 'ppg_auth.current_unit()',
+                     'ppg_auth.current_unit_roles()', 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_auth.is_platform_admin_session()',
+                     'ppg_auth.lock_member(uuid,uuid)', 'ppg_auth.may_approve_unit(uuid)', 'ppg_auth.my_memberships()',
+                     'ppg_auth.my_units()', 'ppg_auth.session_user_id()', 'ppg_identity.block_admin_membership()',
+                     'ppg_identity.freeze_unit_approval()', 'ppg_privileged.deny_truncate()', 'ppg_privileged.log_ddl()'],
+               -- after migration 0006 (M2)
+               ARRAY['ppg.organizations_fixed()', 'ppg.units_fixed()', 'ppg_admin.create_user(text,text,text,boolean)',
+                     'ppg_api.approve_unit_assignment(uuid,uuid,text)', 'ppg_api.correct_unit_name(uuid,text,text)',
+                     'ppg_api.create_organization(text,text,text,text,text)', 'ppg_api.current_user_profile()',
+                     'ppg_api.end_session()', 'ppg_api.list_organizations_for_admin()', 'ppg_api.login_fail(uuid)',
+                     'ppg_api.login_lookup(text)', 'ppg_api.login_succeed(uuid,integer)', 'ppg_api.logout()',
+                     'ppg_api.purge_expired_sessions()', 'ppg_api.record_denial(text,text,uuid)',
+                     'ppg_api.remove_unit_assignment(uuid,uuid,text)', 'ppg_api.remove_unit_assignment_fallback(uuid,uuid,text)',
+                     'ppg_api.request_unit_assignment(uuid,uuid,text)', 'ppg_api.revoke_session()', 'ppg_api.sessions_exist()',
+                     'ppg_api.set_organization_country_and_format(uuid,text,text,text,text)',
+                     'ppg_audit.audit_events_append_only()',
+                     'ppg_audit.on_unit_insert()', 'ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)',
+                     'ppg_audit.write_failure(text,uuid,uuid,uuid,text)',
                      'ppg_auth.current_org()', 'ppg_auth.current_org_role()', 'ppg_auth.current_unit()',
                      'ppg_auth.current_unit_roles()', 'ppg_auth.is_org_admin(uuid,uuid)', 'ppg_auth.is_platform_admin_session()',
                      'ppg_auth.lock_member(uuid,uuid)', 'ppg_auth.may_approve_unit(uuid)', 'ppg_auth.my_memberships()',

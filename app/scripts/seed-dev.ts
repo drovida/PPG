@@ -3,6 +3,9 @@
 //
 //   node scripts/seed-dev.ts    create missing users and print their passwords
 //
+// On PostgreSQL (PPG_PG_DATABASE, PPG_PG_PORT, PPG_PG_MIGRATOR_PASSWORD) it works only while a change window is open:
+// only then can ppg_migrator log in, and only then may it create users (migration 0006). Only hashes are sent.
+//
 // Users that already exist are never changed: not their password, not their sessions (D-058).
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -25,18 +28,40 @@ if (process.argv.length > 2) {
   process.exit(1);
 }
 
-const databasePath = requiredDatabasePath();
-mkdirSync(dirname(databasePath), { recursive: true });
-const db = openDatabase(databasePath);
+type NewUser = (typeof SYNTHETIC_USERS)[number] & { passwordHash: string };
+const postgres = process.env.PPG_PG_DATABASE?.trim();
+const { name, create, close } = postgres ? await openPostgresWindow(postgres) : openSqlite();
 
-console.log(`Database: ${databasePath}\n`);
+console.log(`Database: ${name}\n`);
 for (const u of SYNTHETIC_USERS) {
-  if (findUserByEmail(db, u.email)) {
+  const password = randomBytes(12).toString('base64url');
+  if (!(await create({ ...u, passwordHash: hashPassword(password) }))) {
     console.log(`${u.email.padEnd(22)} already exists (not changed)`);
     continue;
   }
-  const password = randomBytes(12).toString('base64url');
-  insertUser(db, { ...u, passwordHash: hashPassword(password) });
   console.log(`${u.email.padEnd(22)} password: ${password}${u.isPlatformAdmin ? '   (platform admin)' : ''}`);
 }
+await close();
 console.log('\nThese are synthetic development accounts. Passwords are shown only once.');
+
+/** `create` answers false when the email exists already. Then it changed nothing. */
+function openSqlite() {
+  const name = requiredDatabasePath();
+  mkdirSync(dirname(name), { recursive: true });
+  const db = openDatabase(name);
+  const create = async (u: NewUser) => !findUserByEmail(db, u.email) && Boolean(insertUser(db, u));
+  return { name, create, close: async () => db.close() };
+}
+
+async function openPostgresWindow(database: string) {
+  const { openPostgres } = await import('../src/postgres.ts');
+  const { transaction, close } = await openPostgres({ port: Number(process.env.PPG_PG_PORT), database, password: process.env.PPG_PG_MIGRATOR_PASSWORD ?? '' }, 'ppg_migrator')
+    .catch((err: Error & { code?: string }): never => {
+      console.error(`No users were created: PostgreSQL ${database} was refused (${err.code ?? err.message}). Is a change window open?`);
+      process.exit(1);
+    });
+  const create = (u: NewUser) =>
+    transaction({ token: '' }, async (query) =>
+      (await query('SELECT ppg_admin.create_user($1, $2, $3, $4) AS id', [u.email, u.displayName, u.passwordHash, u.isPlatformAdmin]))[0].id !== null);
+  return { name: `PostgreSQL ${database}`, create, close };
+}

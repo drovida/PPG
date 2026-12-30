@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import { addMembership } from '../src/store.ts';
-import { PASSWORD, RWANDA, startTestServer } from './helpers.ts';
+import { PASSWORD, RWANDA, startTestServer, words } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // Review finding L3: refused actions (403), sign-ins and logouts are audited.
@@ -127,7 +127,8 @@ describe('audit of refused actions, sign-ins and logouts', () => {
         const row = await deniedRow(`/api/organizations/${typed}/units`);
         assert.equal(row.target_id, null);
         assert.equal(row.organization_id, null);
-        assert.equal(row.details, null);
+        // D-102: PostgreSQL also records the operation and a fixed reason, still nothing that was typed.
+        assert.deepEqual(JSON.parse(row.details ?? 'null'), words(null, { operation: 'units.list', reason: 'malformed_id' }));
       }
     });
 
@@ -135,7 +136,7 @@ describe('audit of refused actions, sign-ins and logouts', () => {
       const unknownId = '00000000-0000-4000-8000-000000000000';
       const row = await deniedRow(`/api/organizations/${unknownId}/units`);
       assert.equal(row.target_id, unknownId);
-      assert.equal(row.organization_id, unknownId);
+      assert.equal(row.organization_id, words(unknownId, null)); // D-102: no such organization, so none is named
     });
 
     it('still records the ID of an existing organization the user does not belong to', async () => {
@@ -170,16 +171,18 @@ describe('audit of refused actions, sign-ins and logouts', () => {
           assert.deepEqual([r.status, r.json], [404, { error: { code: 'not_found', message: 'Not found' } }]);
           const rows = rowsAfter(t, before);
           assert.equal(rows.length, 1);
-          const { id, occurred_at, ...event } = rows[0];
+          const { id, occurred_at, details, ...event } = rows[0];
           assert.deepEqual(event, {
             actor_user_id: user.id,
             actor_role: role,
             organization_id: orgId,
             action: 'access.denied',
             target_type: 'unit',
-            target_id: target,
-            details: null,
+            target_id: words(target, null),
           });
+          // D-102: PostgreSQL does not keep the ID, and records the operation and a fixed reason.
+          const operation = method === 'GET' ? 'units.read' : 'units.correct_name';
+          assert.deepEqual(JSON.parse(details ?? 'null'), words(null, { operation, reason: target ? 'not_found' : 'malformed_id' }));
         }
       }
       assert.equal(t.db.prepare('SELECT name FROM units WHERE id = ?').get(foreign.id)!.name, 'Hidden FCP');
@@ -319,12 +322,14 @@ describe('fail-closed when the audit write fails', () => {
   let t: TestServer;
   let orgId: string;
 
-  const failAuditFor = (action: string) =>
-    t.db.exec(
-      `CREATE TRIGGER test_fail_audit BEFORE INSERT ON audit_events WHEN NEW.action = '${action}'
-       BEGIN SELECT RAISE(ABORT, 'simulated audit failure'); END;`,
-    );
-  const restoreAudit = () => t.db.exec('DROP TRIGGER IF EXISTS test_fail_audit');
+  let restoreAudit = () => {};
+  const failAuditFor = (action: string) => {
+    const repair = t.breakOn('audit_events', 'INSERT', action);
+    restoreAudit = () => {
+      restoreAudit = () => {};
+      repair();
+    };
+  };
 
   before(async () => {
     t = await startTestServer();
@@ -401,13 +406,15 @@ describe('fail-closed when the audit write fails', () => {
   it('does not say the user is signed out, and records no logout, when the session could not be ended', async () => {
     const token = await t.login('bob@example.test');
     const before = lastAuditId(t);
-    t.db.exec("CREATE TRIGGER test_keep_sessions BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;");
+    const repair = t.breakOn('sessions', 'DELETE');
+    // On PostgreSQL the user hears that the session may still be open, and whether that is on record (Decision B, 30 Dec 2026).
+    const message = words('Internal server error', 'Your session may still be open on the server until it expires. The failed sign-out was NOT recorded, so please tell your administrator.');
     try {
       const r = await t.api('POST', '/api/logout', { token });
       assert.equal(r.status, 500);
-      assert.deepEqual(r.json, { error: { code: 'internal_error', message: 'Internal server error' } });
+      assert.deepEqual(r.json, { error: { code: 'internal_error', message } });
     } finally {
-      t.db.exec('DROP TRIGGER test_keep_sessions');
+      repair();
     }
     assert.deepEqual(rowsAfter(t, before), []);
     assert.equal((await t.api('GET', '/api/me', { token })).status, 200);

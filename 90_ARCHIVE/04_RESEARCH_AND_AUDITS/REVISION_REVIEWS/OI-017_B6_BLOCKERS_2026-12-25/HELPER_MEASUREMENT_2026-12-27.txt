@@ -1,0 +1,4 @@
+Both listeners watched the same scratch folder at the same time. No database server took part. "Now" is the listener built into Node.js, "Helper" is the new one.
+0 busy threads, 18 databases made and dropped. Now: lost 3 times, 3394 messages. Helper: lost 0 times, 36 messages, saw 18 made and 18 gone; ready after 1133 ms
+8 busy threads, 12 databases made and dropped. Now: lost 7 times, 2093 messages. Helper: lost 0 times, 24 messages, saw 12 made and 12 gone; ready after 1453 ms
+flood with the smallest buffer: the helper reported a loss 1 times

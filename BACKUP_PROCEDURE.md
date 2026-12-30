@@ -7,7 +7,7 @@
 | Copy | Where | Protection |
 |---|---|---|
 | Working copy | `C:\Users\HP\Projects\partnership-procurement-governance` on the development PC | Windows account |
-| Remote Git | Private GitHub repository `AI-Wardrobe-coder/partnership-procurement-governance` | GitHub sign-in; private visibility |
+| Remote Git | Private GitHub repository `drovida/partnership-procurement-governance` (until 24 Dec 2026 the account was named `AI-Wardrobe-coder`) | GitHub sign-in; private visibility |
 | Encrypted backup | A 7-Zip AES-256 archive (file names also encrypted) uploaded to the Product Owner's cloud storage | Password held only by the Product Owner in a password manager |
 
 No USB or external drive was available on 28 Nov 2026, so the separate backup lives in cloud storage from a provider other than GitHub. A physical encrypted drive can be added later.

@@ -242,10 +242,11 @@ try {
     ['pf', orgA, 'member'], ['bob', orgB, 'org_admin']]) {
     await c.query('INSERT INTO ppg_identity.memberships (user_id, organization_id, role, created_by) VALUES ($1, $2, $3, $4)', [U[k], org, role, U.pa]);
   }
-  await setCtx(c, { token: T.adminA });
+  // The Organization is named too: from migration 0006 on, the event of an FCP needs a person and a role.
+  await setCtx(c, { token: T.adminA, org: orgA });
   A1 = String(await one(`${INS} RETURNING id`, [orgA, 'B4 FCP A1', 'RW9101']));
   A2 = String(await one(`${INS} RETURNING id`, [orgA, 'B4 FCP A2', 'RW9102']));
-  await setCtx(c, { token: T.bob });
+  await setCtx(c, { token: T.bob, org: orgB });
   B1 = String(await one(`${INS} RETURNING id`, [orgB, 'B4 FCP B1', 'RW9201']));
   await c.query(`INSERT INTO ppg_identity.unit_memberships (user_id, organization_id, unit_id, role, requested_at, requested_by, approved_at, approved_by)
     VALUES ($1, $2, $3, 'test_role', now(), $4, now(), $5), ($6, $2, $3, 'test_role', now(), $4, NULL, NULL)`,
@@ -310,7 +311,7 @@ try {
   result('T11.a.read_committed', await val(app1, 'SHOW transaction_isolation') === 'read committed'
     && await val(app1, 'SHOW default_transaction_isolation') === 'read committed', 'real ppg_app login: READ COMMITTED, also by default');
   const timeouts: string[] = [];
-  for (const s of ['statement_timeout', 'idle_in_transaction_session_timeout', 'transaction_timeout']) timeouts.push(await val(app1, `SHOW ${s}`));
+  for (const s of ['statement_timeout', 'idle_in_transaction_session_timeout', 'transaction_timeout']) timeouts.push(String(await val(app1, `SHOW ${s}`)));
   result('T11.timeouts_default', timeouts.join(',') === '5s,10s,15s', `real ppg_app login, D-103 defaults: ${timeouts.join(', ')}`);
 
   await app1.query('BEGIN');
@@ -400,7 +401,7 @@ try {
   result('T11.k.caller_level_seen', withCheck[0] === 'READ COMMITTED: FCPs 2, profile adminA, insert none'
       && levels.join() === 'read committed,repeatable read,serializable' && withCheck.slice(1).every((s) => s.includes('profile null')),
     `same valid token: ${withCheck[0]}; the caller's level as seen (${levels.join(', ')}) decides: no profile under the other two`);
-  notRun('T11.h', 'logout is not built: the login redesign (§6.2) and the D-078 failure record are OPEN');
+  notRun('T11.h', 'signing out came with 0006: test/postgres/sign-out.ts, run by pg-groups.ts');
 
   const settings: string[] = [];
   for (const s of ['statement_timeout = 0', 'idle_in_transaction_session_timeout = 0', "default_transaction_isolation = 'repeatable read'", 'transaction_timeout = 0']) {
@@ -706,9 +707,9 @@ try {
   result('T34.xvi.no_route_to_provisioner', await one("SELECT pg_has_role('ppg_app', 'ppg_provisioner', 'MEMBER')") === false,
     'ppg_app is not a member of ppg_provisioner, and SET ROLE ppg_provisioner fails (T12.e)');
 
-  notRun('T14', 'logout: the login redesign (§6.2) and the D-078 failure record are OPEN');
+  notRun('T14', 'signing out came with 0006: test/postgres/sign-out.ts, run by pg-groups.ts');
   notRun('T15', 'record_denial is B4 part 2; its flood limits (D5, D-079) are OPEN');
-  notRun('T17', 'login and create_user wait for the login redesign (§6.2, OPEN)');
+  notRun('T17', 'signing in and create_user came with 0006: test/postgres/sign-in.ts, run by pg-groups.ts');
 } finally {
   for (const a of apps) await a.end().catch(() => {});
   await c.query('ROLLBACK').catch(() => {});

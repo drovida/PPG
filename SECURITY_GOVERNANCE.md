@@ -84,6 +84,11 @@ Do not rely only on UI visibility. Enforce authorization in server-side applicat
 > - **FCP staff access, decided 12 Dec 2026 (Compassion/FCP profile):** the PF approves every FCP staff assignment before it takes effect (D-064).
 > - **Current status:** isolation is enforced in application code only. The database-level requirement above is **not met**. This blocks merge of Feature 01 (Product Owner, 10 Dec 2026, `DECISION_LOG.md` §2.7) and pilot deployment (D-051).
 > - Approved principles with open details: password hashing in the application layer (D-053), logout when the audit write fails (D-054), access-denial records (D-055), fail-closed schema drift (D-056), password reset and reseed (D-058).
+>
+> **Note (30 Dec 2026), current status of the two points above:**
+> - **FCP separation:** the design is approved as part of ADR-001 (A-2 and A-6, 16 Dec 2026). It is built in PostgreSQL and tested there. **PPG doesn't use it yet.**
+> - **Isolation:** PPG itself still enforces it in application code only, on SQLite. The database-level requirement stays **not met** until build step B6 is built, tested and accepted. The merge block and the pilot block stay in force.
+> - **D-056:** the rule is CONFIRMED. The stop, its watcher and the recovery exist only as proposals and in tests on throwaway installations. PPG has none of them. Nobody has accepted the known limits R1 to R4 (`06_EXECUTION_READINESS/B6_DESIGN/README.md`).
 
 ## 6. Internal plan prices and confidential data
 
@@ -214,3 +219,7 @@ Before pilot, define:
 ## Notes added 12 December 2026
 
 - Dated notes in §5 (D-049 and the unmet database-level requirement), §7 (D-057, D-059), §9 (D-050) and §10 (status, two-stage review, offline work). No requirement was changed, narrowed or removed.
+
+## Notes added 30 December 2026
+
+- Dated note in §5 (current status of FCP separation, isolation and D-056). No requirement was changed, narrowed or removed.

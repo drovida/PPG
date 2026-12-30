@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 16 Dec 2026 |
-| Written by | Claude, for workstream 5 of `06_EXECUTION_READINESS/OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md` |
+| Written by | Claude, for workstream 5 of the master execution plan of 15 Dec 2026 (archived) |
 | Status | **Recommendation APPROVED 16 Dec 2026: A-4** ("Approve all three", `DECISION_LOG.md` §2.28). Installed the same day under §6's conditions: all 14 lockfile entries equal §3, 0 advisories, no package scripts run (evidence: `06_EXECUTION_READINESS/OI-017_BUILD_PLAN_2026-12-16.md`). Earlier that day an approval recorded in error was corrected by the Product Owner (§2.23). The rest of this document is unchanged from the research |
 | Scope | Compare the maintained PostgreSQL connectors for Node.js against what ADR revision 13 needs; recommend one exact version |
 | What was done | Public pages read on 16 Dec 2026 (§7). **Nothing was downloaded, installed, run or integrated.** No PPG data was sent anywhere |

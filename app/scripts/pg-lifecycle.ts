@@ -4,11 +4,12 @@
 // only in this file and those two modules (test/harness-interlocks.test.ts checks that), and every function here that
 // issues one checks the caller's profile first. Synthetic data only; nothing here touches app/.data.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import pg from 'pg';
+import { approvedList } from './approved-list.ts';
 
 export const DEV_PORT = 55432;
 export const TEMPLATE = 'ppg_test_template';
@@ -105,6 +106,14 @@ async function refuseUnless(profile: Profile) {
   const p = await profile();
   if (p) throw new Refused(`wrong instance: ${p}`);
 }
+// As pg-dev.ts: the SCRAM-SHA-256 hash PostgreSQL stores, so the password itself never reaches the server.
+export function scram(password: string) {
+  const salt = randomBytes(16);
+  const salted = pbkdf2Sync(password, salt, 4096, 32, 'sha256');
+  const storedKey = createHash('sha256').update(createHmac('sha256', salted).update('Client Key').digest()).digest();
+  const serverKey = createHmac('sha256', salted).update('Server Key').digest();
+  return `SCRAM-SHA-256$4096:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
+}
 export const pgEnv = (secrets: string, port: number) =>
   ({ ...process.env, PGPASSFILE: join(secrets, 'pgpass.conf'), PGHOST: 'localhost', PGPORT: String(port), PGUSER: 'postgres', PGDATABASE: 'postgres' });
 export const psql = (env: NodeJS.ProcessEnv, args: string[]) => spawnSync(join(BIN, 'psql.exe'),
@@ -123,9 +132,8 @@ export function checkLines(env: NodeJS.ProcessEnv, db: string) {
 }
 
 export const sha256Of = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
-export const approvedHashes = () => new Map(readFileSync(join(MIGRATIONS, 'approved.sha256'), 'utf8').split(/\r?\n/)
-  .map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-  .map((l) => { const [hash, name] = l.split(/\s+/); return [name, hash] as const; }));
+/** `disposable`: also those that are approved for disposable installations only. */
+export const approvedHashes = (disposable = false) => approvedList(readFileSync(join(MIGRATIONS, 'approved.sha256'), 'utf8'), disposable);
 
 // ---------------------------------------------------------------- databases (each checks the profile first)
 export async function observe(c: pg.Client, name: string) {
@@ -151,7 +159,7 @@ export async function createTestDb(c: pg.Client, profile: Profile, name: string,
   await c.query(`CREATE DATABASE ${name} TEMPLATE ${template} OWNER postgres`);
   // A copy gets the default permissions (PUBLIC may connect and create temporary tables) until §3.2a is applied again.
   await c.query(`REVOKE ALL ON DATABASE ${name} FROM PUBLIC`);
-  await c.query(`GRANT CONNECT ON DATABASE ${name} TO ppg_app, ppg_migrator, ppg_backup`);
+  await c.query(`GRANT CONNECT ON DATABASE ${name} TO ppg_app, ppg_login, ppg_migrator, ppg_backup`);
   await c.query(`ALTER DATABASE ${name} SET ppg.test_run = '${runId}'`);
   return (await observe(c, name)).oid!;
 }
@@ -181,6 +189,92 @@ export async function closeTemplate(c: pg.Client, profile: Profile) {
   await c.query(`ALTER DATABASE ${TEMPLATE} ALLOW_CONNECTIONS false`);
 }
 
+/** Never half-written: the watcher may read it at any moment. */
+function saveRecord(runs: string, rec: { runId: string }) {
+  const file = join(runs, `${rec.runId}.json`);
+  writeFileSync(`${file}.new`, JSON.stringify(rec, null, 2));
+  renameSync(`${file}.new`, file);
+}
+/** Announces the drop, runs it, and closes the record. PostgreSQL shows a database as invalid while it is being dropped. */
+export async function dropRegistered(runs: string, rec: RunRecord, drop: () => Promise<unknown>) {
+  saveRecord(runs, { ...rec, dropping: new Date().toISOString() });
+  await drop();
+  renameSync(join(runs, `${rec.runId}.json`), join(runs, `${rec.runId}.dropped.json`));
+}
+
+/**
+ * A test database with its run record. The record is written before the database exists (oid null) and completed when it
+ * is ready, so that the watcher (pg-watch.ts) can tell it from a database nobody registered.
+ */
+export async function provisionTestDb(c: pg.Client, profile: Profile, runs: string, template: string): Promise<RunRecord> {
+  await refuseUnless(profile);
+  const runId = randomBytes(16).toString('hex');
+  const database = `ppg_test_${randomBytes(8).toString('hex')}`;
+  const started = { runId, database, oid: null, createdAt: new Date().toISOString() };
+  saveRecord(runs, started);
+  try {
+    const oid = await createTestDb(c, profile, database, template, runId);
+    const version = String((await c.query("SELECT format('%s:%s', oid, xmin) AS v FROM pg_database WHERE datname = $1::text", [database])).rows[0].v);
+    const rec = { ...started, oid, version };
+    saveRecord(runs, rec);
+    return rec;
+  } catch (e) {
+    if ((await observe(c, database)).oid === null) rmSync(join(runs, `${runId}.json`)); // nothing was made
+    throw e;
+  }
+}
+
+/** What pg-watch-test.ts does to databases on purpose. Only on a disposable instance, whatever the caller's profile says. */
+const CHANGES = {
+  copy_ppg: (n: string) => `CREATE DATABASE ${n} TEMPLATE ppg`,
+  create_empty: (n: string) => `CREATE DATABASE ${n} TEMPLATE template0`,
+  drop: (n: string) => `DROP DATABASE ${n}`,
+  rename: (n: string, to: string) => `ALTER DATABASE ${n} RENAME TO ${to}`,
+  set_work_mem: (n: string) => `ALTER DATABASE ${n} SET work_mem = '8MB'`,
+  reset_work_mem: (n: string) => `ALTER DATABASE ${n} RESET work_mem`,
+  mark: (n: string, run: string) => `ALTER DATABASE ${n} SET ppg.test_run = '${run}'`,
+  owner: (n: string, to: string) => `ALTER DATABASE ${n} OWNER TO ${to}`,
+  used: (n: string, group: string) => `ALTER DATABASE ${n} SET ppg.test_used = '${group}'`, // pg-groups.ts: D-091, used once
+};
+/** The group of tests that has used this database, or null. */
+export async function usedBy(c: pg.Client, name: string): Promise<string | null> {
+  return (await c.query(`SELECT substr(x, 15) AS used FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase, unnest(s.setconfig) x
+    WHERE d.datname = $1::text AND s.setrole = 0 AND starts_with(x, 'ppg.test_used=')`, [name])).rows[0]?.used ?? null;
+}
+export async function disposableChange(c: pg.Client, profile: Profile, change: keyof typeof CHANGES, name: string, arg = '') {
+  await refuseUnless(profile);
+  const f = await facts(c);
+  if (f.disposable !== 'on' || f.purpose !== '' || f.port === DEV_PORT || f.serverPort === DEV_PORT) throw new Refused('not a disposable instance');
+  if (![name, arg].every((x) => /^[a-z0-9_]*$/.test(x)) || !name) throw new Refused('not a plain name');
+  await c.query(CHANGES[change](name, arg));
+}
+// T22 (§14.2): the changes the drift check must catch. Each runs in a transaction that is rolled back.
+export const T22: [string, string][] = [
+  ['role_attribute', 'ALTER ROLE ppg_app CREATEDB'],
+  ['membership', 'GRANT ppg_owner TO ppg_app'],
+  ['database_permission', 'GRANT CREATE ON DATABASE ppg TO ppg_app'],
+  ['database_setting', "ALTER DATABASE ppg SET work_mem = '8MB'"],
+  ['event_trigger_disabled', 'ALTER EVENT TRIGGER ppg_ddl_end DISABLE'],
+  ['truncate_guard_disabled', 'ALTER TABLE ppg.units DISABLE TRIGGER units_deny_truncate'],
+  ['truncate_guard_dropped', 'DROP TRIGGER units_deny_truncate ON ppg.units'],
+  ['on_unit_insert_disabled', 'ALTER TABLE ppg.units DISABLE TRIGGER on_unit_insert'],
+  ['on_unit_insert_dropped', 'DROP TRIGGER on_unit_insert ON ppg.units'],
+  ['policy_changed', 'ALTER POLICY tenant_guard ON ppg.units USING (true) WITH CHECK (true)'],
+  ['function_body_changed', 'CREATE OR REPLACE FUNCTION ppg_privileged.deny_truncate() RETURNS trigger LANGUAGE plpgsql '
+    + 'SET search_path = pg_catalog, pg_temp AS $fn$ BEGIN RETURN NULL; END $fn$'],
+  ['extension_added', 'CREATE EXTENSION pgcrypto SCHEMA public'],
+  ['column_grant', 'GRANT UPDATE (name) ON ppg.units TO ppg_app'],
+  ['truncate_grant', 'GRANT TRUNCATE ON ppg.units TO ppg_app'],
+  ['app_isolation_default', "ALTER ROLE ppg_app SET default_transaction_isolation = 'serializable'"],
+  ['every_account_setting', "ALTER ROLE ALL SET row_security = 'off'"],
+  ['statistics_target', 'ALTER TABLE ppg.units ALTER COLUMN name SET STATISTICS 500'],
+  ['extended_statistics', 'CREATE STATISTICS ppg.t22_units ON organization_id, code FROM ppg.units'],
+  ['third_event_trigger', 'CREATE EVENT TRIGGER t22_extra ON ddl_command_start EXECUTE FUNCTION ppg_privileged.log_ddl()'],
+  ['log_ddl_owner', 'ALTER FUNCTION ppg_privileged.log_ddl() OWNER TO postgres'],
+  ['ddl_logger_login', 'ALTER ROLE ppg_ddl_logger LOGIN'],
+  ['ddl_logger_grant', 'GRANT SELECT ON ppg_privileged.ddl_log TO ppg_ddl_logger'],
+];
+
 /** The T3a lines for a provisioned test database (§14.1, "Database-level settings after provisioning"). */
 export async function databaseChecks(c: pg.Client, name: string, runId: string) {
   const r = await c.query(`
@@ -202,7 +296,7 @@ export async function databaseChecks(c: pg.Client, name: string, runId: string) 
     FROM d
     UNION ALL
     SELECT 'T3a.test_database.' || r.name,
-           has_database_privilege(r.name, $1::text, 'CONNECT') = (r.name IN ('ppg_app', 'ppg_migrator', 'ppg_backup'))
+           has_database_privilege(r.name, $1::text, 'CONNECT') = (r.name IN ('ppg_app', 'ppg_login', 'ppg_migrator', 'ppg_backup'))
            AND NOT has_database_privilege(r.name, $1::text, 'CREATE') AND NOT has_database_privilege(r.name, $1::text, 'TEMPORARY'),
            format('connect %s, create %s, temporary %s', has_database_privilege(r.name, $1::text, 'CONNECT'),
                   has_database_privilege(r.name, $1::text, 'CREATE'), has_database_privilege(r.name, $1::text, 'TEMPORARY'))
@@ -213,7 +307,7 @@ export async function databaseChecks(c: pg.Client, name: string, runId: string) 
 
 // ---------------------------------------------------------------- run evidence (§14.1, D-090)
 const me = () => `${process.env.USERDOMAIN}\\${process.env.USERNAME}`.toLowerCase();
-function aclProblem(dir: string) {
+export function aclProblem(dir: string) {
   const r = spawnSync(join(SYSTEM32, 'icacls.exe'), [dir], { encoding: 'utf8', windowsHide: true });
   if (r.status !== 0) return 'its access rights could not be read';
   const aces = r.stdout.replace(dir, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.includes(':('));

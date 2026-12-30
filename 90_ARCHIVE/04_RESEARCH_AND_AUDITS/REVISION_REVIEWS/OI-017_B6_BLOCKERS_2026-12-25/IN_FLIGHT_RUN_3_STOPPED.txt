@@ -1,0 +1,8 @@
+RECORD|IF.without_the_guard.superuser|a COMMIT that takes 3 s was sent, then a superuser signs in: 1 row kept, 2730 ms after that and 2517 ms after PPG had stopped. So the 35 ms of the earlier runs are no limit
+RECORD|IF.without_the_guard.watcher_killed|a COMMIT that takes 3 s was sent, then the watcher is ended by force: 1 row kept, 2731 ms after that and 2737 ms after PPG had stopped. So the 35 ms of the earlier runs are no limit
+RECORD|IF.without_the_guard.ppg_killed|a COMMIT that takes 3 s was sent, then PPG itself is ended by force: 1 row kept, 2773 ms after that. So the 35 ms of the earlier runs are no limit
+PASS|IF.commit_under_way.superuser|the same, 5 times, with the guard: a superuser signs in while a COMMIT is under way: 0 kept, 0 confirmed
+PASS|IF.commit_under_way.watcher_killed|the same, 5 times, with the guard: the watcher is ended by force while a COMMIT is under way: 0 kept, 0 confirmed
+PASS|IF.commit_under_way.ppg_killed|the same, 5 times, with the guard: PPG itself is ended by force while a COMMIT is under way: 0 kept, 0 confirmed
+PASS|IF.half_a_second_is_enforced|PostgreSQL ends a COMMIT that takes 0.7 s: 0 of 5 kept. One that takes 0.2 s goes through: 5 of 5 kept. PPG goes on: true
+# 251 s

@@ -1,0 +1,5 @@
+FAIL|OB.first_start_needs_an_approval|REFUSED there is no service record, so the first start needs an approval
+PASS|OB.first_start_with_a_recovery_approval|refused: no stop is on record
+FAIL|unexpected|Error: the approval was refused: the watcher has open findings at recover (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-optionb-test.ts:88:19) at async Module.run (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-optionb-test.ts:110:11) at async file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-watch-test.ts:122:5
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_optb_d31cc644aa1f4147abe2ed47d5abf81f; 41 s
+# 2 FAIL, 1 PASS

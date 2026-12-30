@@ -160,6 +160,7 @@ if (AGAIN ? registry !== expected(4) && !registry.startsWith(`${expected(4)}\n`)
 if (!AGAIN && existsSync(TEST_MIGRATIONS)) stop(`${TEST_MIGRATIONS} already exists; use a new throwaway instance.`);
 // 0005 (D-102) gives record_denial a third, optional value.
 const WITH_0005 = registry.includes('  0005_');
+const WITH_0006 = registry.includes('  0006_'); // ten more functions, and no removal without a record (PO-R4-06)
 const RD_SIG = WITH_0005 ? 'ppg_api.record_denial(text,text,uuid)' : 'ppg_api.record_denial(text,text)';
 
 const KEYS = ['pa', 'adminA', 'admin2', 'alice', 'carol', 'pf', 'dave', 'bob', 'erin'];
@@ -204,7 +205,7 @@ try {
   const base = await t2();
   const notPassing = [...base].filter(([, [s]]) => s !== 'PASS').map(([id, [, d]]) => `${id}: ${d}`);
   const fnLines = [...base.keys()].filter((id) => id.startsWith('T3a.function.ppg_api.'));
-  result('B4P2.checks_baseline', notPassing.length === 0 && fnLines.length === 8,
+  result('B4P2.checks_baseline', notPassing.length === 0 && fnLines.length === (WITH_0006 ? 18 : 8),
     notPassing.length ? `not passing: ${notPassing.join('; ')}` : `${base.size} lines pass, ${fnLines.length} of them for the ppg_api functions`);
 
   const injections: [string, string][] = [
@@ -255,10 +256,11 @@ try {
     ['pf', orgA, 'member'], ['dave', orgA, 'member'], ['bob', orgB, 'org_admin'], ['erin', orgB, 'member']]) {
     await c.query('INSERT INTO ppg_identity.memberships (user_id, organization_id, role, created_by) VALUES ($1, $2, $3, $4)', [U[k], org, role, U.pa]);
   }
-  await setCtx(c, { token: T.adminA });
+  // The Organization is named too: from migration 0006 on, the event of an FCP needs a person and a role.
+  await setCtx(c, { token: T.adminA, org: orgA });
   A1 = String(await one(`${INS} RETURNING id`, [orgA, 'B4P2 FCP A1', 'RW9101']));
   A2 = String(await one(`${INS} RETURNING id`, [orgA, 'B4P2 FCP A2', 'RW9102']));
-  await setCtx(c, { token: T.bob });
+  await setCtx(c, { token: T.bob, org: orgB });
   B1 = String(await one(`${INS} RETURNING id`, [orgB, 'B4P2 FCP B1', 'RW9201']));
   await c.query(`INSERT INTO ppg_identity.unit_memberships (user_id, organization_id, unit_id, role, requested_at, requested_by, approved_at, approved_by)
     VALUES ($1, $2, $3, 'test_role', now(), $4, now(), $5), ($6, $2, $3, 'test_role', now(), $4, NULL, NULL), ($7, $8, $9, 'test_role', now(), $10, NULL, NULL)`,
@@ -338,7 +340,7 @@ try {
     const orgQ = String(await one("INSERT INTO ppg.organizations (name, name_key, created_by) VALUES ('B4P2 Legacy Q', 'b4p2 legacy q', $1) RETURNING id", [U.pa]));
     const orgR = String(await one("INSERT INTO ppg.organizations (name, name_key, created_by) VALUES ('B4P2 Legacy R', 'b4p2 legacy r', $1) RETURNING id", [U.pa]));
     await c.query('ALTER TABLE ppg.organizations ENABLE TRIGGER organizations_fixed');
-    await setCtx(c, { token: T.adminA });
+    await setCtx(c, PA); // nobody is a member of Q, and the platform administrator has a role everywhere
     await c.query(INS, [orgQ, 'B4P2 FCP Q1', 'RW9301']);
     await c.query(INS, [orgQ, 'B4P2 FCP Q2', 'XQ01']);
     const m2 = await mark();
@@ -507,7 +509,7 @@ try {
       CREATE TRIGGER t35_fail BEFORE DELETE ON ppg_identity.unit_memberships FOR EACH ROW EXECUTE FUNCTION ppg_identity.t35_fail()`);
     const other = await call(ADM, REM, [U.carol, A1, 'test_role']);
     const kept = await count(c, 'SELECT count(*) FROM ppg_identity.unit_memberships WHERE user_id = $1', [U.carol]);
-    result('T35.audit_failure', removed === 'removed_audit_failed' && gone === 0 && ev.length === 0 && asked.code === '23514' && noRow === 0
+    result('T35.audit_failure', removed === (WITH_0006 ? '23514' : 'removed_audit_failed') && gone === (WITH_0006 ? 1 : 0) && ev.length === 0 && asked.code === '23514' && noRow === 0
         && approved.code === '23514' && stillPending === true && other.code === 'P0001' && kept === 1,
       `removal with its audit write made to fail: ${removed}, assignment gone ${gone === 0}, no removal event; `
       + `a request whose audit write fails: ${asked.code}, no row; an approval whose audit write fails: ${approved.code}, still pending ${stillPending}; `
@@ -583,10 +585,9 @@ try {
 
   notRun('T30.denial', 'not_unit_member is written when an FCP route answers 404; no FCP route exists yet, and §8.1 has no row for it');
   notRun('T34.i_to_iv', 'the deputy-PF cases and the "approved as deputy PF" flag wait for W6-1 (OI-029)');
-  notRun('T35.failure_record', 'the D-078 failure record after removed_audit_failed is OPEN');
+  notRun('T35.failure_record', 'the second function of 0006 and its failure row: test/postgres/sign-out.ts, run by pg-groups.ts');
   notRun('T23.b', 'denial flood limits: D5, D-079 sets no numbers yet');
-  notRun('T14', 'logout: the login redesign (§6.2) and the D-078 failure record are OPEN');
-  notRun('T17', 'login and create_user wait for the login redesign (§6.2, OPEN)');
+  notRun('T14, T17', 'signing out, signing in and create_user (0006): test/postgres/sign-out.ts and sign-in.ts, run by pg-groups.ts');
 } finally {
   for (const a of apps) await a.end().catch(() => {});
   await c.query('ROLLBACK').catch(() => {});

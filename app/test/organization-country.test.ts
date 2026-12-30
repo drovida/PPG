@@ -10,7 +10,7 @@ import { publicDir } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
 import { addMembership } from '../src/store.ts';
 import { openSignedInPage } from './browser-page.ts';
-import { removeTempDir, RWANDA, startTestServer } from './helpers.ts';
+import { onPostgres, refusedToPpg, removeTempDir, RWANDA, startTestServer, words } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // D-068: an organization has one country and one approved FCP code format. Both are chosen from
@@ -19,11 +19,12 @@ import type { TestServer } from './helpers.ts';
 // Synthetic data only.
 
 const OLD_ORG = '10000000-0000-4000-8000-000000000001';
+const OLD_USER = '10000000-0000-4000-8000-000000000002';
 const FCP_ID = (n: number) => `20000000-0000-4000-8000-00000000000${n}`;
 const REASON = 'Country confirmed by the Product Owner';
 const SET_BUTTON = 'Set country and code format';
 
-/** A database as the build before D-068 left it: one organization with four FCPs. */
+/** A database as the build before D-068 left it: one organization with four FCPs. scripts/pg-groups.ts has the same records for PostgreSQL. */
 function createOlderDatabase(file: string) {
   const db = openDatabase(file);
   db.exec(`
@@ -32,11 +33,11 @@ function createOlderDatabase(file: string) {
     DROP TRIGGER organizations_country_approved_insert; DROP TRIGGER organizations_country_approved_update;
     ALTER TABLE organizations DROP COLUMN fcp_code_format;
     ALTER TABLE organizations DROP COLUMN country;
-    INSERT INTO users VALUES ('u1', 'earlier@example.test', 'Earlier (synthetic)', 'x', 0, '2026-12-13T08:00:00.000Z');
+    INSERT INTO users VALUES ('${OLD_USER}', 'earlier@example.test', 'Earlier (synthetic)', 'x', 0, '2026-12-13T08:00:00.000Z');
     INSERT INTO organizations (id, name, created_at, created_by, name_key)
-      VALUES ('${OLD_ORG}', 'Older Org', '2026-12-13T08:00:00.000Z', 'u1', 'older org');
+      VALUES ('${OLD_ORG}', 'Older Org', '2026-12-13T08:00:00.000Z', '${OLD_USER}', 'older org');
   `);
-  const insert = db.prepare(`INSERT INTO units VALUES (?, '${OLD_ORG}', ?, ?, '2026-12-13T09:00:00.000Z', 'u1')`);
+  const insert = db.prepare(`INSERT INTO units VALUES (?, '${OLD_ORG}', ?, ?, '2026-12-13T09:00:00.000Z', '${OLD_USER}')`);
   [
     ['Older FCP', 'RW0101'],
     ['Test FCP Alpha', 'TEST-001'],
@@ -71,12 +72,15 @@ describe('country and code format of an organization', () => {
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'ppg-country-'));
     const file = join(dir, 'older.sqlite');
-    createOlderDatabase(file);
-    const before = new DatabaseSync(file);
-    older = rows(before, 'units');
-    assert.equal(before.prepare('PRAGMA table_info(organizations)').all().some((c) => c.name === 'country'), false);
-    before.close();
+    if (!onPostgres) {
+      createOlderDatabase(file);
+      const before = new DatabaseSync(file);
+      older = rows(before, 'units');
+      assert.equal(before.prepare('PRAGMA table_info(organizations)').all().some((c) => c.name === 'country'), false);
+      before.close();
+    }
     t = await startTestServer({ databaseFile: file });
+    if (onPostgres) older = rows(t.db, 'units');
     addMembership(t.db, t.users.admin.id, OLD_ORG, t.users.alice.id, 'org_admin');
     addMembership(t.db, t.users.admin.id, OLD_ORG, t.users.carol.id, 'member');
     admin = await t.login('admin@example.test');
@@ -287,7 +291,7 @@ describe('country and code format of an organization', () => {
 
   it('saves nothing when the audit record cannot be saved', async () => {
     const before = state();
-    t.db.exec("CREATE TRIGGER test_break BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;");
+    t.breakOn('audit_events', 'INSERT');
     assert.equal((await assign()).status, 500);
     assert.deepEqual(state(), before);
   });
@@ -306,17 +310,19 @@ describe('country and code format of an organization', () => {
       'UPDATE organizations SET country = NULL',
       "UPDATE organizations SET fcp_code_format = 'other'",
       'UPDATE organizations SET fcp_code_format = NULL',
-      `INSERT OR REPLACE INTO organizations (${fields}, country) SELECT ${fields}, 'UG' FROM organizations WHERE id = '${OLD_ORG}'`,
+      ...(onPostgres ? [] : [`INSERT OR REPLACE INTO organizations (${fields}, country) SELECT ${fields}, 'UG' FROM organizations WHERE id = '${OLD_ORG}'`]),
       `DELETE FROM organizations WHERE id = '${OLD_ORG}'`,
-      `INSERT INTO organizations (${fields}) VALUES ('n', 'No Country', 'x', 'u1', 'no country')`,
+      `INSERT INTO organizations (${fields}) VALUES ('${FCP_ID(9)}', 'No Country', '2026-12-13T08:00:00.000Z', '${OLD_USER}', 'no country')`,
     ]) {
-      assert.throws(() => t.db.exec(sql), /country/, sql);
+      refusedToPpg(sql);
+      const told = onPostgres && sql.startsWith('DELETE') ? /violates foreign key constraint/ : /country/;
+      assert.throws(() => t.db.exec(sql), told, sql);
     }
     assert.deepEqual(rows(t.db, 'organizations'), before);
   });
 
   it('the database refuses a format without a country', () => {
-    assert.throws(() => t.db.exec("UPDATE organizations SET fcp_code_format = 'compassion-rw-v1'"), /needs a country/);
+    assert.throws(() => t.db.exec("UPDATE organizations SET fcp_code_format = 'compassion-rw-v1'"), words(/needs a country/, /violates check constraint "organizations_format_needs_country"/));
   });
 
   // ---------- In the browser ----------

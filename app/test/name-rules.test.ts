@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { RWANDA, startTestServer } from './helpers.ts';
+import { RWANDA, startTestServer, words } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // Review finding L2: organization and FCP names must not hide characters that make two
@@ -96,9 +96,13 @@ describe('organization and FCP name rules', () => {
   it('enforces the rule in the database itself, also when a caller leaves the comparison form out', () => {
     const existing = t.db.prepare("SELECT name_key, created_by FROM organizations WHERE name = 'Communauté Évangélique Espérance'").get() as { name_key: string; created_by: string };
     const insert = t.db.prepare("INSERT INTO organizations (id, name, name_key, created_at, created_by, country) VALUES (?, ?, ?, ?, ?, 'RW')");
-    assert.throws(() => insert.run('direct-1', 'COMMUNAUTÉ ÉVANGÉLIQUE ESPÉRANCE', existing.name_key, 'x', existing.created_by), /UNIQUE constraint failed/);
-    assert.throws(() => insert.run('direct-2', 'Another Synthetic Name', null, 'x', existing.created_by), /name_key is required/);
-    assert.throws(() => t.db.exec('UPDATE organizations SET name_key = NULL'), /name_key is required/);
+    const id = '99999999-0000-4000-8000-000000000001';
+    const created = '2026-12-13T08:00:00.000Z';
+    const taken = words(/UNIQUE constraint failed/, /violates unique constraint "organizations_name_key"/);
+    const required = words(/name_key is required/, /null value in column "name_key"/);
+    assert.throws(() => insert.run(id, 'COMMUNAUTÉ ÉVANGÉLIQUE ESPÉRANCE', existing.name_key, created, existing.created_by), taken);
+    assert.throws(() => insert.run(id, 'Another Synthetic Name', null, created, existing.created_by), required);
+    assert.throws(() => t.db.exec('UPDATE organizations SET name_key = NULL'), required);
   });
 
   it('collapses repeated spaces and trims ordinary spaces, so look-alike names are duplicates', async () => {

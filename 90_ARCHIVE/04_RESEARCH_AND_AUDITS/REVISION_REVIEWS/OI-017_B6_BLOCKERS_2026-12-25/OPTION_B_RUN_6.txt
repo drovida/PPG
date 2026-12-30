@@ -1,0 +1,73 @@
+PASS|OB.first_start_needs_an_approval|REFUSED there is no service record, so the first start needs an approval
+PASS|OB.first_start_with_a_recovery_approval|refused: no stop is on record
+PASS|OB.serves_while_clear|the stand-in for PPG answers requests from the database, as ppg_app
+PASS|OB.no_false_stop|12 seconds, with at least two full looks and about 45 looks at the connections
+# 56 s
+PASS|OB.superuser_stops_ppg.ppg|no answer 103 ms after the connection was open; the record says: the watcher has open findings / session|postgres in ppg from 127.0.0.1 (client backend): a superuser connection; process 34844, since 2026-12-25T12:16:11.159Z
+PASS|OB.its_connections_are_closed|0 connections of ppg_app are left
+PASS|OB.stays_stopped_after_the_connection_closed|12 seconds after the superuser left, PPG is still stopped and the watcher still not clear
+PASS|OB.no_automatic_restart|10 starts by a script: all refused, and nothing was added to the service record
+PASS|OB.a_clear_watcher_is_not_an_approval|REFUSED PPG was stopped, and no approval answers that stop
+PASS|OB.wrong_approvals_are_refused|refused: not signed, signed with another key, changed after it was signed, for another stop, for another baseline, reviewed before something was added to the record, as planned maintenance, as a first start, without a decision, with a reference already used, a signed window instead of an approval, without the passphrase, while a superuser is connected (the watcher has open findings)
+PASS|OB.resumes_after_the_approval|a new baseline, an approval signed for this stop, and a start by hand: PPG serves
+PASS|OB.superuser_stops_ppg.postgres|no answer 236 ms after the connection was open; the record says: the watcher has open findings / session|postgres in postgres from 127.0.0.1 (client backend): a superuser connection; process 22312, since 2026-12-25T12:16:47.369Z
+PASS|OB.superuser_stops_ppg.template1|no answer 319 ms after the connection was open; the record says: the watcher has open findings / session|postgres in template1 from 127.0.0.1 (client backend): a superuser connection; process 15692, since 2026-12-25T12:16:53.522Z
+PASS|OB.an_approval_counts_once|the approval of the last recovery is refused for the next stop
+PASS|OB.a_line_written_by_hand_is_no_approval|REFUSED the approval in the service record is not valid
+# 117 s
+PASS|OB.orderly_end|CLOSED
+PASS|OB.ordinary_restart|after an orderly end, with the same watcher and nothing new in its record, PPG starts without an approval
+PASS|OB.window_is_seen|MW-2026-12-25-1, signed and open: the watcher is not clear as long as it lasts
+PASS|OB.no_start_during_a_window|REFUSED the watcher has open findings
+PASS|OB.window_approval_before_the_review|refused while the window is open and a superuser is connected
+PASS|OB.maintenance_is_recognised|PPG's own change window (pg-dev.ts window-open, migrate, window-close), 3 test databases and one change: the long connection is listed as expected, and none is taken for a stranger
+RECORD|OB.maintenance_list_is_not_complete|the server's log shows 6 connections of postgres and ppg_migrator in this window; the watcher lists 1. The others were too short
+RECORD|OB.review_list|2 differences between the two baselines, for the Product Owner to read: role|ppg_migrator: reads as approved, but it was written again since (changed and put back, or a new password) / comment|pg_authid 16389: not in the approved baseline: changed in a maintenance window
+PASS|OB.window_change_is_on_the_review_list|both changes that last are listed: the comment on ppg_app and the new password of ppg_migrator
+PASS|OB.maintenance_completed|window over, new baseline, approval of the kind window: PPG serves again
+PASS|OB.authorized_connection_stops_ppg_too|PPG was left running by mistake: an open window and its own connection stop it after 52 ms
+# 150 s
+PASS|OB.stranger_during_maintenance|beside the expected connection: session|postgres in postgres from 127.0.0.1 (client backend): a superuser connection; process 32880, since 2026-12-25T12:17:44.911Z
+PASS|OB.what_counts_as_a_stranger|reported: without the badge, wrong badge, replication with the badge, still open after the window, before it begins, window signed with another key, window not signed
+PASS|OB.the_window_no_longer_counts|this was more than planned maintenance, so it needs a recovery approval: session|postgres in postgres from 127.0.0.1 (client backend): a superuser connection; process 32880, since 2026-12-25T12:17:44.911Z. The next start is refused and writes a stop
+PASS|OB.recovery_after_a_voided_window|only a recovery approval brings PPG back
+PASS|OB.server_restart_in_a_window|nobody could look while the server was off, so the window's approval isn't enough: this was more than planned maintenance, so it needs a recovery approval: watcher|can't check: the database system is shutting down
+# 188 s
+PASS|OB.killed_ppg_does_not_come_back|REFUSED PPG had no orderly end; 5 more starts add nothing
+PASS|OB.emergency_is_not_planned_maintenance|an approval of the kind window is refused
+PASS|OB.emergency_completed|after the review and a recovery approval
+# 206 s
+PASS|OB.watcher_killed|PPG stopped 4859 ms after the watcher was killed: the watcher's last glance isn't current (5006 ms)
+PASS|OB.watcher_back_is_not_enough|the watcher answers again, and PPG stays stopped
+PASS|OB.watcher_restarted_quickly|the watcher was ended and started again at once. PPG stopped: the watcher has open findings
+PASS|OB.damaged_answer|PPG stopped 200 ms after the watcher's answer was damaged: the watcher has given no readable answer
+PASS|OB.watcher_hangs_4_s|PPG stopped 4644 ms after the watcher began to hang: the watcher has open findings / watch|nobody looked at the connections for 4 s. Later the watcher reports by itself: watch|nobody looked at the connections for 4 s
+PASS|OB.watcher_hangs_8_s|PPG stopped 5165 ms after the watcher began to hang: the watcher's last glance isn't current (5165 ms). Later the watcher reports by itself: watch|nobody looked at the connections for 8 s
+PASS|OB.baseline_replaced_while_ppg_serves|a new baseline alone stops PPG: the watcher has open findings
+PASS|OB.watcher_restarted_while_ppg_is_off|after an orderly end too: the watcher was started again, so nobody looked for a while
+PASS|OB.database_stopped|PPG stopped: the watcher has open findings / watcher|can't check: the database system is shutting down
+PASS|OB.database_back_is_not_enough|the watcher is clear again, and PPG stays stopped
+PASS|OB.stop_that_cannot_be_written|PPG ends all the same, and the next start refuses: REFUSED PPG had no orderly end
+PASS|OB.damaged_service_record|REFUSED the service record is damaged: record|line 3 doesn't follow from the line before it; nothing was added
+# 333 s
+PASS|OB.who_is_a_superuser|noticed: another superuser account, an account that may become one, the watcher's own application name, replication, acting as ppg_app, an account dropped while connected. Within 278 ms
+PASS|OB.undetermined_connection|reported after 5447 ms: session|somebody from 127.0.0.1 hasn't signed in after 5 s, so it can't be determined who it is; process 28472, since 2026-12-25T12:20:54.308Z
+PASS|OB.ordinary_connections_are_quiet|40 new connections of ppg_app in 2 seconds, and one of ppg_backup: no finding
+RECORD|OB.cost_of_the_watcher|10 % of one processor core and 65 MB of memory, with an idle server
+# 394 s
+RECORD|OB.connection_of_0_ms|noticed 0 of 20
+RECORD|OB.connection_of_100_ms|noticed 9 of 20
+RECORD|OB.connection_of_250_ms|noticed 17 of 20
+PASS|OB.connection_of_500_ms|noticed 20 of 20
+PASS|OB.connection_of_1000_ms|noticed 20 of 20
+RECORD|OB.connection_of_500_ms_under_load|with 4 busy connections of ppg_app: noticed 20 of 20
+RECORD|OB.watcher_held_up_for_500_ms|noticed 8 of 10: as a connection, or because the watcher got no answer
+PASS|OB.watcher_held_up_for_2000_ms|noticed 10 of 10: as a connection, or because the watcher got no answer
+RECORD|OB.refused_attempts|20 wrong passwords for postgres: NOT NOTICED by the watcher. The server's log holds 20 such lines
+# 545 s
+PASS|OB.door_closed|20 attempts of postgres with the right password: 20 refused by the connection rules, and PPG goes on serving
+PASS|OB.door_opened_for_a_moment|rules changed, one short superuser connection, rules put back: noticed 10 of 10, and PPG stopped
+PASS|OB.maintenance_with_the_door|window, door opened, work, door closed, new baseline, approval: PPG serves
+RECORD|OB.service_record|72 lines, chain intact: 23 started, 8 closed, 19 stopped, 22 approved
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_optb_8e0e659a0d3342c5b5f94a265d507892; 636 s
+# 53 PASS, 10 RECORD

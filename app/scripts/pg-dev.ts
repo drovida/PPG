@@ -16,6 +16,7 @@
 // instead: port 55433, marker ppg.disposable_instance. Only there:
 //   node scripts/pg-dev.ts t25 --throwaway <folder>   T25, which changes the database and undoes it
 //   node scripts/pg-dev.ts migrate --throwaway <folder> --migrations <folder>   test migrations
+//   node scripts/pg-dev.ts app-passwords --throwaway <folder>   new passwords for ppg_app and ppg_login (M2)
 // This script never deletes a folder.
 //
 // On the development instance, a window is opened only with the Product Owner's approval of the
@@ -24,12 +25,14 @@
 // The development instance lives in %USERPROFILE%\PPG_Dev, outside the repository and outside OneDrive.
 // Synthetic data only. This script never touches app/.data, which holds real records.
 // Passwords are generated here and kept only in <instance>\secrets (this Windows user only): the superuser's
-// in pgpass.conf, the migrator's in migrator.pgpass while a window is open. They are never printed.
+// in pgpass.conf, the migrator's in migrator.pgpass while a window is open, and those of PPG's two accounts in
+// ppg_app.env and ppg_login.env. They are never printed.
 import { spawnSync } from 'node:child_process';
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
+import { approvedList } from './approved-list.ts';
 
 const ZIP_SIZE = 389_514_203;
 const ZIP_SHA256 = 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'; // EDB's published checksum
@@ -119,13 +122,15 @@ local    replication                 all                                        
 # 2. PPG roles: only their databases, only from loopback
 host     ppg,/^ppg_test_[0-9a-f]+$   ppg_app                            127.0.0.1/32   scram-sha-256
 host     ppg,/^ppg_test_[0-9a-f]+$   ppg_app                            ::1/128        scram-sha-256
+host     ppg,/^ppg_test_[0-9a-f]+$   ppg_login                          127.0.0.1/32   scram-sha-256
+host     ppg,/^ppg_test_[0-9a-f]+$   ppg_login                          ::1/128        scram-sha-256
 host     ppg,/^ppg_test_[0-9a-f]+$   ppg_migrator                       127.0.0.1/32   scram-sha-256
 host     ppg,/^ppg_test_[0-9a-f]+$   ppg_migrator                       ::1/128        scram-sha-256
 host     ppg                         ppg_backup                         127.0.0.1/32   scram-sha-256
 host     ppg                         ppg_backup                         ::1/128        scram-sha-256
 # 3. Explicit rejects for PPG roles anywhere else, placed before any broader rule
-host     all                         ppg_app,ppg_migrator,ppg_backup    all            reject
-local    all                         ppg_app,ppg_migrator,ppg_backup                   reject
+host     all                         ppg_app,ppg_login,ppg_migrator,ppg_backup   all   reject
+local    all                         ppg_app,ppg_login,ppg_migrator,ppg_backup         reject
 # 4. Superuser (setup, break-glass, test harness), loopback only
 host     all                         postgres                           127.0.0.1/32   scram-sha-256
 host     all                         postgres                           ::1/128        scram-sha-256
@@ -195,7 +200,7 @@ function status() {
   expect('data checksums', psql('SHOW data_checksums'), 'on');
   expect('password_encryption', psql('SHOW password_encryption'), 'scram-sha-256');
   expect('pg_hba rules with errors', psql('SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL'), '0');
-  expect('pg_hba rules loaded', psql('SELECT count(*) FROM pg_hba_file_rules'), '14');
+  expect('pg_hba rules loaded', psql('SELECT count(*) FROM pg_hba_file_rules'), '16');
   expect('first rule', psql('SELECT type || \' \' || array_to_string(database, \',\') || \' \' || auth_method FROM pg_hba_file_rules ORDER BY rule_number LIMIT 1'), 'host replication reject');
   // Listening on loopback only, never on 0.0.0.0 or [::].
   const lines = run(join(SYSTEM32, 'netstat.exe'), ['-ano']).stdout.split('\n').filter((l) => l.includes(`:${PORT} `) && l.includes('LISTENING'));
@@ -260,14 +265,28 @@ function scramVerifier(password: string) {
   return `SCRAM-SHA-256$4096:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
+/** §11: a new password, set as a SCRAM hash with statement logging off. */
+function newPassword(role: string): string {
+  const password = randomBytes(24).toString('base64url');
+  run(join(BIN, 'psql.exe'), ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres'], {
+    env: pgEnv(), input: `SET log_statement = 'none';\nALTER ROLE ${role} PASSWORD '${scramVerifier(password)}';\n`,
+  });
+  return password;
+}
+
+/** The passwords of PPG's two accounts, each in a file of its own that only this Windows user may read (PO-R4-05, safeguard 5). */
+function appPasswords() {
+  if (!THROWAWAY) stop('PPG runs on PostgreSQL only in disposable installations so far.');
+  for (const [role, setting] of [['ppg_app', 'PPG_PG_PASSWORD'], ['ppg_login', 'PPG_PG_LOGIN_PASSWORD']]) {
+    writeFileSync(join(SECRETS, `${role}.env`), `${setting}=${newPassword(role)}\n`);
+  }
+  console.log(`New passwords for ppg_app and ppg_login, in ${SECRETS} (for node --env-file).`);
+}
+
 function windowOpen() {
   if (existsSync(MIGRATOR_PGPASS)) stop('A window is already open: close it first (window-close).');
   psqlFile('postgres', 'window_open.sql');
-  // §11: a new password for every window, set as a SCRAM hash with statement logging off.
-  const password = randomBytes(24).toString('base64url');
-  run(join(BIN, 'psql.exe'), ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres'], {
-    env: pgEnv(), input: `SET log_statement = 'none';\nALTER ROLE ppg_migrator PASSWORD '${scramVerifier(password)}';\n`,
-  });
+  const password = newPassword('ppg_migrator'); // a new one for every window
   writeFileSync(MIGRATOR_PGPASS, ['localhost', '127.0.0.1', '::1'].map((h) => `${h.replace(/:/g, '\\:')}:${PORT}:*:ppg_migrator:${password}\n`).join(''));
   console.log('Window open: ppg_migrator can log in, with its memberships, until window-close.');
 }
@@ -289,9 +308,7 @@ function migrate() {
   const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
   const badNames = files.filter((f) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(f));
   if (badNames.length) stop(`Not a migration file name: ${badNames.join(', ')}`);
-  const approved = new Map(readFileSync(join(dir, 'approved.sha256'), 'utf8').split(/\r?\n/)
-    .map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-    .map((l) => { const [hash, name] = l.split(/\s+/); return [name, hash] as const; }));
+  const approved = approvedList(readFileSync(join(dir, 'approved.sha256'), 'utf8'), THROWAWAY !== undefined);
   const hasRegistry = psqlM(['-c', "SET ROLE ppg_owner; SELECT to_regclass('ppg_meta.schema_migrations') IS NOT NULL"]).stdout.trim() === 't';
   const applied = new Map(hasRegistry
     ? psqlM(['-c', "SET ROLE ppg_owner; SELECT name || ' ' || sha256 FROM ppg_meta.schema_migrations ORDER BY name"])
@@ -323,6 +340,7 @@ function migrate() {
 
 switch (args[0]) {
   case 'install': await install(flag('--zip')); break;
+  case 'app-passwords': appPasswords(); break;
   case 'window-open': windowOpen(); break;
   case 'window-close': windowClose(); break;
   case 'migrate': migrate(); break;
@@ -335,5 +353,5 @@ switch (args[0]) {
   case 't25': t25(); break;
   case 'fingerprint': fingerprint(); break;
   default: stop('Use one of: install --zip <path>, init, start, status, setup, verify, fingerprint, t25, '
-    + 'window-open, migrate [--migrations <folder>], window-close, stop [--throwaway <folder>].');
+    + 'app-passwords, window-open, migrate [--migrations <folder>], window-close, stop [--throwaway <folder>].');
 }

@@ -1,0 +1,114 @@
+PASS|TierC.profile|this run's data directory, ppg.disposable_instance = on, no ppg.instance_purpose, port 55433, started by this run
+PASS|TierC.tier_p_refuses|Tier P's profile on this instance: the instance carries ppg.disposable_instance
+PASS|TierC.migrations|Applied 0001_migration_registry.sql. Applied 0002_feature01_tables.sql. Applied 0003_access_foundation.sql. Applied 0004_application_functions.sql. Applied 0005_feature01_denials.sql. Again: Nothing to apply.
+PASS|TierC.checks|127 of 127 pass
+PASS|T3a.test_database|owner postgres, template f, connections allowed t, access {postgres=CTc/postgres,ppg_app=c/postgres,ppg_migrator=c/postgres,ppg_backup=c/postgres}
+PASS|T3a.test_database.ppg_app|connect t, create f, temporary f
+PASS|T3a.test_database.ppg_audit_writer|connect f, create f, temporary f
+PASS|T3a.test_database.ppg_backup|connect t, create f, temporary f
+PASS|T3a.test_database.ppg_ddl_logger|connect f, create f, temporary f
+PASS|T3a.test_database.ppg_migrator|connect t, create f, temporary f
+PASS|T3a.test_database.ppg_owner|connect f, create f, temporary f
+PASS|T3a.test_database.ppg_provisioner|connect f, create f, temporary f
+PASS|T3a.test_database.ppg_security|connect f, create f, temporary f
+PASS|T3a.test_database.settings|-: ppg.test_run=1b5c30b2f50da9dd9a8ab0df1c41c621
+PASS|TierL.refuses_ppg|ppg: this is the ppg database
+PASS|TierL.accepts_this_run|ppg_test_22b91120f22d798b carries this run's marker
+PASS|TierL.refuses_other_run|for another run ID: its ppg.test_run marker is not this run's ID
+PASS|T3b.ppg_app.ppg|connected
+PASS|T3b.ppg_app.ppg_test|connected
+PASS|T3b.ppg_migrator.ppg|connected
+PASS|T3b.ppg_migrator.ppg_test|connected
+PASS|T3b.ppg_backup.ppg|connected
+PASS|T3b.ppg_backup.ppg_test|pg_hba.conf rejects connection for host "127.0.0.1", user "ppg_backup", database "ppg_test_22b91120f22d798b", no encryption
+PASS|T3b.ppg_owner.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_security.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_provisioner.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_audit_writer.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_ddl_logger.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_app.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_migrator.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.ppg_backup.elsewhere|postgres: pg_hba.conf rejects connection for host ; template1: pg_hba.conf rejects connection for host ; ppg_other: pg_hba.conf rejects connection for host ; ppg_test_x: pg_hba.conf rejects connection for host ; ppg_test_template: pg_hba.conf rejects connection for host 
+PASS|T3b.replication.physical.postgres|pg_hba.conf rejects replication connection for host "127.0.0.1", user "postgres", no encryption
+PASS|T3b.replication.physical.ppg_app|pg_hba.conf rejects replication connection for host "127.0.0.1", user "ppg_app", no encryption
+PASS|T3b.replication.physical.ppg_migrator|pg_hba.conf rejects replication connection for host "127.0.0.1", user "ppg_migrator", no encryption
+PASS|T3b.replication.physical.ppg_backup|pg_hba.conf rejects replication connection for host "127.0.0.1", user "ppg_backup", no encryption
+PASS|T3b.replication.logical.ppg_app|permission denied to start WAL sender
+PASS|T3b.replication.logical.ppg_backup|permission denied to start WAL sender
+RECORD|T3b.replication.logical.postgres|the superuser's logical replication connection to ppg: connected
+PASS|T3b.unknown_role.ppg_nosuch|pg_hba.conf rejects connection for host "127.0.0.1", user "ppg_nosuch", database "ppg", no encryption
+PASS|T3b.unknown_role.nosuch|pg_hba.conf rejects connection for host "127.0.0.1", user "nosuch", database "postgres", no encryption
+PASS|T3b.fresh_role_no_connect|a new role's CONNECT: ppg false, ppg_test_22b91120f22d798b false
+PASS|T3b.first_match.broad_line_after_section_3|0 rule errors; ppg_app to postgres: pg_hba.conf rejects connection for host "127.0.0.1", user "ppg_app", database "postgres", no encryption
+PASS|T3b.first_match.broad_line_before_section_2|0 rule errors; ppg_app to postgres: connected
+PASS|T3b.first_match.restored|the §3.2c file again; ppg_app to postgres: pg_hba.conf rejects connection for host "127.0.0.1", user "ppg_app", database "postgres", no encryption
+RECORD|T3b.non_loopback|not simulated this way: connected
+PASS|T3b.listen_addresses_restored|localhost only again; pg-dev.ts status passes
+PASS|T22.baseline|every check passes before the changes
+PASS|T22.role_attribute|ALTER ROLE ppg_app CREATEDB: caught by T1.role.ppg_app, T1.superuser_only_postgres
+PASS|T22.membership|GRANT ppg_owner TO ppg_app: caught by T1.memberships
+PASS|T22.database_permission|GRANT CREATE ON DATABASE ppg TO ppg_app: caught by T3a.database.ppg_app
+PASS|T22.database_setting|ALTER DATABASE ppg SET work_mem = '8MB': caught by T3a.database
+PASS|T22.event_trigger_disabled|ALTER EVENT TRIGGER ppg_ddl_end DISABLE: caught by T25.7.event_triggers
+PASS|T22.truncate_guard_disabled|ALTER TABLE ppg.units DISABLE TRIGGER units_deny_truncate: caught by T2.protection.ppg.units
+PASS|T22.truncate_guard_dropped|DROP TRIGGER units_deny_truncate ON ppg.units: caught by T2.protection.ppg.units
+PASS|T22.on_unit_insert_disabled|ALTER TABLE ppg.units DISABLE TRIGGER on_unit_insert: caught by T2.trigger.on_unit_insert
+PASS|T22.on_unit_insert_dropped|DROP TRIGGER on_unit_insert ON ppg.units: caught by T2.trigger.on_unit_insert
+PASS|T22.policy_changed|ALTER POLICY tenant_guard ON ppg.units USING (true) WITH CHECK (true): caught by T2.tenant_guard
+RECORD|T22.function_body_changed|CREATE OR REPLACE FUNCTION ppg_privileged.deny_truncate() RETURNS trigger LANGUAGE plpgsql: not caught by the B1 to B4 checks; B6's drift check (§8.4) must catch it
+RECORD|T22.extension_added|CREATE EXTENSION pgcrypto SCHEMA public: not caught by the B1 to B4 checks; B6's drift check (§8.4) must catch it
+PASS|T22.column_grant|GRANT UPDATE (name) ON ppg.units TO ppg_app: caught by T3a.grants
+PASS|T22.truncate_grant|GRANT TRUNCATE ON ppg.units TO ppg_app: caught by T3a.no_truncate_grants, T3a.grants
+PASS|T22.app_isolation_default|ALTER ROLE ppg_app SET default_transaction_isolation = 'serializable': caught by T1.role_settings
+PASS|T22.every_account_setting|ALTER ROLE ALL SET row_security = 'off': caught by T1.role_settings
+RECORD|T22.statistics_target|ALTER TABLE ppg.units ALTER COLUMN name SET STATISTICS 500: not caught by the B1 to B4 checks; B6's drift check (§8.4) must catch it
+PASS|T22.extended_statistics|CREATE STATISTICS ppg.t22_units ON organization_id, code FROM ppg.units: caught by T2.no_extended_statistics
+PASS|T22.third_event_trigger|CREATE EVENT TRIGGER t22_extra ON ddl_command_start EXECUTE FUNCTION ppg_privileged.log_dd: caught by T25.7.event_triggers
+PASS|T22.log_ddl_owner|ALTER FUNCTION ppg_privileged.log_ddl() OWNER TO postgres: caught by T25.7.log_ddl
+PASS|T22.ddl_logger_login|ALTER ROLE ppg_ddl_logger LOGIN: caught by T1.role.ppg_ddl_logger
+PASS|T22.ddl_logger_grant|GRANT SELECT ON ppg_privileged.ddl_log TO ppg_ddl_logger: caught by T3a.ddl_log
+PASS|T22.alter_system_reload|ALTER SYSTEM SET log_statement = 'none' and reload: caught by T18.setting.log_statement
+PASS|T22.undone|every check passes again after each change was undone
+PASS|T24.fixture|2 FCPs and their 2 unit.created events in the source
+PASS|T24.dump|pg_dump -Fc of ppg, by the superuser (backup controls D9 are OPEN): 103234 bytes
+FAIL|tierc.evidence|not exported: C:\Users\HP\PPG_Dev_Evidence: others have access to it: JAH\CodexSandboxUsers:(OI)(CI)(RX)
+PASS|TierC.stopped|Stopped.
+PASS|T24.profile|a second disposable instance: its own run folder, data directory, markers and start time
+PASS|T24.restore|roles and settings by 01_cluster.sql, then pg_restore of the dump in one transaction
+PASS|T24.checks|All 127 checks passed.
+PASS|T24.no_sessions|0 other client sessions after the restore
+PASS|T24.same.fcps|as in the source: [{"id":"5421a749-c6ef-4fca-98ca-6e4e9629fbf8","organization_id":"4f7d8c6c-3702-449d-ad12-823bb2ae2256","code":"RW9302","
+PASS|T24.same.unitCreated|as in the source: [{"id":"1","organization_id":"4f7d8c6c-3702-449d-ad12-823bb2ae2256","target_type":"unit","target_id":"b136c717-4348-49d1
+PASS|T24.same.auditRows|as in the source: [{"n":2}]
+PASS|T24.same.logDdl|as in the source: [{"owner":"ppg_ddl_logger","prosecdef":true,"acl":"{ppg_ddl_logger=X/ppg_ddl_logger}","proconfig":["search_path=pg_catal
+PASS|T24.same.eventTriggers|as in the source: [{"evtname":"ppg_ddl_drop","evtevent":"sql_drop","evtenabled":"O","owner":"postgres","fn":"ppg_privileged.log_ddl()"},{"
+PASS|T24.T22.baseline|every check passes before the changes
+PASS|T24.T22.role_attribute|ALTER ROLE ppg_app CREATEDB: caught by T1.role.ppg_app, T1.superuser_only_postgres
+PASS|T24.T22.membership|GRANT ppg_owner TO ppg_app: caught by T1.memberships
+PASS|T24.T22.database_permission|GRANT CREATE ON DATABASE ppg TO ppg_app: caught by T3a.database.ppg_app
+PASS|T24.T22.database_setting|ALTER DATABASE ppg SET work_mem = '8MB': caught by T3a.database
+PASS|T24.T22.event_trigger_disabled|ALTER EVENT TRIGGER ppg_ddl_end DISABLE: caught by T25.7.event_triggers
+PASS|T24.T22.truncate_guard_disabled|ALTER TABLE ppg.units DISABLE TRIGGER units_deny_truncate: caught by T2.protection.ppg.units
+PASS|T24.T22.truncate_guard_dropped|DROP TRIGGER units_deny_truncate ON ppg.units: caught by T2.protection.ppg.units
+PASS|T24.T22.on_unit_insert_disabled|ALTER TABLE ppg.units DISABLE TRIGGER on_unit_insert: caught by T2.trigger.on_unit_insert
+PASS|T24.T22.on_unit_insert_dropped|DROP TRIGGER on_unit_insert ON ppg.units: caught by T2.trigger.on_unit_insert
+PASS|T24.T22.policy_changed|ALTER POLICY tenant_guard ON ppg.units USING (true) WITH CHECK (true): caught by T2.tenant_guard
+RECORD|T24.T22.function_body_changed|CREATE OR REPLACE FUNCTION ppg_privileged.deny_truncate() RETURNS trigger LANGUAGE plpgsql: not caught by the B1 to B4 checks; B6's drift check (§8.4) must catch it
+RECORD|T24.T22.extension_added|CREATE EXTENSION pgcrypto SCHEMA public: not caught by the B1 to B4 checks; B6's drift check (§8.4) must catch it
+PASS|T24.T22.column_grant|GRANT UPDATE (name) ON ppg.units TO ppg_app: caught by T3a.grants
+PASS|T24.T22.truncate_grant|GRANT TRUNCATE ON ppg.units TO ppg_app: caught by T3a.no_truncate_grants, T3a.grants
+PASS|T24.T22.app_isolation_default|ALTER ROLE ppg_app SET default_transaction_isolation = 'serializable': caught by T1.role_settings
+PASS|T24.T22.every_account_setting|ALTER ROLE ALL SET row_security = 'off': caught by T1.role_settings
+RECORD|T24.T22.statistics_target|ALTER TABLE ppg.units ALTER COLUMN name SET STATISTICS 500: not caught by the B1 to B4 checks; B6's drift check (§8.4) must catch it
+PASS|T24.T22.extended_statistics|CREATE STATISTICS ppg.t22_units ON organization_id, code FROM ppg.units: caught by T2.no_extended_statistics
+PASS|T24.T22.third_event_trigger|CREATE EVENT TRIGGER t22_extra ON ddl_command_start EXECUTE FUNCTION ppg_privileged.log_dd: caught by T25.7.event_triggers
+PASS|T24.T22.log_ddl_owner|ALTER FUNCTION ppg_privileged.log_ddl() OWNER TO postgres: caught by T25.7.log_ddl
+PASS|T24.T22.ddl_logger_login|ALTER ROLE ppg_ddl_logger LOGIN: caught by T1.role.ppg_ddl_logger
+PASS|T24.T22.ddl_logger_grant|GRANT SELECT ON ppg_privileged.ddl_log TO ppg_ddl_logger: caught by T3a.ddl_log
+PASS|T24.T22.alter_system_reload|ALTER SYSTEM SET log_statement = 'none' and reload: caught by T18.setting.log_statement
+PASS|T24.T22.undone|every check passes again after each change was undone
+FAIL|restore.evidence|not exported: C:\Users\HP\PPG_Dev_Evidence: others have access to it: JAH\CodexSandboxUsers:(OI)(CI)(RX)
+PASS|T24.stopped|Stopped.
+RECORD|TierC.left_for_operator|C:\Users\HP\PPG_TierC\ppg_tierc_1b5c30b2f50da9dd9a8ab0df1c41c621 {"path":"C:\\Users\\HP\\PPG_TierC\\ppg_tierc_1b5c30b2f50da9dd9a8ab0df1c41c621","volumeSerial":"1256330932","fileId":"49539595901101496","created":"2026-12-25T09:59:07.362Z","ownerSid":"S-1-5-21-1558464310-4019711542-2534824485-1001"}
+RECORD|TierC.left_for_operator|C:\Users\HP\PPG_TierC\ppg_tierc_295d4b6f7b32cf5d457a59ca0909761e {"path":"C:\\Users\\HP\\PPG_TierC\\ppg_tierc_295d4b6f7b32cf5d457a59ca0909761e","volumeSerial":"1256330932","fileId":"5629499534645620","created":"2026-12-25T10:00:32.903Z","ownerSid":"S-1-5-21-1558464310-4019711542-2534824485-1001"}
+101 PASS, 2 FAIL, 10 RECORD. 2 Tier C checks failed.

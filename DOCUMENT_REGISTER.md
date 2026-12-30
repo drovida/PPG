@@ -1,79 +1,67 @@
 # Document Register — Partnership Procurement Governance (PPG)
 
-`DOCUMENT_REGISTER.csv` is the master register. The handoff package includes extracted-text copies of the main AI engineering blueprint, technical validation decisions, Kinyarwanda procurement procedure source, supplier anonymity discussion note, standalone Business Rules and Decision Log, and the Business Rules Audit copies. Original DOCX files remain in the ChatGPT Library where noted.
+**Rebuilt on 30 December 2026.** This is the only register. It lists every active document once, with its role. A new document gets a line here, or it isn't part of the active set. The register approves nothing.
 
-**One archive remains Library-only:** `FCP_Procurement_Governance_Graphify_Update_v0.2.zip` could not be materialized into this package. It is not required for Claude's first document audit; retrieve it from the Library before making a final Graphify adoption decision.
+- **Authoritative** documents govern. If two of them differ, the order in `PROJECT_CONSTITUTION.md` §1 decides. The agent files come last in that order. `OPEN_ISSUES.md` and the Blueprint aren't named in it and govern only their own area.
+- **Supporting** documents explain, plan or prove. They never override an authoritative document.
+- Everything in `90_ARCHIVE/` is history. Its list, with old path, new path, reason and fingerprint, is `90_ARCHIVE/ARCHIVE_INDEX.csv`.
 
-The unrelated `Pasted text(3).txt` was inspected and excluded because it contains unrelated shopping/product material.
+## 1. Authoritative
 
-The package's document inventory is complete for the PPG-relevant items located in the Library listing, subject to the explicit Library-only Graphify archive and original-file provenance notes in the CSV. Claude must still verify file presence and compare duplicate/version candidates before declaring the baseline fully reconciled.
+| Document | Governs | Version and status |
+|---|---|---|
+| `PROJECT_CONSTITUTION.md` | Everything in the project | v0.3 working copy, not signed off (A-19) |
+| `DECISION_LOG.md` | Decisions of the Product Owner | v0.3, D-001 to D-104. Only CONFIRMED entries bind |
+| `BUSINESS_RULES.md` | Procurement rules | v0.3. Each rule has its own status; conflicts K1 to K8 in §18 |
+| `SECURITY_GOVERNANCE.md` | Security requirements | v0.3 |
+| `SYSTEM_ARCHITECTURE.md` | Architecture principles and components | v0.3 |
+| `03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md` | Database and tenant isolation | **The current version of the OI-017 ADR** (D-099). Approved 16 Dec 2026 (A-6). Partly built |
+| `OPEN_ISSUES.md` | What is not decided | v0.3. The next unused ID is OI-126 |
+| `PRODUCT_VISION.md` | Product purpose and scope | v0.1 |
+| `IMPLEMENTATION_ROADMAP.md` | Phases, exit criteria, next milestone | v0.3 |
+| `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` | PC, tools, environment gates 0 to 7 | v1.0 with dated notes |
+| `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | How agents work | The root copies are the only copies (A-18) |
 
+## 2. Supporting
 
-## Addendum — 27 November 2026
+| Document | Use | Status |
+|---|---|---|
+| `README.md` | Start page and folder map | Current |
+| `DOCUMENT_REGISTER.md` | This register | Current |
+| `PPG_DOCUMENT_GOVERNANCE_RESET_AND_DEVELOPMENT_BASELINE.md` | What the reset of 30 Dec 2026 changed; the development baseline and milestone M1 | Dated record. Later status goes into the gates file |
+| `MERGE_CHECKLIST.md` | Before every merge into `main` (D-027) | In use |
+| `BACKUP_PROCEDURE.md` | Backup, restore and backup history | In use |
+| `app/README.md` | What the app does, how to run and test it, its limits | In use |
+| `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md` | The one home for gate status and the state of `OI-017` | Current |
+| `06_EXECUTION_READINESS/REQUIREMENTS_COMPLETENESS_MATRIX.md` | Coverage of the 27 domains; acceptance criteria | Working draft |
+| `06_EXECUTION_READINESS/OI-017_BUILD_PLAN_2026-12-16.md` | Build steps B1 to B9 | In use |
+| `06_EXECUTION_READINESS/OI-017_TEST_EXECUTION_HISTORY_B1-B5_2026-12-17.md` | Every recorded run up to B5 | Evidence, append only |
+| `06_EXECUTION_READINESS/M1_IMPLEMENTATION_REPORT_2026-12-30.md` | Milestone M1: what was built, the results criterion by criterion, limits | Dated record. M1 ACCEPTED by the Product Owner on 30 Dec 2026, within its authorized scope |
+| `06_EXECUTION_READINESS/M2_IMPLEMENTATION_REPORT_2026-12-30.md` | Milestone M2: what is built, the results criterion by criterion, and migration `0006` with its fingerprint | Dated record. M2 ACCEPTED by the Product Owner on 30 Dec 2026, within its authorized scope. `0006` is allowed in disposable installations only; any other use needs the Product Owner's approval of its SHA-256 |
+| `06_EXECUTION_READINESS/PF_SLICE_1_SCOPE_2026-12-14.md` | Scope of the next feature | PROPOSED, not approved |
+| `06_EXECUTION_READINESS/OI-017_OUTSIDE_SPECIALIST_BRIEF_2026-12-16.md` | Brief for the outside review | PROPOSED, waits for A-5 |
+| `06_EXECUTION_READINESS/B6_DESIGN/README.md` | Index of the B6 design, its blockers and open decisions | Current |
+| `06_EXECUTION_READINESS/B6_DESIGN/PRODUCT_OWNER_DECISIONS_2026-12-19.md` | Twenty decisions, word for word | Given by the Product Owner; not yet in `DECISION_LOG.md` |
+| `06_EXECUTION_READINESS/B6_DESIGN/PPG_OI-017_SIGN_IN_DESIGN_REVISION_5_ISSUE_3_PROPOSED_2026-12-24.md` | Sign-in, logout, drift stop, tests | PROPOSED, not approved |
+| `06_EXECUTION_READINESS/B6_DESIGN/PPG_DECISION_1_CONSOLIDATED_2026-12-27.md` | The words of Decisions 1, 7 and 9, with throwaway tests | PROPOSED, not approved |
+| `06_EXECUTION_READINESS/B6_DESIGN/PPG_RECOVERY_DESIGN_REVIEW_AND_NEXT_MILESTONE.md` | Recovery: gaps and RVD-01 to RVD-09 | PROPOSED, not approved |
+| `06_EXECUTION_READINESS/B6_DESIGN/PPG_RECOVERY_DESIGN_ADDENDUM_2026-12-30.md` | Recovery with a separate account: RVD-10 to RVD-12 | PROPOSED, not approved |
+| `06_EXECUTION_READINESS/B6_DESIGN/PPG_OI-017_B6_BLOCKERS_ENGINEERING_REPORT_2026-12-25.md` | Blockers BL-01 to BL-32 | Report |
+| `04_RESEARCH_AND_AUDITS/Business_Rules_Audit_original_copy_A.md` | The AUD findings that other documents cite | Evidence. Complete |
+| `04_RESEARCH_AND_AUDITS/PPG_PHASE1_COMPETITOR_STUDY_2026-11-30.md` | Input for `OI-016` | Research |
+| `04_RESEARCH_AND_AUDITS/PPG_OI-017_POSTGRESQL_DRIVER_ASSESSMENT_2026-12-16.md` | The conditions of A-4 for the package `pg` | Recommendation approved (A-4) |
+| `04_RESEARCH_AND_AUDITS/PPG_OI-125_FINAL_CLOSURE_REPORT_2026-12-24.md`, `04_RESEARCH_AND_AUDITS/PPG_SECURITY_EVENT_2026-12-16_GIT_BASH_KASPERSKY.md` | The record of `OI-125` and its handling rules | Closed 24 Dec 2026 (D-104). Must not be moved |
 
-Updated core documents: `BUSINESS_RULES.md`, `SYSTEM_ARCHITECTURE.md`, `SECURITY_GOVERNANCE.md`, `OPEN_ISSUES.md`, and `DECISION_LOG.md`. The new requirements are recorded as D-043 to D-046 (numbered D-034 to D-037 in the 27 Nov root files; renumbered under A-03). `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` is deliberately unchanged because these are procurement-domain rules, not development-environment decisions.
+## 3. On this PC only, not for use
 
-## Consolidation — 28 November 2026 (baseline v0.3)
+| File | Why it is still here |
+|---|---|
+| `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/REV10_DECISION_REVIEW_INPUT.txt` | Broken encoding, sections missing. Never committed. Not to be used |
+| `04_RESEARCH_AND_AUDITS/PPG_REPOSITORY_CLEANING_REPORT.md` | Never committed, by Product Owner instruction |
 
-Prepared in `PPG_Working` under approvals A-01 to A-26. Not yet signed off (independent review A-19 and Product Owner sign-off pending). The originals in `PPG_Project` are unchanged (A-01, A-02).
+## 4. Source material outside Git
 
-- **Core documents at v0.3:** `DECISION_LOG.md`, `OPEN_ISSUES.md`, `BUSINESS_RULES.md`, `PROJECT_CONSTITUTION.md`, `SECURITY_GOVERNANCE.md`, `SYSTEM_ARCHITECTURE.md`, `IMPLEMENTATION_ROADMAP.md`. `PRODUCT_VISION.md` stays at 0.1 (not changed). `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` is not changed.
-- **Correction (A-26), Foundation Pack v0.2 ZIP:** it was described as "Canonical baseline source" and "Current baseline, subject to consolidation audit". It actually holds the v0.1 (08 Nov 2026) versions of the files. The approved v0.2 baseline is the standalone Business Rules and Decision Log copies in `03_ORIGINAL_SOURCE_MATERIAL/`.
-- **Correction (A-26), Foundation Pack extracted text:** `FCP_Procurement_Governance_Foundation_Pack_extracted.txt` is incomplete. It stops inside the Decision Log at D-012. Use the original DOCX for anything after that point.
-- **Exclusions (A-17):** `Library_Pasted_text_3.txt` (an AliExpress product page) and `Library_Pasted_text_legacy_June_2026.txt` (Closetly material) are not PPG material. Both stay in place; nothing was deleted.
-- **Missing (still):** the 15 Nov 2026 v0.2 `OPEN_ISSUES.md` and `PROJECT_CONSTITUTION.md`.
-- **Register format note:** in `DOCUMENT_REGISTER.csv` the header has 4 columns, but the four rows from `Library_Pasted_text_2.txt` to `FCP_Procurement_Governance_Foundation_Pack_original.docx` have 5 fields. This was kept as found; fixing it needs a decision on the column layout.
-- Rows were added to the CSV for `PROJECT_CONSTITUTION.md` and `IMPLEMENTATION_ROADMAP.md`, which the register did not list.
-
-## Addendum — 30 November 2026
-
-- `DECISION_LOG.md`: new §2.2 records D-047 (temporary interim documentation merge policy) and D-048 (PPG never processes DAO funds; universal rule), both explicitly approved by the Product Owner on 30 Nov 2026. The document stays a v0.3 working copy. No other document was changed by this addendum.
-
-## Addendum — 10 December 2026
-
-Committing any of the files below needs separate Product Owner approval; this addendum does not give it.
-
-- `DECISION_LOG.md`:
-  - D-049 (§2.3), D-050 (§2.4) and D-051 (§2.5) were added on 2 Dec 2026.
-  - §2.6 (6 Dec 2026) records eight principles the Product Owner agreed for `OI-017` database-draft items. They are recorded as D-052 to D-059 (IDs assigned on 11 Dec 2026 with the Product Owner's approval) and are CONFIRMED for the agreed principle only. Their unresolved implementation and technical details stay OPEN, and PostgreSQL and row-level security remain unapproved proposals. On 10 Dec 2026 the section's title, introduction and rationales were clarified, and ADR D2's wording was corrected so that it no longer implies an adopted PostgreSQL architecture.
-  - §2.7 records Product Owner instructions communicated on 10 December 2026.
-  - §2.8 (added 11 Dec 2026) records the Product Owner's final approval of the D-052 to D-059 ID assignment on 11 December 2026. It covers ID assignment only.
-  - The document stays a v0.3 working copy.
-- `OPEN_ISSUES.md`: `OI-016` stays OPEN; its priority changed from P1 to P3 (Product Owner, 2 Dec 2026). Its previous next action is kept as history.
-- `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md`: Gate 2 verification note (29 Nov 2026). On 29 Nov 2026 at 23:43 local time, the Product Owner approved recording the status "Gate 2 remains PARTLY COMPLETE because permission scope still requires Product Owner review." (record corrected 11 Dec 2026). That approval covers recording the status only; the permission scope was not approved or finalized and still requires Product Owner review.
-- `DOCUMENT_REGISTER.csv`: the four rows from `Library_Pasted_text_2.txt` to `FCP_Procurement_Governance_Foundation_Pack_original.docx` now have 4 fields, which resolves the 28 Nov register format note above. Each row's location moved to the start of its Handling note ("Path: …"), and every original value was kept word for word. Approved by the Product Owner on 10 Dec 2026.
-- New rows in `DOCUMENT_REGISTER.csv` (evidence and drafts, not approved decisions):
-  - `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_FEATURE01_2026-12-02.md`
-  - `04_RESEARCH_AND_AUDITS/PPG_PHASE1_COMPETITOR_STUDY_2026-11-30.md`
-  - `04_RESEARCH_AND_AUDITS/PPG_REPOSITORY_CLEANING_REPORT.md` (local only, not committed)
-  - the six files in `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/` other than `REV10_DECISION_REVIEW_INPUT.txt`
-- Not registered:
-  - `REV10_DECISION_REVIEW_INPUT.txt` is not to be committed (broken encoding; it leaves out rev10 §1, §2 and §2a).
-  - `.claude/settings.json` is local only until a security plan has been prepared.
-
-## Addendum — 12 December 2026
-
-Prepared under the Product Owner's documentation consolidation assignment of 12 Dec 2026. The documents below were accepted as the working baseline for execution and committed locally the same day, with Product Owner approval (`DECISION_LOG.md` §2.12). Nothing was pushed. Formal sign-off follows the Codex review (A-19).
-
-- **Out of date above:** the 10 Dec addendum says PostgreSQL and row-level security "remain unapproved proposals". Since 12 Dec 2026 they are the preferred design basis for continued technical design (D-060, `DECISION_LOG.md` §2.9). They are still not an adopted architecture, and installation is not approved. *(15 Dec 2026: a one-off trial installation was approved and run, trial approval 5, synthetic data only; an installation for development is still not approved.)*
-- **New Decision IDs:** D-061 to D-064 were assigned on 12 Dec 2026 with Product Owner approval (`DECISION_LOG.md` §2.10 and §2.11). D-065 to D-067 were added on 13 Dec 2026 on the Product Owner's instruction (§2.13 and §2.14), then D-068 and D-069 (§2.15). D-068 partly supersedes D-067. D-070 was added on 14 Dec 2026 (§2.16) and supersedes nothing.
-- **Updated 13 Dec 2026 for D-068 and D-069:** `DECISION_LOG.md`, `BUSINESS_RULES.md`, `OPEN_ISSUES.md`, `IMPLEMENTATION_ROADMAP.md`, `06_EXECUTION_READINESS/REQUIREMENTS_COMPLETENESS_MATRIX.md` and `app/README.md`.
-- **Updated 14 Dec 2026 for D-070:** the same files except `BUSINESS_RULES.md`. The same day, after a Codex review, `DECISION_LOG.md`, `OPEN_ISSUES.md`, `IMPLEMENTATION_ROADMAP.md`, the matrix, `app/README.md` and both registers were corrected (`DECISION_LOG.md`, change log). A later correction that day changed the Stage A status in `DECISION_LOG.md`, the matrix, `EXECUTION_READINESS_GATES.md`, `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md`, `app/README.md` and both registers.
-- **New on 14 Dec 2026, not approved as decisions:** `06_EXECUTION_READINESS/PPG_REMEDIATION_AND_PF_PILOT_READINESS_PACKAGE_2026-12-14.md` (recommendations and evidence) and `06_EXECUTION_READINESS/PF_SLICE_1_SCOPE_2026-12-14.md` (proposed scope of the first PF feature, no code). The D-054 prototype folder named here earlier no longer exists: its code was built into `app/` the same day, with Product Owner approval (`DECISION_LOG.md` §2.17).
-- **Commit state:** fourteen files were committed locally in `a8f9c47` on 12 Dec 2026, with Product Owner authorization. Nothing was pushed.
-- **New folder `06_EXECUTION_READINESS/`:**
-  - `EXECUTION_READINESS_GATES.md`: gate status and the `OI-017` order of steps
-  - `REQUIREMENTS_COMPLETENESS_MATRIX.md`: coverage of the 27 domains, security completeness and acceptance criteria
-  - `CONSOLIDATION_REPORT_2026-12-12.md`: the dated record of this consolidation
-- **Updated with dated notes:** all seven core documents, `PRODUCT_VISION.md`, `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md`, `BACKUP_PROCEDURE.md`, `README.md`, `00_READ_FIRST/README_FIRST.md`, and five `OI-017` documents. Revision 9 was not changed in this assignment.
-- **New draft:** `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_FCP_SEPARATION_rev11_INPUT_DRAFT.md`, design input for ADR revision 11. Not approved.
-- **New on 15 Dec 2026:** `06_EXECUTION_READINESS/OI-017_RESOLUTION_AND_CLOSURE_PLAN_2026-12-15.md` (PROPOSED; its decisions P-1 to P-6 were approved the same day, `DECISION_LOG.md` §2.18) and `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev11_DRAFT.md` (ADR revision 11: DRAFT, NOT APPROVED; Codex review of 15 Dec 2026: READY WITH CONDITIONS, in `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev11_2026-12-15.md`. Its one Medium finding, R11-01, was fixed the same day, and Codex's check of the fix found it RESOLVED, with no new findings). Revision 10 is kept unchanged. The FCP separation draft moved into revision 11 (§4.6) and is now history. The closure plan's §8 is the answer sheet for the next decisions (P-7 to P-11); the Product Owner approved it the same day (D-075 to D-096, `DECISION_LOG.md` §2.19), and `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev12_DRAFT.md` (ADR revision 12: DRAFT, NOT APPROVED; Codex review of 15 Dec 2026: NOT READY, corrected the same day, third follow-up check RESOLVED, in `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev12_2026-12-15.md`) records those answers. Revision 11 is kept unchanged as its source. Revision 13 (`04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev13_DRAFT.md`: DRAFT, NOT APPROVED; Codex review of 15 Dec 2026 NOT READY; 12 corrections approved and applied; 21 corrections applied in four rounds; the last check RESOLVED, no open finding; your answers to W6-1 to W6-6 and P-C1 recorded 16 Dec 2026 (D-098); FCP design approved 16 Dec 2026 (A-2); in `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev13_2026-12-15.md`) adds the complete FCP separation design; revision 12 is kept unchanged as its source. The seven remaining `OI-017` workstreams, their approvals and the one completion matrix are in `06_EXECUTION_READINESS/OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md`. The gates (§4), `IMPLEMENTATION_ROADMAP.md`, `SYSTEM_ARCHITECTURE.md` and `REV10_OPEN_ITEMS.md` were brought up to date the same day.
-- **New on 16 Dec 2026:** `04_RESEARCH_AND_AUDITS/PPG_OI-017_POSTGRESQL_DRIVER_ASSESSMENT_2026-12-16.md` (workstream 5 part 1: research; recommends node-postgres `pg` 8.23.1 as D-075 chose in principle; PROPOSED, A-4 PENDING, not approved, `DECISION_LOG.md` §2.23; nothing installed) and `06_EXECUTION_READINESS/OI-017_OUTSIDE_SPECIALIST_BRIEF_2026-12-16.md` (workstream 7 part 1: PROPOSED, waiting for approval A-5; nobody contacted). Also `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_ADR_rev14_DRAFT.md`, the last ADR draft, **approved by the Product Owner as the final ADR on 16 Dec 2026** (A-6, `DECISION_LOG.md` §2.27; kept unchanged as evidence; revisions 12 and 13 kept unchanged; Codex's review `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_ADR_rev14_2026-12-16.md`: NOT READY; corrections C1 to C4 approved and applied 16 Dec 2026, follow-up check RESOLVED), `04_RESEARCH_AND_AUDITS/PPG_OI-017_D7_UNIT_CREATED_AUDIT_OPTIONS_2026-12-16.md` (ADR D7: the trigger-or-function comparison D-081 asked for; you chose option T, the trigger, `DECISION_LOG.md` §2.25, D-100; corrected by C5), and `04_RESEARCH_AND_AUDITS/PPG_SECURITY_EVENT_2026-12-16_GIT_BASH_KASPERSKY.md` (OPEN security event `OI-125`: Kaspersky blocked Git Bash; hash lookups clean on 16 Dec 2026, most likely a false positive of the behaviour detection).
-- **Approved ADR, 16 Dec 2026:** `03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md`, in a new folder for approved architecture decisions. **This is the current, authoritative version of the database and tenant-isolation ADR** (D-099): revision 14 copied unchanged below an approval note (A-6, `DECISION_LOG.md` §2.27). Not implemented; VALIDATION REQUIRED until its tests pass. `OI-017` stays OPEN.
-- **Build phase, 16 Dec 2026:** `06_EXECUTION_READINESS/OI-017_BUILD_PLAN_2026-12-16.md`, the plan for phase 3 under A-4, A-7 and A-8 (`DECISION_LOG.md` §2.28), on branch `feature/01-postgresql-move`.
-- **Test execution history, 17 Dec 2026:** `06_EXECUTION_READINESS/OI-017_TEST_EXECUTION_HISTORY_B1-B5_2026-12-17.md`, every run from the PostgreSQL trial to the end of B5, including the failed, stopped and partial runs, each linked to its retest and evidence. A controlled evidence record, append only. It approves nothing. Claude's own audit, not an independent review. Much of its evidence is outside Git in temporary folders, so the SHA-256 of each cited file is recorded in it.
-- **After the commit:** `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/PPG_OI-017_LOCAL_TRIAL_PLAN_v1.0.md` was written as a draft. Since 14 Dec 2026 the Product Owner accepts it as the reference for the scripts; installing and running are not approved. `04_RESEARCH_AND_AUDITS/OI-017_TRIAL_SCRIPTS/` has 21 files: the runner, its helper file with tests, its README, the fingerprint list and 16 SQL files. They were corrected to match the plan on 14 Dec 2026 and were never run. The first Codex review (12 Dec 2026) answered NOT READY. The second, of the corrected scripts (15 Dec 2026, `04_RESEARCH_AND_AUDITS/CODEX_REVIEW_OI-017_TRIAL_SCRIPTS_2026-12-15.md`), also answered NOT READY. After fixes, the third (`…_2026-12-15b.md`) left two High findings open: NOT READY. Both were fixed the same day, with Product Owner approval, and plan §6.2 changed to match. The fourth review (`…_2026-12-15c.md`) left one High finding open, which Claude's check found to be a misreading of the data: NOT READY. A check that proves the point during the run was added the same day, with Product Owner approval. The fifth review (`…_2026-12-15d.md`) said READY WITH CONDITIONS, with no open Critical or High finding: successful under plan §9. Committed locally on 15 Dec 2026 (`e91f6a1`). Run once the same day, with trial approval 5: COMPLETE (`04_RESEARCH_AND_AUDITS/OI-017_TRIAL_RESULTS_2026-12-15.md`). Git history shows what is committed.
-- **CSV:** 20 rows added for documents that had no row, and stale notes corrected. All rows have 4 fields.
-- **Not changed in the 12 Dec consolidation:** `CLAUDE.md`, `app/README.md`. *(Note of 14 Dec 2026: `CLAUDE.md` still waits for a separate review. `app/README.md` has changed since then: on 12 Dec in commit `b10d55d`, and on 13 and 14 Dec together with the Feature 01 code. Those later changes are reviewed with that code.)*
-- **Still not registered:** `REV10_DECISION_REVIEW_INPUT.txt` and `.claude/settings.json`. The cleaning report keeps its "local only, not committed" note.
-- **Documents named in decisions that are still PROPOSED, and that do not exist:** `ACCEPTANCE_CRITERIA.md` (D-035) and `DOCUMENTATION_STANDARD.md` (D-038). Neither is required until its decision is confirmed. Part C of the matrix holds the acceptance criteria for now.
+- The original sources are in a local archive outside this repository, among them the Foundation Pack, the standalone Business Rules and Decision Log v0.2, the AI Development System Blueprint and the Technical Validation Report. `90_ARCHIVE/DOCUMENT_REGISTER.csv` describes each of them, row by row.
+- **Missing since the start:** the 15 Nov 2026 v0.2 versions of `OPEN_ISSUES.md` and `PROJECT_CONSTITUTION.md`.
+- **Named in decisions that are still PROPOSED, and don't exist:** `ACCEPTANCE_CRITERIA.md` (D-035) and `DOCUMENTATION_STANDARD.md` (D-038). Part C of the requirements matrix holds the acceptance criteria for now.
+- The dated addenda of the earlier register (27 Nov to 24 Dec 2026) are in Git, commit `ee97471`.

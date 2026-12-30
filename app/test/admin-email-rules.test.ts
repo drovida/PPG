@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import { hashPassword } from '../src/auth.ts';
 import * as store from '../src/store.ts';
 import { resolveTenantContext } from '../src/tenancy.ts';
-import { PASSWORD, RWANDA, startTestServer } from './helpers.ts';
+import { onPostgres, PASSWORD, RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 describe('adminEmail input rules', () => {
@@ -128,11 +128,20 @@ describe('Security Governance §2: no routine organization access for platform a
   });
 
   describe('data-access layer (below the HTTP layer)', () => {
-    it('refuses to create an organization with a platform administrator as its admin', () => {
-      assert.throws(
-        () => store.createOrganization(t.db, t.users.admin.id, 'Layer Bypass Org', t.users.admin.id, RWANDA),
-        store.PlatformAdminMembershipError,
-      );
+    it('refuses to create an organization with a platform administrator as its admin', async () => {
+      if (t.postgres) {
+        await assert.rejects(
+          t.postgres.request(admin, undefined, async (data) => {
+            throw new Error(String(await data.createOrganization('Layer Bypass Org', 'admin@example.test', RWANDA)));
+          }),
+          /^Error: platform_admin_not_allowed$/,
+        );
+      } else {
+        assert.throws(
+          () => store.createOrganization(t.db, t.users.admin.id, 'Layer Bypass Org', t.users.admin.id, RWANDA),
+          store.PlatformAdminMembershipError,
+        );
+      }
       const row = t.db.prepare("SELECT count(*) AS n FROM organizations WHERE name = 'Layer Bypass Org'").get() as { n: number };
       assert.equal(row.n, 0, 'the whole transaction must roll back');
     });
@@ -140,7 +149,12 @@ describe('Security Governance §2: no routine organization access for platform a
     it('refuses any membership role for a platform administrator', () => {
       const org = store.createOrganization(t.db, t.users.admin.id, 'Membership Rule Org', t.users.bob.id, RWANDA);
       for (const role of ['org_admin', 'member'] as const) {
-        assert.throws(() => store.addMembership(t.db, t.users.bob.id, org.id, t.users.admin.id, role), store.PlatformAdminMembershipError);
+        if (onPostgres) {
+          const insert = t.db.prepare('INSERT INTO memberships (user_id, organization_id, role, created_by) VALUES (?, ?, ?, ?)');
+          assert.throws(() => insert.run(t.users.admin.id, org.id, role, t.users.bob.id), /A platform administrator cannot be given routine access/);
+        } else {
+          assert.throws(() => store.addMembership(t.db, t.users.bob.id, org.id, t.users.admin.id, role), store.PlatformAdminMembershipError);
+        }
       }
       const n = t.db
         .prepare('SELECT count(*) AS n FROM memberships WHERE organization_id = ? AND user_id = ?')
@@ -157,13 +171,15 @@ describe('Security Governance §2: no routine organization access for platform a
       });
       const org = store.createOrganization(t.db, t.users.admin.id, 'Promotion Rule Org', dave.id, RWANDA);
       const daveToken = await t.login('dave@example.test');
-      assert.ok(resolveTenantContext(t.db, dave.id, org.id));
+      const context = async () =>
+        t.postgres ? t.postgres.request(daveToken, org.id, (data) => data.enter(org.id)) : resolveTenantContext(t.db, dave.id, org.id);
+      assert.ok(await context());
       assert.equal((await t.api('GET', `/api/organizations/${org.id}/units`, { token: daveToken })).status, 200);
 
       // Simulates a change made outside the API (no endpoint can do this in Feature 01).
-      t.db.prepare('UPDATE users SET is_platform_admin = 1 WHERE id = ?').run(dave.id);
+      t.db.prepare('UPDATE users SET is_platform_admin = TRUE WHERE id = ?').run(dave.id);
 
-      assert.equal(resolveTenantContext(t.db, dave.id, org.id), null);
+      assert.equal(await context(), null);
       assert.equal((await t.api('GET', `/api/organizations/${org.id}/units`, { token: daveToken })).status, 404);
 
       // The organization list must not show a role that access would then refuse.

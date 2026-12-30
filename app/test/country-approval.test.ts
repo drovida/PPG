@@ -9,7 +9,7 @@ import { CODE_FORMATS } from '../src/code-formats.ts';
 import { APPROVED_COUNTRIES, COUNTRY_CATALOGUE } from '../src/countries.ts';
 import { openDatabase } from '../src/db.ts';
 import { openSignedInPage } from './browser-page.ts';
-import { removeTempDir, startTestServer } from './helpers.ts';
+import { onPostgres, refusedToPpg, removeTempDir, startTestServer, testDatabase, words } from './helpers.ts';
 
 // D-070: the ISO 3166-1 catalogue, the approval to operate in a country and the FCP code formats
 // are separate. Only Rwanda is approved. Synthetic data only.
@@ -55,10 +55,16 @@ describe('country catalogue and approval', () => {
 
 describe('the database allows approved countries only', () => {
   const rows = (db: DatabaseSync) =>
-    ['users', 'organizations', 'memberships', 'units', 'audit_events'].map((t) => db.prepare(`SELECT rowid AS n, * FROM ${t} ORDER BY rowid`).all().map((r) => ({ ...r })));
+    ['users', 'organizations', 'memberships', 'units', 'audit_events'].map((t) =>
+      db.prepare(words(`SELECT rowid AS n, * FROM ${t} ORDER BY rowid`, `SELECT * FROM ${t} ORDER BY 1`)).all().map((r) => ({ ...r })),
+    );
+  // The records of withDatabase. The PostgreSQL test database already holds the same ones, with numbers as IDs.
+  const uuid = (n: number) => `30000000-0000-4000-8000-00000000000${n}`;
+  const id = words({ user: 'u1', none: 'none', new: 'new' }, { user: uuid(1), none: uuid(2), new: uuid(9) });
 
   /** As an earlier build could leave it: one organization without a country, one in Rwanda, one in Uganda. */
   async function withDatabase(work: (file: string) => void | Promise<void>) {
+    if (onPostgres) return work('');
     const dir = mkdtempSync(join(tmpdir(), 'ppg-approval-'));
     try {
       const file = join(dir, 'countries.sqlite');
@@ -81,29 +87,30 @@ describe('the database allows approved countries only', () => {
   }
 
   const insert = (country: string, verb = 'INSERT') =>
-    `${verb} INTO organizations (id, name, name_key, created_at, created_by, country) VALUES ('new', 'New', 'new', 'x', 'u1', ${country})`;
+    `${verb} INTO organizations (id, name, name_key, created_at, created_by, country) VALUES ('${id.new}', 'New', 'new', '2026-12-14T08:00:00.000Z', '${id.user}', ${country})`;
+  // Values that are not text, and the forms with OR, exist only in SQLite.
   const REFUSED = [
-    ...["'UG'", "'KE'", "'ZZ'", "'rw'", "'RW '", "''", '1', "x'5257'"].map((country) => insert(country)),
-    insert("'UG'", 'INSERT OR REPLACE'),
-    insert("'UG'", 'INSERT OR IGNORE'),
-    "UPDATE organizations SET country = 'UG' WHERE id = 'none'",
-    "UPDATE OR IGNORE organizations SET country = 'KE' WHERE id = 'none'",
-    "UPDATE OR REPLACE organizations SET country = 'ZZ' WHERE id = 'none'",
+    ...["'UG'", "'KE'", "'ZZ'", "'rw'", "'RW '", "''", ...words(['1', "x'5257'"], [])].map((country) => insert(country)),
+    ...words([insert("'UG'", 'INSERT OR REPLACE'), insert("'UG'", 'INSERT OR IGNORE')], []),
+    `UPDATE organizations SET country = 'UG' WHERE id = '${id.none}'`,
+    `UPDATE ${words('OR IGNORE ', '')}organizations SET country = 'KE' WHERE id = '${id.none}'`,
+    `UPDATE ${words('OR REPLACE ', '')}organizations SET country = 'ZZ' WHERE id = '${id.none}'`,
   ];
 
   it('refuses any other country from any program, and changes nothing', () =>
     withDatabase((file) => {
-      openDatabase(file).close();
-      const db = new DatabaseSync(file); // any other program, with none of PPG's settings
+      if (!onPostgres) openDatabase(file).close();
+      const db = onPostgres ? testDatabase() : new DatabaseSync(file); // any other program, with none of PPG's settings
       try {
-        db.exec('PRAGMA foreign_keys = OFF');
+        if (!onPostgres) db.exec('PRAGMA foreign_keys = OFF');
         const original = rows(db);
         for (const sql of REFUSED) {
-          assert.throws(() => db.exec(sql), /PPG is not approved to operate in this country/, sql);
+          refusedToPpg(sql);
+          assert.throws(() => db.exec(sql), words(/PPG is not approved to operate in this country/, /violates check constraint "organizations_country_approved"/), sql);
           assert.deepEqual(rows(db), original);
         }
         db.exec(insert("'RW'"));
-        db.exec("UPDATE organizations SET country = 'RW' WHERE id = 'none'");
+        db.exec(`UPDATE organizations SET country = 'RW' WHERE id = '${id.none}'`);
       } finally {
         db.close();
       }
@@ -134,11 +141,13 @@ describe('an organization that an earlier build created in another country', () 
     const t = await startTestServer();
     try {
       const id = 'a0000000-0000-4000-8000-000000000001';
-      t.db.exec(`
-        DROP TRIGGER organizations_country_approved_insert;
-        INSERT INTO organizations (id, name, name_key, created_at, created_by, country) VALUES ('${id}', 'In Uganda', 'in uganda', 'x', '${t.users.admin.id}', 'UG');
-        INSERT INTO memberships VALUES ('${t.users.alice.id}', '${id}', 'org_admin', 'x', '${t.users.admin.id}');
-      `);
+      if (onPostgres) t.db.exec('ALTER TABLE organizations DROP CONSTRAINT organizations_country_approved');
+      const created = '2026-12-13T08:00:00.000Z';
+      t.withoutRules(
+        ['organizations_country_approved_insert'],
+        `INSERT INTO organizations (id, name, name_key, created_at, created_by, country) VALUES ('${id}', 'In Uganda', 'in uganda', '${created}', '${t.users.admin.id}', 'UG');
+         INSERT INTO memberships VALUES ('${t.users.alice.id}', '${id}', 'org_admin', '${created}', '${t.users.admin.id}')`,
+      );
       const token = await t.login('alice@example.test');
       assert.equal((await t.api('GET', `/api/organizations/${id}/units`, { token })).status, 200);
       const added = await t.api('POST', `/api/organizations/${id}/units`, { token, body: { name: 'New FCP', code: 'RW0259' } });

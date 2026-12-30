@@ -1,0 +1,17 @@
+FAIL|unexpected|error: remaining connection slots are reserved for roles with the SUPERUSER attribute at parseErrorMessage (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:306:11) at Parser.handlePacket (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:143:27) at Parser.parse (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:37:38) at Socket.<anonymous> (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\index.js:12:42) at Socket.emit (node:events:514:20) at addChunk (node:internal/streams/readable:605:12) at readableAddChunkPushByteMode (node:internal/streams/readable:556:3) at Readable.push (node:internal/streams/readable:436:5) at TCP.onStreamRead (node:internal/stream_base_commons:194:23)
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\slowdisk-2026-12-27a; 78 s
+# 1 FAIL
+C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg\lib\client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+Error: write ECONNRESET
+    at C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg\lib\client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-limits-test.ts:45:56 {
+  errno: -4077,
+  code: 'ECONNRESET',
+  syscall: 'write'
+}
+
+Node.js v26.13.1

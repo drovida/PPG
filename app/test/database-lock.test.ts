@@ -8,7 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { appDir } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
-import { removeTempDir, RWANDA, startTestServer } from './helpers.ts';
+import { onPostgres, removeTempDir, RWANDA, startTestServer, words } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // SQLite lets one program write at a time. A request that meets another program's write must
@@ -38,19 +38,34 @@ describe('two programs using the database at the same time', () => {
   function otherProgram(script: string) {
     const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', script], {
       env: { ...process.env, TEST_DB: file },
+      cwd: appDir,
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     return { child, ended: once(child, 'exit') };
   }
 
-  /** Runs `work` while another program holds the write lock for `ms` milliseconds. */
-  async function whileLocked<T>(ms: number, work: () => Promise<T>): Promise<T> {
-    const { child, ended } = otherProgram(`
+  /** The start of another program that opens the PostgreSQL test database, as the superuser. */
+  const CONNECT = `
+      import pg from 'pg';
+      const t = JSON.parse(process.env.PPG_TEST_PG);
+      const db = new pg.Client({ host: '127.0.0.1', port: t.port, database: t.database, user: 'postgres', password: t.superuserPassword });
+      await db.connect();`;
+
+  /** Runs `work` while another program holds the write lock for `ms` milliseconds: on PostgreSQL, that of these tables. */
+  async function whileLocked<T>(ms: number, work: () => Promise<T>, tables = 'ppg.organizations, ppg.units'): Promise<T> {
+    const { child, ended } = otherProgram(
+      onPostgres
+        ? `${CONNECT}
+      await db.query('BEGIN; LOCK TABLE ${tables} IN EXCLUSIVE MODE');
+      console.log('locked');
+      setTimeout(async () => { await db.query('COMMIT'); await db.end(); }, ${ms});`
+        : `
       import { DatabaseSync } from 'node:sqlite';
       const db = new DatabaseSync(process.env.TEST_DB);
       db.exec('BEGIN IMMEDIATE');
       console.log('locked');
-      setTimeout(() => { db.exec('COMMIT'); db.close(); }, ${ms});`);
+      setTimeout(() => { db.exec('COMMIT'); db.close(); }, ${ms});`,
+    );
     await once(child.stdout, 'data');
     try {
       return await work();
@@ -74,19 +89,30 @@ describe('two programs using the database at the same time', () => {
   });
 
   it('signs a user in and out while another program is writing', async () => {
-    const token = await whileLocked(300, () => t.login('carol@example.test'));
-    const r = await whileLocked(300, () => t.api('POST', '/api/logout', { token }));
+    const tables = 'ppg_identity.sessions, ppg_audit.audit_events';
+    const token = await whileLocked(300, () => t.login('carol@example.test'), tables);
+    const r = await whileLocked(300, () => t.api('POST', '/api/logout', { token }), tables);
     assert.equal(r.status, 204);
     assert.equal((await t.api('GET', '/api/me', { token })).status, 401);
   });
 
+  /** On PostgreSQL a sign-out waits for other tables, so there it gets a lock of its own. The first question then gets no answer in time. */
+  async function busyLogout() {
+    if (onPostgres) t.db.exec('BEGIN; LOCK TABLE sessions IN ACCESS EXCLUSIVE MODE');
+    try {
+      return await t.api('POST', '/api/logout', { token: alice });
+    } finally {
+      if (onPostgres) t.db.exec('ROLLBACK');
+    }
+  }
+
   it('answers "busy" and saves nothing when the other program does not finish in time', async () => {
     const before = state();
-    const results = await whileLocked(12_000, async () => [
+    const results = await whileLocked(words(12_000, 17_000), async () => [
       await createOrg('Never Saved Org'),
       await t.api('POST', `/api/organizations/${orgId}/units`, { token: alice, body: { name: 'Never Saved FCP', code: 'RW9032' } }),
       // The session is not ended, so the answer must not say that the user is signed out.
-      await t.api('POST', '/api/logout', { token: alice }),
+      await busyLogout(),
       // Reading does not need the lock.
       await t.api('GET', `/api/organizations/${orgId}/units`, { token: alice }),
     ]);
@@ -106,7 +132,9 @@ describe('two programs using the database at the same time', () => {
     const count = 200;
     const before = state()[3];
     const programs = ['a', 'b'].map((name) =>
-      otherProgram(`
+      otherProgram(onPostgres ? `${CONNECT}
+        for (let i = 0; i < ${count}; i++) await db.query("INSERT INTO ppg_audit.audit_events (action) VALUES ('parallel.${name}')");
+        await db.end();` : `
         import { openDatabase } from ${JSON.stringify(pathToFileURL(join(appDir, 'src', 'db.ts')).href)};
         import { recordAudit } from ${JSON.stringify(pathToFileURL(join(appDir, 'src', 'store.ts')).href)};
         const db = openDatabase(process.env.TEST_DB);
@@ -119,7 +147,7 @@ describe('two programs using the database at the same time', () => {
       const { n } = t.db.prepare('SELECT COUNT(*) AS n FROM audit_events WHERE action = ?').get(`parallel.${name}`) as { n: number };
       assert.equal(n, count);
     }
-    assert.equal((t.db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check, 'ok');
+    if (!onPostgres) assert.equal((t.db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check, 'ok');
   });
 
   it('opens a database while another program is writing to it', async () => {

@@ -1,5 +1,7 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
+import type { ScryptOptions } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { promisify } from 'node:util';
 
 const N = 16384;
 const R = 8;
@@ -12,17 +14,23 @@ export function hashPassword(password: string): string {
   return `scrypt$${N}$${R}$${P}$${salt.toString('base64')}$${hash.toString('base64')}`;
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+function parse(stored: string) {
   const parts = stored.split('$');
-  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return null;
   const [, n, r, p, salt, hash] = parts;
-  const expected = Buffer.from(hash, 'base64');
-  const actual = scryptSync(password, Buffer.from(salt, 'base64'), expected.length, {
-    N: Number(n),
-    r: Number(r),
-    p: Number(p),
-  });
-  return timingSafeEqual(actual, expected);
+  return { salt: Buffer.from(salt, 'base64'), expected: Buffer.from(hash, 'base64'), cost: { N: Number(n), r: Number(r), p: Number(p) } };
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const s = parse(stored);
+  return s !== null && timingSafeEqual(scryptSync(password, s.salt, s.expected.length, s.cost), s.expected);
+}
+
+const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number, cost: ScryptOptions) => Promise<Buffer>;
+/** The same answer, while other requests go on. */
+export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
+  const s = parse(stored);
+  return s !== null && timingSafeEqual(await scryptAsync(password, s.salt, s.expected.length, s.cost), s.expected);
 }
 
 /** Verified when the email is unknown, so a failed login takes the same time either way. */

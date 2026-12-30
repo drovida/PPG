@@ -17,6 +17,73 @@ This document does not authorize software implementation.
 > | Pilot, production | Not authorized |
 >
 > The gates, with their evidence, reviewers and approvers, are in `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`. That file is the one home for gate status.
+>
+> **Update (30 Dec 2026), replacing the `OI-017` row above:** the database architecture is approved (ADR-001, 16 Dec 2026). Its database half is built and accepted on branch `feature/01-postgresql-move` (build steps B1 to B5: installation, migrations `0001` to `0005`, row-level security, test harness). **PPG itself still runs on SQLite.** Connecting it is build step B6, which is BLOCKED. `OI-017` stays OPEN, and Feature 01 stays unmerged.
+
+## Implementation milestones
+
+| | What PPG gets | State |
+|---|---|---|
+| **M1** | Organizations and FCPs work on PostgreSQL, and every group of tests gets its own fresh database | **ACCEPTED** on 30 Dec 2026, within its authorized scope: disposable test installations only. Results and limits: `06_EXECUTION_READINESS/M1_IMPLEMENTATION_REPORT_2026-12-30.md` |
+| **M2** | Sign-in, sign-out and accounts work on PostgreSQL (below) | **ACCEPTED** on 30 Dec 2026, within its authorized scope: disposable test installations only, migration `0006` included (your decision C). Results and limits: `06_EXECUTION_READINESS/M2_IMPLEMENTATION_REPORT_2026-12-30.md` |
+| **M3** | PPG stops when somebody changes the database's protection (D-056), and can come back | Waits for the decisions in `06_EXECUTION_READINESS/B6_DESIGN/README.md` |
+| **M4** | PPG runs on the development installation | Waits for M3, the acceptance of B6, and the review and approval of `0006` for that installation (PO-R4-07) |
+
+M1 changes no status of B6 (BLOCKED), D-056 (OPEN) or `OI-017` (OPEN), and neither does M2.
+
+### M2 (accepted 30 Dec 2026): sign-in, sign-out and accounts on PostgreSQL
+
+*Prepared by Claude on 30 Dec 2026. A build task, not an approval.* When M2 is done, the whole of Feature 01 runs on PostgreSQL from sign-in to sign-out. The technical detail is in the sign-in design, `06_EXECUTION_READINESS/B6_DESIGN/PPG_OI-017_SIGN_IN_DESIGN_REVISION_5_ISSUE_3_PROPOSED_2026-12-24.md` ("SD…" below).
+
+**What gets built, in this order:**
+
+| Part | Content | Detail |
+|---|---|---|
+| **A. Database** | Migration `0006` as a draft: the functions for sign-in, sign-out and accounts, the table for failed sign-out records, no audit event without its person and role, and the safer removal of an FCP assignment. The account `ppg_login`, with exactly the rights already decided (PO-R4-08) | SD1, SD2.4, SD8.1, SD8.2 |
+| **B. Sign-in and "who am I?"** | PPG checks the password outside a database transaction, without holding up other users. PPG refuses any database that isn't disposable and any address but this PC | SD2, SD2.8, SD3 |
+| **C. Sign-out** | The session ends even if the audit event can't be saved; the failure is recorded; PPG never says "signed out" without proof (D-054) | SD4.2 to SD4.5 |
+| **D. Accounts** | The script that makes the made-up users works on PostgreSQL, inside a change window. It accepts only `@example.test` addresses | SD5 |
+| **E. Tests** | The 41 tests that M1 couldn't run, and the new tests below. Defects are corrected as part of M2 | SD8.4, SD8.5 |
+
+**Acceptance criteria:**
+
+| | Criterion | Tests |
+|---|---|---|
+| 1 | The 41 tests that were BLOCKED in M1 run on PostgreSQL and pass | Runner, `PLAN` |
+| 2 | Sign-in works, wrong passwords and unknown addresses get the same answer, and no session exists without its audit event. Other requests keep answering while many people sign in | T16.1, T17.1, T17.3, T26 (d) |
+| 3 | `ppg_login` can do exactly what SD2.4 lists, and `ppg_app` can do none of it | T17.2 |
+| 4 | Every outcome of a sign-out gives the session state, record and message of its row in SD4.3 | T14.L1 to L11 and L13 to L16. Not L12 or the refusal of the next start: they belong to M3 |
+| 5 | A sign-out in the middle of another action never leaves an event without a person | T16.2, T16.3 |
+| 6 | An FCP assignment is never removed without a record | T35.1 to T35.4 |
+| 7 | `0006` is saved completely or not at all, and leaves no extra right behind | SD8.2, a forced error at each step |
+| 8 | No password, token or hash in any log, and nothing of one request reaches the next, for both accounts | T18, T20, T26 (b) |
+| 9 | PPG refuses an unmarked database and another address. Accounts outside `@example.test` are refused. The two passwords lie in separate files | T17.4 |
+| 10 | Everything that passed in M1 still passes: SQLite 400 of 400, all PostgreSQL groups, the runner's 38 checks. The older database scripts pass with `0006` | All |
+| 11 | No expectation is weakened. Each changed expectation is listed with its old and new text | T23.4 |
+
+**Outstanding items, and where each one is solved:**
+
+| Item from M1 | Goes to |
+|---|---|
+| 41 tests BLOCKED on PostgreSQL | M2, criterion 1 |
+| 1 test without an equivalent on PostgreSQL | Stays NOT TESTED |
+| 25 browser tests with a prepared answer to "who am I?" | M2: they use PPG's real answer |
+| A user without an Organization costs a connection per list | M2: the new profile function answers without an error |
+| PostgreSQL restarts or disappears while PPG runs; many sign-ins at once | M2: criteria 2 and 4 |
+| Type errors that are older than M1 (11) | M2: 1 in `pg-access-test.ts`, and 3 in `pg.ts`, to be solved outside that file. M3: 7 in the D-056 prototypes |
+| Isolation of records that belong to one FCP alone | The first feature that saves such records. A test from M1 fails as soon as such a table exists. NOT TESTED until then |
+| Speed, power cut | Before a pilot |
+| A superuser can delete an FCP | Not decided |
+
+**Limits of M2:** disposable test installations and made-up data only. The three files of `ee97471` stay unchanged. Not in M2: the development installation, the D-056 stop, the recovery and the end of all sessions, real accounts, password reset, limits on sign-in attempts (`OI-021`), Codex, commits. The function `sessions_exist` comes with `0006`, but PPG doesn't use it yet. Your acceptance of the risk F-02 has no effect yet, and M2 doesn't rely on it: sign-in runs only inside tests.
+
+**The Product Owner's authorization of 30 Dec 2026, in short:**
+1. M2 may be built in disposable test installations with made-up data. B6 stays BLOCKED, and the sign-in design stays unapproved (PO-R4-26): only what approved decisions already support may be built from it.
+2. `0006` may be prepared, applied and tested in **disposable installations with synthetic data only**, without a separate approval at each step (your decision C of 30 Dec 2026; it replaces the stricter rule of the same morning). Development, production and real user data still need the separate review and your approval of its exact SHA-256 (PO-R4-07). The scripts enforce this: its line in `app/db/migrations/approved.sha256` says `disposable-only`, and counts nowhere else.
+3. `ppg_login` gets exactly the approved rights, and nothing more.
+4. `pg.ts` stays unchanged and is PPG's only way to PostgreSQL. For the second account, `postgres.ts` sets the name `ppg_login` on a second pool made by the same file, and asks the database at the start which account it is.
+
+**Changed expectations on PostgreSQL:** you approved new expected results for two sign-out tests on 30 Dec 2026 (decisions A and B). A third one ("changes nothing while the database is busy…") changes by your own answers PO-R4-02 and PO-R4-03. Every changed expectation is in the M2 report, section 5, with its old and new text.
 
 ## Guiding rule
 Do not rush into coding before competitor research, policy validation and security foundations. The goal is a reliable governance platform, not merely a fast demo.
@@ -218,3 +285,8 @@ No phase is considered complete because code exists. It is complete only when it
 ## Notes added 15 December 2026
 
 - Status row for `OI-017`: added the local trial, D-071 to D-096 and ADR revision 12. No phase, stage or exit criterion was changed.
+
+## Notes added 30 December 2026
+
+- Added the status update below the table and the section "Next implementation milestone". No phase, stage or exit criterion was changed, and no scope was approved.
+- That section is now "Implementation milestones": M1 recorded as accepted, and the build task M2 prepared, then authorized the same day for disposable installations. No phase, stage or exit criterion was changed.

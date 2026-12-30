@@ -1,0 +1,245 @@
+# Inventory of what PPG's own source does with its database, made by searching the files (27 December 2026)
+Only reading; nothing was started. HEAD: ee974713a06d7720b01406b6d679d181f88ad602; uncommitted changes in app/src and app/db/migrations: 0
+
+## 1. Every call of the database, and what opens it
+pattern: \.prepare\(|\.exec\(|withTransaction\(|openDatabase\(|\.query\(
+lines found: 58
+app/src/app.ts:78: withTransaction(db, () => {
+app/src/app.ts:168: const token = withTransaction(db, () => {
+app/src/app.ts:183: const match = /^Bearer ([A-Za-z0-9_-]{20,200})$/.exec(String(req.headers.authorization ?? ''));
+app/src/auth.ts:37: db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(
+app/src/auth.ts:49: const row = db.prepare('SELECT user_id, expires_at FROM sessions WHERE token_hash = ?').get(tokenHash) as
+app/src/auth.ts:54: db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
+app/src/auth.ts:61: db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
+app/src/auth.ts:65: db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+app/src/db.ts:113: export function openDatabase(path: string): DatabaseSync {
+app/src/db.ts:115: db.exec('PRAGMA foreign_keys = ON;');
+app/src/db.ts:117: db.exec('PRAGMA recursive_triggers = ON;');
+app/src/db.ts:118: if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
+app/src/db.ts:120: db.exec(SCHEMA);
+app/src/db.ts:122: withTransaction(db, () => {
+app/src/db.ts:139: const auditColumns = db.prepare('PRAGMA table_info(audit_events)').all() as { name: string }[];
+app/src/db.ts:141: db.exec(
+app/src/db.ts:154: const columns = db.prepare('PRAGMA table_info(organizations)').all() as { name: string }[];
+app/src/db.ts:156: db.exec('ALTER TABLE organizations ADD COLUMN name_key TEXT');
+app/src/db.ts:158: const setKey = db.prepare('UPDATE organizations SET name_key = ? WHERE id = ?');
+app/src/db.ts:159: for (const org of db.prepare('SELECT id, name FROM organizations ORDER BY id').all() as { id: string; name: string }[]) {
+app/src/db.ts:174: db.exec(`
+app/src/db.ts:197: .prepare('SELECT group_concat(id) AS ids FROM units WHERE code IS NOT NULL GROUP BY code HAVING COUNT(*) > 1 LIMIT 1')
+app/src/db.ts:205: db.exec('CREATE UNIQUE INDEX IF NOT EXISTS units_code ON units(code)');
+app/src/db.ts:219: const columns = db.prepare('PRAGMA table_info(organizations)').all() as { name: string }[];
+app/src/db.ts:221: db.exec('ALTER TABLE organizations ADD COLUMN country TEXT; ALTER TABLE organizations ADD COLUMN fcp_code_format TEXT;');
+app/src/db.ts:224: db.exec(`
+app/src/db.ts:248: db.exec('BEGIN IMMEDIATE');
+app/src/db.ts:251: db.exec('COMMIT');
+app/src/db.ts:255: if (db.isTransaction) db.exec('ROLLBACK');
+app/src/pg.ts:56: return await client.query({ text, values, queryMode: 'extended' });
+app/src/server.ts:12: const db = openDatabase(databasePath);
+app/src/store.ts:83: db.prepare(
+app/src/store.ts:90: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
+app/src/store.ts:94: const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
+app/src/store.ts:99: const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
+app/src/store.ts:115: const user = db.prepare('SELECT is_platform_admin FROM users WHERE id = ?').get(actorUserId) as
+app/src/store.ts:121: .prepare('SELECT role FROM memberships WHERE user_id = ? AND organization_id = ?')
+app/src/store.ts:137: db.prepare(
+app/src/store.ts:163: withTransaction(db, () => {
+app/src/store.ts:164: db.prepare('INSERT INTO organizations (id, name, name_key, created_at, created_by, country, fcp_code_format) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+app/src/store.ts:189: const row = db.prepare('SELECT * FROM organizations WHERE id = ?').get(id) as OrganizationRow | undefined;
+app/src/store.ts:204: return withTransaction(db, () => {
+app/src/store.ts:206: .prepare('UPDATE organizations SET country = ?, fcp_code_format = ? WHERE id = ? AND country IS ? AND fcp_code_format IS ?')
+app/src/store.ts:210: const codes = db.prepare('SELECT code FROM units WHERE organization_id = ? AND code IS NOT NULL').all(org.id) as { code: string }[];
+app/src/store.ts:238: const target = db.prepare('SELECT is_platform_admin FROM users WHERE id = ?').get(userId) as
+app/src/store.ts:242: db.prepare(
+app/src/store.ts:257: withTransaction(db, () => insertMembership(db, actorUserId, organizationId, userId, role));
+app/src/store.ts:271: ? db.prepare('SELECT o.id, o.name, o.created_at, o.country, o.fcp_code_format, NULL AS role FROM organizations o ORDER BY o.name').all()
+app/src/store.ts:273: .prepare(
+app/src/store.ts:287: const row = db.prepare('SELECT fcp_code_format FROM organizations WHERE id = ?').get(ctx.organizationId) as OrganizationRow;
+app/src/store.ts:298: .prepare('SELECT * FROM units WHERE organization_id = ? ORDER BY name')
+app/src/store.ts:306: .prepare('SELECT * FROM units WHERE organization_id = ? AND id = ?')
+app/src/store.ts:317: withTransaction(db, () => {
+app/src/store.ts:318: const saved = db.prepare('UPDATE units SET name = ? WHERE organization_id = ? AND id = ?').run(name, ctx.organizationId, unit.id);
+app/src/store.ts:342: withTransaction(db, () => {
+app/src/store.ts:343: db.prepare(
+app/src/tenancy.ts:27: .prepare(
+app/scripts/seed-dev.ts:30: const db = openDatabase(databasePath);
+
+## 2. Web operations: the places where the path and the method are compared
+pattern: method === |method !== |parts\[0\] ===|parts\.length ===|files\.get\(
+lines found: 22
+app/src/app.ts:54: const file = files.get(url.pathname);
+app/src/app.ts:55: if (method === 'GET' && file) {
+app/src/app.ts:67: if (parts.length === 1 && parts[0] === 'login') {
+app/src/app.ts:68: if (method !== 'POST') throw methodNotAllowed();
+app/src/app.ts:74: if (parts.length === 1 && parts[0] === 'logout') {
+app/src/app.ts:75: if (method !== 'POST') throw methodNotAllowed();
+app/src/app.ts:109: if (parts.length === 1 && parts[0] === 'me') {
+app/src/app.ts:110: if (method !== 'GET') throw methodNotAllowed();
+app/src/app.ts:113: if (parts.length === 1 && parts[0] === 'code-formats') {
+app/src/app.ts:114: if (method !== 'GET') throw methodNotAllowed();
+app/src/app.ts:117: if (parts[0] === 'organizations') {
+app/src/app.ts:118: if (parts.length === 1) {
+app/src/app.ts:119: if (method === 'GET') return send(res, 200, { organizations: store.listOrganizationsForUser(db, auth.user) });
+app/src/app.ts:120: if (method === 'POST') return createOrganization(req, res, auth.user);
+app/src/app.ts:123: if (parts[2] === 'country-and-format' && parts.length === 3) {
+app/src/app.ts:126: if (parts[2] === 'units' && (parts.length === 3 || parts.length === 4)) {
+app/src/app.ts:130: if (parts.length === 3) {
+app/src/app.ts:131: if (method === 'GET') return send(res, 200, { units: store.listUnits(db, ctx) });
+app/src/app.ts:132: if (method === 'POST') return createUnit(req, res, ctx);
+app/src/app.ts:135: if (method === 'GET') return send(res, 200, { unit: unitOr404(ctx, parts[3]) });
+app/src/app.ts:136: if (method === 'PATCH') return correctUnitName(req, res, ctx, parts[3]);
+app/src/app.ts:265: if (method !== 'POST') throw methodNotAllowed();
+
+## 3. Who calls the functions that save outside the shared step
+pattern: deleteSession\(|deleteSessionsForUser\(|insertUser\(|setUserPassword\(|addMembership\(|audit\(|recordAudit\(|recordEvent\(|writeAudit\(
+lines found: 22
+app/src/app.ts:79: deleteSession(db, auth.token);
+app/src/app.ts:80: store.recordAudit(db, {
+app/src/app.ts:94: deleteSession(db, auth.token);
+app/src/app.ts:155: store.recordAudit(db, {
+app/src/app.ts:170: store.recordAudit(db, {
+app/src/app.ts:196: store.recordAudit(db, {
+app/src/app.ts:212: store.recordAudit(db, {
+app/src/app.ts:253: store.recordAudit(db, {
+app/src/app.ts:323: store.recordAudit(db, {
+app/src/app.ts:338: store.recordAudit(db, {
+app/src/auth.ts:60: export function deleteSession(db: DatabaseSync, token: string): void {
+app/src/auth.ts:64: export function deleteSessionsForUser(db: DatabaseSync, userId: string): void {
+app/src/store.ts:78: export function insertUser(
+app/src/store.ts:89: export function setUserPassword(db: DatabaseSync, userId: string, passwordHash: string): void {
+app/src/store.ts:126: export function recordAudit(
+app/src/store.ts:174: recordAudit(db, {
+app/src/store.ts:211: recordAudit(db, {
+app/src/store.ts:245: recordAudit(db, {
+app/src/store.ts:256: export function addMembership(db: DatabaseSync, actorUserId: string, organizationId: string, userId: string, role: Role) {
+app/src/store.ts:321: recordAudit(db, {
+app/src/store.ts:346: recordAudit(db, {
+app/scripts/seed-dev.ts:39: insertUser(db, { ...u, passwordHash: hashPassword(password) });
+
+## 4. Files that PPG writes outside the database
+pattern: openSync\(|writeSync\(|writeFileSync\(|appendFileSync\(|recordLogoutFailure\(|prepareFailureRecord\(
+lines found: 7
+app/src/app.ts:99: const recorded = recordLogoutFailure(options.failureRecord, auth.user.id, err);
+app/src/failure-record.ts:28: export function recordLogoutFailure(file: string, userId: string, err: unknown): boolean {
+app/src/failure-record.ts:31: const fd = openSync(file, 'a+', 0o600);
+app/src/failure-record.ts:48: if (writeSync(fd, bytes) !== bytes.length) return false;
+app/src/failure-record.ts:96: export function prepareFailureRecord(file: string): ReturnType<typeof checkFailureRecord> {
+app/src/failure-record.ts:98: closeSync(openSync(file, 'a', 0o600));
+app/src/server.ts:15: failures = prepareFailureRecord(failureRecord);
+
+## 5. Timers, scheduled work, other threads or programs
+pattern: setInterval|setTimeout|setImmediate|cron|schedule|worker_threads|child_process
+lines found: 1
+app/src/countries.ts:89: { code: 'FM', name: 'Federated States of Micronesia' },
+
+## 6. What starts something: package.json
+pattern: "node 
+lines found: 8
+app/package.json:11: "start": "node src/server.ts",
+app/package.json:12: "seed": "node scripts/seed-dev.ts",
+app/package.json:13: "test": "node --test \"test/**/*.test.ts\"",
+app/package.json:14: "check": "node --disable-warning=ExperimentalWarning scripts/check.ts",
+app/package.json:15: "test:rebuild-template": "node scripts/pg-test-db.ts rebuild-template",
+app/package.json:16: "test:provision": "node scripts/pg-test-db.ts provision",
+app/package.json:17: "test:teardown": "node scripts/pg-test-db.ts teardown",
+app/package.json:18: "check:cluster": "node scripts/pg-cluster.ts"
+
+## 7. PostgreSQL, approved migrations: functions, triggers, and rights to write or to run
+pattern: ^CREATE (OR REPLACE )?(FUNCTION|TABLE|TRIGGER)|^GRANT .*(INSERT|UPDATE|DELETE|EXECUTE)|TRUNCATE
+lines found: 76
+app/db/migrations/0001_migration_registry.sql:6: CREATE TABLE ppg_meta.schema_migrations (
+app/db/migrations/0001_migration_registry.sql:14: CREATE TRIGGER schema_migrations_deny_truncate BEFORE TRUNCATE ON ppg_meta.schema_migrations
+app/db/migrations/0002_feature01_tables.sql:10: CREATE TABLE ppg_meta.table_classification (
+app/db/migrations/0002_feature01_tables.sql:17: CREATE TABLE ppg_identity.users (
+app/db/migrations/0002_feature01_tables.sql:29: CREATE TABLE ppg_identity.sessions (
+app/db/migrations/0002_feature01_tables.sql:36: CREATE TABLE ppg.organizations (
+app/db/migrations/0002_feature01_tables.sql:51: CREATE TABLE ppg_identity.memberships (
+app/db/migrations/0002_feature01_tables.sql:61: CREATE TABLE ppg.units (
+app/db/migrations/0002_feature01_tables.sql:77: CREATE TABLE ppg_audit.audit_events (
+app/db/migrations/0002_feature01_tables.sql:91: CREATE FUNCTION ppg_audit.audit_events_append_only() RETURNS trigger LANGUAGE plpgsql
+app/db/migrations/0002_feature01_tables.sql:97: CREATE TRIGGER audit_events_append_only BEFORE UPDATE OR DELETE ON ppg_audit.audit_events
+app/db/migrations/0002_feature01_tables.sql:106: CREATE FUNCTION ppg.units_fixed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+app/db/migrations/0002_feature01_tables.sql:116: GRANT EXECUTE ON FUNCTION ppg.units_fixed() TO ppg_owner;
+app/db/migrations/0002_feature01_tables.sql:120: CREATE FUNCTION ppg.organizations_fixed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+app/db/migrations/0002_feature01_tables.sql:134: GRANT EXECUTE ON FUNCTION ppg.organizations_fixed() TO ppg_owner;
+app/db/migrations/0002_feature01_tables.sql:139: CREATE TRIGGER units_fixed BEFORE UPDATE ON ppg.units FOR EACH ROW EXECUTE FUNCTION ppg.units_fixed();
+app/db/migrations/0002_feature01_tables.sql:140: CREATE TRIGGER organizations_fixed BEFORE INSERT OR UPDATE ON ppg.organizations
+app/db/migrations/0002_feature01_tables.sql:150: CREATE TRIGGER users_deny_truncate BEFORE TRUNCATE ON ppg_identity.users
+app/db/migrations/0002_feature01_tables.sql:152: CREATE TRIGGER sessions_deny_truncate BEFORE TRUNCATE ON ppg_identity.sessions
+app/db/migrations/0002_feature01_tables.sql:154: CREATE TRIGGER memberships_deny_truncate BEFORE TRUNCATE ON ppg_identity.memberships
+app/db/migrations/0002_feature01_tables.sql:156: CREATE TRIGGER organizations_deny_truncate BEFORE TRUNCATE ON ppg.organizations
+app/db/migrations/0002_feature01_tables.sql:158: CREATE TRIGGER units_deny_truncate BEFORE TRUNCATE ON ppg.units
+app/db/migrations/0002_feature01_tables.sql:160: CREATE TRIGGER audit_events_deny_truncate BEFORE TRUNCATE ON ppg_audit.audit_events
+app/db/migrations/0003_access_foundation.sql:9: CREATE TABLE ppg_identity.unit_memberships (
+app/db/migrations/0003_access_foundation.sql:27: CREATE TRIGGER unit_memberships_deny_truncate BEFORE TRUNCATE ON ppg_identity.unit_memberships
+app/db/migrations/0003_access_foundation.sql:40: CREATE FUNCTION ppg_auth.session_user_id() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:48: CREATE FUNCTION ppg_auth.is_platform_admin_session() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:54: CREATE FUNCTION ppg_auth.current_org() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:63: CREATE FUNCTION ppg_auth.current_org_role() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:69: CREATE FUNCTION ppg_auth.my_memberships() RETURNS TABLE (organization_id uuid, role text)
+app/db/migrations/0003_access_foundation.sql:76: CREATE FUNCTION ppg_auth.current_unit() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:87: CREATE FUNCTION ppg_auth.current_unit_roles() RETURNS text[] LANGUAGE sql STABLE SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:93: CREATE FUNCTION ppg_auth.my_units() RETURNS TABLE (unit_id uuid, role text)
+app/db/migrations/0003_access_foundation.sql:102: CREATE FUNCTION ppg_auth.is_org_admin(p_user_id uuid, p_organization_id uuid) RETURNS boolean
+app/db/migrations/0003_access_foundation.sql:109: CREATE FUNCTION ppg_auth.lock_member(p_organization_id uuid, p_user_id uuid) RETURNS void
+app/db/migrations/0003_access_foundation.sql:115: CREATE FUNCTION ppg_auth.may_approve_unit(p_unit_id uuid) RETURNS boolean
+app/db/migrations/0003_access_foundation.sql:122: CREATE FUNCTION ppg_identity.freeze_unit_approval() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:132: CREATE FUNCTION ppg_identity.block_admin_membership() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:146: GRANT EXECUTE ON FUNCTION ppg_auth.session_user_id() TO ppg_app, ppg_provisioner, ppg_audit_writer;
+app/db/migrations/0003_access_foundation.sql:147: GRANT EXECUTE ON FUNCTION ppg_auth.is_platform_admin_session() TO ppg_provisioner, ppg_audit_writer;
+app/db/migrations/0003_access_foundation.sql:148: GRANT EXECUTE ON FUNCTION ppg_auth.current_org(), ppg_auth.current_org_role() TO ppg_app, ppg_audit_writer, ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:149: GRANT EXECUTE ON FUNCTION ppg_auth.my_memberships(), ppg_auth.current_unit_roles(), ppg_auth.my_units() TO ppg_app;
+app/db/migrations/0003_access_foundation.sql:150: GRANT EXECUTE ON FUNCTION ppg_auth.current_unit() TO ppg_app, ppg_audit_writer;
+app/db/migrations/0003_access_foundation.sql:151: GRANT EXECUTE ON FUNCTION ppg_auth.is_org_admin(uuid, uuid), ppg_auth.lock_member(uuid, uuid),
+app/db/migrations/0003_access_foundation.sql:153: GRANT EXECUTE ON FUNCTION ppg_identity.freeze_unit_approval(), ppg_identity.block_admin_membership() TO ppg_owner;
+app/db/migrations/0003_access_foundation.sql:160: CREATE FUNCTION ppg_audit.write_event(p_action text, p_organization_id uuid, p_unit_id uuid, p_target_type text,
+app/db/migrations/0003_access_foundation.sql:179: CREATE FUNCTION ppg_audit.on_unit_insert() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+app/db/migrations/0003_access_foundation.sql:191: GRANT EXECUTE ON FUNCTION ppg_audit.write_event(text, uuid, uuid, text, text, jsonb) TO ppg_security, ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:192: GRANT EXECUTE ON FUNCTION ppg_audit.on_unit_insert() TO ppg_owner;
+app/db/migrations/0003_access_foundation.sql:199: CREATE TRIGGER freeze_unit_approval BEFORE UPDATE ON ppg_identity.unit_memberships
+app/db/migrations/0003_access_foundation.sql:201: CREATE TRIGGER block_admin_membership BEFORE INSERT OR UPDATE ON ppg_identity.memberships
+app/db/migrations/0003_access_foundation.sql:203: CREATE TRIGGER on_unit_insert AFTER INSERT ON ppg.units FOR EACH ROW EXECUTE FUNCTION ppg_audit.on_unit_insert();
+app/db/migrations/0003_access_foundation.sql:208: -- §3.4. TRUNCATE is granted to no role. The identity column needs no sequence grant.
+app/db/migrations/0003_access_foundation.sql:210: GRANT INSERT (email, display_name, password_hash, is_platform_admin) ON ppg_identity.users TO ppg_security;
+app/db/migrations/0003_access_foundation.sql:212: GRANT SELECT, INSERT, DELETE ON ppg_identity.sessions TO ppg_security;
+app/db/migrations/0003_access_foundation.sql:214: GRANT INSERT (user_id, organization_id, role, created_by) ON ppg_identity.memberships TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:216: GRANT SELECT, DELETE ON ppg_identity.unit_memberships TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:217: GRANT INSERT (user_id, organization_id, unit_id, role, requested_at, requested_by) ON ppg_identity.unit_memberships TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:218: GRANT UPDATE (approved_at, approved_by) ON ppg_identity.unit_memberships TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:221: GRANT INSERT (name, name_key, country, fcp_code_format, created_by) ON ppg.organizations TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:222: GRANT UPDATE (country, fcp_code_format) ON ppg.organizations TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:225: GRANT SELECT (id, organization_id, name, code), INSERT (organization_id, name, code) ON ppg.units TO ppg_app;
+app/db/migrations/0003_access_foundation.sql:226: GRANT SELECT (id, organization_id, name, code), UPDATE (name) ON ppg.units TO ppg_provisioner;
+app/db/migrations/0003_access_foundation.sql:227: GRANT INSERT (actor_user_id, actor_role, organization_id, unit_id, action, target_type, target_id, details)
+app/db/migrations/0004_application_functions.sql:16: CREATE FUNCTION ppg_api.create_organization(p_name text, p_name_key text, p_country text, p_code_format text, p_admin_email text)
+app/db/migrations/0004_application_functions.sql:44: CREATE FUNCTION ppg_api.list_organizations_for_admin()
+app/db/migrations/0004_application_functions.sql:57: CREATE FUNCTION ppg_api.set_organization_country_and_format(p_organization_id uuid, p_country text, p_code_format text,
+app/db/migrations/0004_application_functions.sql:99: CREATE FUNCTION ppg_api.correct_unit_name(p_unit_id uuid, p_name text, p_reason text)
+app/db/migrations/0004_application_functions.sql:134: CREATE FUNCTION ppg_api.request_unit_assignment(p_user_id uuid, p_unit_id uuid, p_role text) RETURNS text
+app/db/migrations/0004_application_functions.sql:171: CREATE FUNCTION ppg_api.approve_unit_assignment(p_user_id uuid, p_unit_id uuid, p_role text) RETURNS text
+app/db/migrations/0004_application_functions.sql:212: CREATE FUNCTION ppg_api.remove_unit_assignment(p_user_id uuid, p_unit_id uuid, p_role text) RETURNS text
+app/db/migrations/0004_application_functions.sql:249: GRANT EXECUTE ON FUNCTION ppg_api.create_organization(text, text, text, text, text), ppg_api.list_organizations_for_admin(),
+app/db/migrations/0004_application_functions.sql:260: CREATE FUNCTION ppg_api.record_denial(p_action text, p_operation text) RETURNS void
+app/db/migrations/0004_application_functions.sql:297: GRANT EXECUTE ON FUNCTION ppg_api.record_denial(text, text) TO ppg_app;
+app/db/migrations/0005_feature01_denials.sql:21: CREATE FUNCTION ppg_api.record_denial(p_action text, p_operation text, p_unit_id uuid DEFAULT NULL) RETURNS void
+app/db/migrations/0005_feature01_denials.sql:77: GRANT EXECUTE ON FUNCTION ppg_api.record_denial(text, text, uuid) TO ppg_app;
+
+## 8. The files that were read (SHA-256)
+232C50BAC18F6256E306F217FE8CD34990C4E35E7670FEABDCE93220671B1AEF  app/src/app.ts
+76188F68671398E868BC7A6297BA1B6BDE6872A3A19921A2F897E469FD24AA8A  app/src/auth.ts
+C936C084861270070F85108399E8ABB6DA78DAE64F2FCD1770B70C695EBD6222  app/src/code-formats.ts
+5ED328E88677C2B535611B5CCDB00A1C19C11C97C14CBEF1050146920C706564  app/src/config.ts
+BEE62121681BB37DD502ED3209B524B9DB295BDC5762F5425F24CC8FA717F17E  app/src/countries.ts
+339D38DA704576300DBE0C22ACFA589CEA098C3895A09DE0CC6067693CB46C07  app/src/db.ts
+1AF32C2C28EE2BDC364B174FB1C75C7EE037E4002CAFB99430E887D6415BFA2B  app/src/errors.ts
+3BD8B1008A05EE6618ABA038687E4B1E57E783CFA10E669CF34AFB79DABBF617  app/src/failure-record.ts
+476CD41CA05DC1B60D286C4B34C86FA5F901E8244E8ADACB54A277A9D6FC9EB0  app/src/pg.ts
+ACCFE8C3BEF136F5C0CC0C9E0BEE9579769EDFDC7772FFBCDC8FC21774046BE9  app/src/server.ts
+2CD95BA5E59ED0887B9DAC1A4BA8DC99DC814252252A75E757E5E346E4A9D4F1  app/src/store.ts
+BF1BD89C481F2DA9C9ED33A64C6B8774DFD946864CC8B1927370175E3F7EDD45  app/src/tenancy.ts
+4536AC23CCCB139C47F2DB7C06A3B892621FAFCB98760C9C0FC93C59BE5F6E86  app/src/validation.ts
+32EA49FAB515B00D09023A6A365A1D66C7BAF6012B5EF3B38CE6C47A8D553345  app/scripts/seed-dev.ts
+671624F4E648DDE6072A126EFA4E94526A9C560520C79F143AF050EC83713963  app/db/migrations/0001_migration_registry.sql
+3896D900612D6E588E7C68BF9D27005960F5AFD25A01221607A5E41E90C801A7  app/db/migrations/0002_feature01_tables.sql
+01C6BA54CA3F27A9FC2751AF2DDB148A5328FE8CFC1D31FB5C0F1539301D7032  app/db/migrations/0003_access_foundation.sql
+7A5ED0F2108164A1C8471205615A2DF77E73BEEF7564062A501A9F9B05B30EF5  app/db/migrations/0004_application_functions.sql
+ADF8266D02BF0CF9DA6662BDF2A0576447CAA7DD2A82A06B95375AD941056E7B  app/db/migrations/0005_feature01_denials.sql

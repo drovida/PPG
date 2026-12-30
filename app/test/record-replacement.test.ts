@@ -161,8 +161,10 @@ describe('the replacement rules do not stand in the way of normal work', () => {
 
       // An organization from an earlier build, completed once by the platform administrator.
       const older = 'a0000000-0000-4000-8000-000000000001';
-      t.db.exec('DROP TRIGGER organizations_country_required');
-      t.db.prepare("INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES (?, 'Older', 'older', 'x', ?)").run(older, t.users.admin.id);
+      t.withoutRules(
+        ['organizations_country_required'],
+        `INSERT INTO organizations (id, name, name_key, created_at, created_by) VALUES ('${older}', 'Older', 'older', '2026-12-13T08:00:00.000Z', '${t.users.admin.id}')`,
+      );
       assert.deepEqual(await send('POST', `/${older}/country-and-format`, admin, { ...RWANDA, reason: 'Synthetic', confirmName: 'Older' }), [200, older]);
 
       assert.deepEqual(

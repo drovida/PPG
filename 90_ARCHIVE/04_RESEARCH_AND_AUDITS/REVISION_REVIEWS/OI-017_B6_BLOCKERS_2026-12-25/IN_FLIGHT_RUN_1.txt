@@ -1,0 +1,21 @@
+RECORD|IF.without_the_guard.superuser|a COMMIT that takes 3 s was sent, then a superuser signs in: 1 row kept, 2667 ms after that and 2511 ms after PPG had stopped. So the 35 ms of the earlier runs are no limit
+RECORD|IF.without_the_guard.watcher_killed|a COMMIT that takes 3 s was sent, then the watcher is ended by force: 1 row kept, 2746 ms after that and 2755 ms after PPG had stopped. So the 35 ms of the earlier runs are no limit
+RECORD|IF.without_the_guard.ppg_killed|a COMMIT that takes 3 s was sent, then PPG itself is ended by force: 1 row kept, 2758 ms after that. So the 35 ms of the earlier runs are no limit
+PASS|IF.commit_under_way.superuser|the same, 5 times, with the guard: a superuser signs in while a COMMIT is under way: 0 kept, 0 confirmed
+PASS|IF.commit_under_way.watcher_killed|the same, 5 times, with the guard: the watcher is ended by force while a COMMIT is under way: 0 kept, 0 confirmed
+PASS|IF.commit_under_way.ppg_killed|the same, 5 times, with the guard: PPG itself is ended by force while a COMMIT is under way: 0 kept, 0 confirmed
+PASS|IF.half_a_second_is_enforced|PostgreSQL ends a COMMIT that takes 0.7 s: 0 of 5 kept. One that takes 0.2 s goes through: 5 of 5 kept. PPG goes on: true
+# 215 s
+PASS|IF.nothing_after_a_detection|a superuser signs in while 8 people save, 10 times (754 saves before): the last COMMIT came 1 to 14 ms BEFORE the watcher wrote down the superuser, and -10 to 26 ms after the superuser was in
+FAIL|IF.detection_outlives_the_watcher|a superuser signs in and 0 to 55 ms later the watcher is ended by force, 12 times. 11 times it had written down the superuser: the last COMMIT came -9 to 21 ms before that. 1 times it hadn't: the last COMMIT came at most 18 ms after the superuser was in
+PASS|IF.at_most_a_second_after_the_watcher|the watcher is ended by force while 8 people save, 10 times: the last COMMIT came -29 to -9 ms after it was gone. The limit PostgreSQL enforces is 1000 ms
+# 500 s
+PASS|IF.ways_around_the_check|the right way: saved. 16 other ways with PPG's own account, while the watcher is clear: all refused, 0 rows kept. one command without a transaction, a transaction that never asks, several commands in one text, a change, a deletion, a code block that swallows errors, a savepoint, an answer from the transaction before, an answer that is 0.7 s old, a time in the future, the check brought forward, then waiting, without a time limit, triggers switched off for the connection, the guard switched off, the guard removed, a prepared transaction
+PASS|IF.refused_while_not_clear|a program that says it asked: while a superuser is connected: 42501 watcher_not_clear; after the superuser left, before any approval: 42501 watcher_not_clear; without a watcher: 42501 watcher_not_clear; with the watcher's lock taken by PPG's own account: 42501 watcher_not_clear
+PASS|IF.a_save_that_never_ends|a connection keeps the lock of a save for good: PPG stops after 1168 ms, and the watcher isn't clear, so no approval is possible while it lasts: the watcher gave no valid answer / watcher|can't hold up the saves while it looks: canceling statement due to statement timeout
+# 520 s
+PASS|IF.every_way_of_saving_in_the_migrations|each once without asking and once after asking: create_organization: save_not_checked / saved; set_organization_country_and_format: save_not_checked / saved; INSERT INTO ppg.units: save_not_checked / saved; correct_unit_name: save_not_checked / saved; request_unit_assignment: save_not_checked / saved; approve_unit_assignment: save_not_checked / saved; remove_unit_assignment: save_not_checked / saved; record_denial: save_not_checked / saved
+PASS|IF.every_table_has_the_guard|with the guard: ppg.organizations, ppg.units, ppg_audit.audit_events, ppg_identity.memberships, ppg_identity.sessions, ppg_identity.unit_memberships, ppg_identity.users, probe.rows. Writable by PPG without it: probe.unguarded (ppg_app), the table left out on purpose. No account of PPG's may write: ppg_meta.schema_migrations, ppg_meta.table_classification, ppg_privileged.ddl_log
+RECORD|IF.what_was_counted|after the eight ways: {"a":9,"u":1,"o":3,"m":0}
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_flight_20261226_140349; 521 s
+# 4 RECORD, 11 PASS, 1 FAIL

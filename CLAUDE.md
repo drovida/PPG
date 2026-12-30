@@ -9,6 +9,7 @@ The shared agent rules, including the baseline v0.3 alignment rules, are importe
 ## Claude Code rules
 
 - Start with `AGENTS.md` (imported above) and `PROJECT_CONSTITUTION.md`.
+- The Product Owner's six permanent working principles are in `AGENTS.md`, "Permanent working principles". They govern every PPG task and aren't repeated here. The approval rule below still holds for changes that aren't authorized yet; don't ask again for work that is.
 - Use `DOCUMENT_REGISTER.md` and the source hierarchy to locate authoritative material.
 - For each task, state objective, acceptance criteria, relevant rules, affected files, risks and tests before editing.
 - Ask for approval before broad architecture, schema, security, permission, workflow, migration, paid-service, deployment or production changes.
@@ -21,15 +22,16 @@ The shared agent rules, including the baseline v0.3 alignment rules, are importe
 
 ## Alignment with baseline v0.3 (28 November 2026)
 
-This root file is the **canonical** copy (A-18). The files with the same name in `02_ENGINEERING_GOVERNANCE/` are pointer notes only. The other baseline v0.3 alignment rules are in the imported `AGENTS.md`; this one applies in addition:
+This root file is the only copy (A-18). The other baseline v0.3 alignment rules are in the imported `AGENTS.md`; this one applies in addition:
 
 - Decision IDs D-023 to D-038 carry their 15 Nov v0.2 meanings; the 27 Nov root decisions are D-039 to D-046.
 
 ## Finding things
 
-- Repository map and the folders that live outside this repository: `README.md`.
-- `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/` holds very large draft files (rev9 onwards, each over 180 KB). Read only the sections a task needs. They are unapproved drafts and evidence, not decisions. Their "APPROVED DIRECTION" label is not an approved decision. Only what `DECISION_LOG.md` records as CONFIRMED counts, for example the principles in §2.6 and D-071 to D-074 in §2.18.
-- Do not use `REV10_DECISION_REVIEW_INPUT.txt`, if a local copy exists. It is not committed: its character encoding is broken and it leaves out rev10 §1, §2 and §2a. Read rev10 instead.
+- Current state, reading order and repository map: `README.md`. Next milestone: `IMPLEMENTATION_ROADMAP.md`.
+- The approved database architecture is `03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md`. Its earlier drafts (rev9 to rev14) are in `90_ARCHIVE/`; don't build from them. Only what `DECISION_LOG.md` records as CONFIRMED counts as a decision.
+- ADR-001, the sign-in design and the engineering report in `06_EXECUTION_READINESS/B6_DESIGN/` are very large. Read only the sections a task needs. Everything in `B6_DESIGN/` except the Product Owner's own words is a proposal.
+- Do not use `REV10_DECISION_REVIEW_INPUT.txt` (local only, in `04_RESEARCH_AND_AUDITS/OI-017_ADR_DRAFTS/`): its character encoding is broken and it leaves out sections.
 
 ## Graphify Usage and Safety Rules
 

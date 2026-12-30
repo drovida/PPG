@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { appDir } from '../src/config.ts';
-import { removeTempDir } from './helpers.ts';
+import { onPostgres, removeTempDir, words } from './helpers.ts';
 
 // PPG never chooses a database by itself: without PPG_DB_PATH it does not start. The default
 // used to be app/.data, which can hold real records. These tests run a temporary COPY of the
@@ -16,15 +16,17 @@ describe('database startup safeguard', () => {
   let copy: string;
   before(() => {
     copy = mkdtempSync(join(tmpdir(), 'ppg-startup-'));
-    for (const part of ['src', 'scripts', 'public', 'package.json']) cpSync(join(appDir, part), join(copy, part), { recursive: true });
+    for (const part of ['src', 'scripts', 'public', 'package.json', ...words([], ['node_modules'])]) cpSync(join(appDir, part), join(copy, part), { recursive: true });
   });
   after(() => removeTempDir(copy));
 
+  const pg = onPostgres ? JSON.parse(process.env.PPG_TEST_PG!) : null; // the group's PostgreSQL test database
   const environment = (databasePath: string | undefined, failureRecord?: string) => {
     const env: NodeJS.ProcessEnv = { ...process.env, PORT: '0' };
     delete env.PPG_DB_PATH;
     delete env.PPG_FAILURE_RECORD;
-    if (databasePath !== undefined) env.PPG_DB_PATH = databasePath;
+    if (onPostgres && databasePath?.trim()) Object.assign(env, { PPG_PG_DATABASE: pg.database, PPG_PG_PORT: String(pg.port), PPG_PG_PASSWORD: pg.appPassword, PPG_PG_LOGIN_PASSWORD: pg.loginPassword });
+    else if (databasePath !== undefined) env.PPG_DB_PATH = databasePath;
     if (failureRecord !== undefined) env.PPG_FAILURE_RECORD = failureRecord;
     return env;
   };
@@ -92,10 +94,10 @@ describe('database startup safeguard', () => {
         });
         server.once('exit', () => reject(new Error('the server stopped')));
       });
-      assert.ok(out.includes(file));
+      assert.ok(out.includes(onPostgres ? `PostgreSQL ${pg.database}` : file));
       assert.match(out, /Failed logout records: 0/);
       assert.equal(existsSync(record), true);
-      assert.equal(existsSync(file), true);
+      assert.equal(existsSync(file), words(true, false));
       assert.equal(existsSync(join(copy, '.data')), false);
     } finally {
       server.kill();

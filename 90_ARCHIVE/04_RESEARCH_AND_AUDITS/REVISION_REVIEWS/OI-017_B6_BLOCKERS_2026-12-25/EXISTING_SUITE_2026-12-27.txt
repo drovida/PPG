@@ -1,0 +1,5 @@
+node --disable-warning=ExperimentalWarning scripts/check.ts, 27 December 2026, exit code 0
+tests 399, suites 44, pass 399, fail 0, cancelled 0, skipped 0, todo 0
+Totals only: the full output can hold names from the tests that do not belong in a report. TypeScript types are not checked by it.
+node --test test/pg-watch.test.ts: exit code 0
+Repeated at 15:05 on the final code: the same totals, exit code 0. Unit tests of the watcher: 14 of 14.

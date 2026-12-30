@@ -284,3 +284,10 @@ A-12 reserved the range **OI-107 to OI-123** for these candidates. IDs are assig
 ## Notes added 24 December 2026
 
 - `OI-125` closed by the Product Owner's explicit direction: INVESTIGATION CONCLUDED — CAUSE PARTIALLY IDENTIFIED; COMPROMISE NOT CONFIRMED OR RULED OUT. The closure is administrative and doesn't declare the PC clean. The residual risk is recorded in the entry (§7) and in `04_RESEARCH_AND_AUDITS/PPG_OI-125_FINAL_CLOSURE_REPORT_2026-12-24.md`. The `DECISION_LOG.md` entry that the handling rules ask for isn't added yet, because the direction limits the changes to the `OI-125` record and the closure report. *(Added later the same day: D-104, `DECISION_LOG.md` §2.31.)* No other issue was opened, closed or given a new priority.
+
+## Notes added 30 December 2026
+
+- **`OI-017`, current state** (replaces the older status words in its row above): OPEN. ADR-001 is approved. The database half is built and accepted (B1 to B5). PPG itself still runs on SQLite, because build step B6 is BLOCKED. Live status: `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md` §4. What blocks B6: `06_EXECUTION_READINESS/B6_DESIGN/README.md`. The closure plan named in the row is archived.
+- **D-056 (drift stop)** stays open as a control: its rule is CONFIRMED, its design is proposed, and PPG doesn't have it. The blockers BL-01 to BL-32 and the decisions RVD-… are labels of the B6 documents, not Open Issue IDs.
+- **IDs:** the reserved numbers are OI-028, OI-035, OI-037, OI-045 to OI-100 and OI-107 to OI-123. The next unused Open Issue ID is still OI-126.
+- Superseded documents moved into `90_ARCHIVE/`, each under its old path. No issue was opened, closed or given a new priority.

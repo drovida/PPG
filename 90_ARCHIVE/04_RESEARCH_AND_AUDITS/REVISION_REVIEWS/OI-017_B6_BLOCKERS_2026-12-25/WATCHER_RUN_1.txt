@@ -1,0 +1,12 @@
+# built in 14 s: PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit
+PASS|BL05.hidden_from_ppg_app|24 settings are missing from ppg_app's list, without an error: config_file, data_directory, dynamic_library_path, extension_control_path, external_pid_file, hba_file, ident_file, jit_provider, krb_server_keyfile, log_directory, log_filename, oauth_validator_libraries, output_plugin_libraries, primary_conninfo, session_preload_libraries, shared_preload_libraries, ssl_ciphers, ssl_dh_params_file, ssl_groups, ssl_max_pr
+PASS|BL05.by_name_refused|asked by name, ppg_app gets "permission denied" for 24 of 24
+PASS|BL05.readable_by_ppg_watch|24 of 24 are readable by ppg_watch
+RECORD|BL05.values|config_file=C:/Users/HP/PPG_TierC/ppg_watch_256ff497785640c6b31fabb1f8913f85/data/postgresql.conf (default null) [postmaster]; data_directory=C:/Users/HP/PPG_TierC/ppg_watch_256ff497785640c6b31fabb1f8913f85/data (default null) [postmaster]; dynamic_library_path=$libdir [superuser]; extension_control_path=$system [superuser]; external_pid_file= (default null) [postmaster]; hba_file=C:/Users/HP/PPG_TierC/ppg_watch_256f
+PASS|PRIV.ppg_watch_refused|refused: tables, sessions, users, audit trail, writing, password hashes, new roles and tables, settings, reload, SET ROLE, files, ending sessions
+PASS|PRIV.no_statement_texts|ppg_watch sees who is connected, not the text of anybody's statements
+PASS|PRIV.ppg_app_unchanged|ppg_app has no new attribute, membership or function
+RECORD|BL18.what_ppg_app_reads|catalogs inside ppg: the same as ppg_watch. For the whole server: pg_db_role_setting ok, pg_auth_members ok, pg_database ok, pg_roles ok, pg_parameter_acl ok, pg_authid 42501, pg_file_settings 42501, pg_hba_file_rules 42501
+FAIL|unexpected|Error: no baseline from this state: setting|output_plugin_libraries: is "pgoutput, test_decoding", approved is "" at Object.baseline (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-watch.ts:300:45) at process.processTicksAndRejections (node:internal/process/task_queues:104:5) at async rebase (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-watch-test.ts:7
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_watch_256ff497785640c6b31fabb1f8913f85; 17 s
+# 6 PASS, 2 RECORD, 1 FAIL

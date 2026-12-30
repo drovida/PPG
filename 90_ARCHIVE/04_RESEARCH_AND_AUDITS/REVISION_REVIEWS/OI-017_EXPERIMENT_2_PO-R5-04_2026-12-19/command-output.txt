@@ -1,0 +1,354 @@
+2026-12-19T11:45:52.613Z to 2026-12-19T11:46:07.781Z pg-dev.ts init: exit 0
+Created C:\Users\HP\PPG_TierC\ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb\data. The superuser password is in C:\Users\HP\PPG_TierC\ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb\secrets\pgpass.conf (this user only).
+
+2026-12-19T11:46:07.783Z to 2026-12-19T11:46:09.303Z pg-dev.ts start: exit 0
+Started.
+
+2026-12-19T11:46:09.304Z to 2026-12-19T11:46:12.394Z pg-dev.ts status: exit 0
+postgres (PostgreSQL) 18.7
+OK   port: 55433
+OK   listen_addresses: localhost
+OK   instance marker: on
+OK   data checksums: on
+OK   password_encryption: scram-sha-256
+OK   pg_hba rules with errors: 0
+OK   pg_hba rules loaded: 14
+OK   first rule: host replication reject
+OK   listening on: 127.0.0.1:55433 [::1]:55433
+All checks passed.
+
+2026-12-19T11:46:12.572Z to 2026-12-19T11:46:15.268Z pg-dev.ts setup: exit 0
+B1 setup applied.
+
+2026-12-19T11:46:15.269Z to 2026-12-19T11:46:16.318Z pg-dev.ts window-open: exit 0
+Window open: ppg_migrator can log in, with its memberships, until window-close.
+
+2026-12-19T11:46:16.319Z to 2026-12-19T11:46:19.286Z pg-dev.ts migrate: exit 0
+Applied 0001_migration_registry.sql.
+Applied 0002_feature01_tables.sql.
+Applied 0003_access_foundation.sql.
+Applied 0004_application_functions.sql.
+Applied 0005_feature01_denials.sql.
+
+2026-12-19T11:46:19.288Z to 2026-12-19T11:46:20.079Z pg-dev.ts window-close: exit 0
+Window closed: no login, no session, no membership, no password.
+
+2026-12-19T11:46:20.080Z to 2026-12-19T11:46:21.848Z pg-dev.ts verify: exit 0
+PASS|T1.bypass_only_postgres_and_backup|postgres, ppg_backup
+PASS|T1.ddl_logger_alone|ppg_ddl_logger has no members and no memberships
+PASS|T1.memberships|ppg_backup in pg_read_all_data (set t)
+PASS|T1.migrator_between_windows|no login, no memberships (M2, D-082)
+PASS|T1.no_other_roles|postgres, ppg_app, ppg_audit_writer, ppg_backup, ppg_ddl_logger, ppg_migrator, ppg_owner, ppg_provisioner, ppg_security
+PASS|T1.no_passwords|no PPG role has a password yet
+PASS|T1.role.ppg_app|login t, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_audit_writer|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_backup|login t, bypass t, inherit t, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_ddl_logger|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_migrator|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_owner|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_provisioner|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_security|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role_settings|postgres: log_statement=all; ppg_app: default_transaction_isolation=read committed, statement_timeout=5s, idle_in_transaction_session_timeout=10s, transaction_timeout=15s; ppg_backup: log_statement=all; ppg_migrator: log_statement=all
+PASS|T1.superuser_only_postgres|postgres
+PASS|T18.no_auto_explain|auto_explain is not loaded
+PASS|T18.setting.lc_messages|server C, this session C
+PASS|T18.setting.listen_addresses|server localhost, this session localhost
+PASS|T18.setting.log_connections|server on, this session on
+PASS|T18.setting.log_disconnections|server on, this session on
+PASS|T18.setting.log_error_verbosity|server terse, this session terse
+PASS|T18.setting.log_parameter_max_length|server 0, this session 0
+PASS|T18.setting.log_parameter_max_length_on_error|server 0, this session 0
+PASS|T18.setting.log_statement|server ddl, this session all
+PASS|T18.setting.password_encryption|server scram-sha-256, this session scram-sha-256
+PASS|T25.7.event_triggers|ppg_ddl_end on ddl_command_end (O); ppg_ddl_drop on sql_drop (O)
+PASS|T25.7.log_ddl|owner ppg_ddl_logger, definer t, search_path=pg_catalog, pg_temp, access {ppg_ddl_logger=X/ppg_ddl_logger}
+PASS|T3a.backup_reads_all_schemas|USAGE through pg_read_all_data, no CREATE
+PASS|T3a.database|owner postgres, template f, connections allowed t, access {postgres=CTc/postgres,ppg_app=c/postgres,ppg_migrator=c/postgres,ppg_backup=c/postgres}
+PASS|T3a.database.ppg_app|connect t, create f, temporary f
+PASS|T3a.database.ppg_audit_writer|connect f, create f, temporary f
+PASS|T3a.database.ppg_backup|connect t, create f, temporary f
+PASS|T3a.database.ppg_ddl_logger|connect f, create f, temporary f
+PASS|T3a.database.ppg_migrator|connect t, create f, temporary f
+PASS|T3a.database.ppg_owner|connect f, create f, temporary f
+PASS|T3a.database.ppg_provisioner|connect f, create f, temporary f
+PASS|T3a.database.ppg_security|connect f, create f, temporary f
+PASS|T3a.ddl_log|owner postgres, row security f; column rights: event INSERT ppg_ddl_logger, command_tag INSERT ppg_ddl_logger, object_type INSERT ppg_ddl_logger, schema_name INSERT ppg_ddl_logger, object_identity INSERT ppg_ddl_logger, in_extension INSERT ppg_ddl_logger, is_original INSERT ppg_ddl_logger, is_normal INSERT ppg_ddl_logger, is_temporary INSERT ppg_ddl_logger, no_objects INSERT ppg_ddl_logger, login_role INSERT ppg_ddl_logger, set_role INSERT ppg_ddl_logger, txid INSERT ppg_ddl_logger
+PASS|T3a.deny_truncate|owner postgres, definer f, access {postgres=X/postgres,ppg_owner=X/postgres}
+PASS|T3a.function_defaults|new functions get no PUBLIC EXECUTE
+PASS|T3a.functions|ppg.organizations_fixed(), ppg.units_fixed(), ppg_api.approve_unit_assignment(uuid,uuid,text), ppg_api.correct_unit_name(uuid,text,text), ppg_api.create_organization(text,text,text,text,text), ppg_api.list_organizations_for_admin(), ppg_api.record_denial(text,text,uuid), ppg_api.remove_unit_assignment(uuid,uuid,text), ppg_api.request_unit_assignment(uuid,uuid,text), ppg_api.set_organization_country_and_format(uuid,text,text,text,text), ppg_audit.audit_events_append_only(), ppg_audit.on_unit_insert(), ppg_audit.write_event(text,uuid,uuid,text,text,jsonb), ppg_auth.current_org(), ppg_auth.current_org_role(), ppg_auth.current_unit(), ppg_auth.current_unit_roles(), ppg_auth.is_org_admin(uuid,uuid), ppg_auth.is_platform_admin_session(), ppg_auth.lock_member(uuid,uuid), ppg_auth.may_approve_unit(uuid), ppg_auth.my_memberships(), ppg_auth.my_units(), ppg_auth.session_user_id(), ppg_identity.block_admin_membership(), ppg_identity.freeze_unit_approval(), ppg_privileged.deny_truncate(), ppg_privileged.log_ddl()
+PASS|T3a.instance_marker|instance_purpose not set, disposable_instance on, port 55433
+PASS|T3a.migration_registry|owner ppg_owner, access owner only, truncate guard on
+PASS|T3a.no_truncate_grants|TRUNCATE is granted to no role
+PASS|T3a.pg_hba|14 rules, in the §3.2c order
+PASS|T3a.schema.ppg|owner ppg_owner; usage ppg_app, ppg_audit_writer, ppg_owner, ppg_provisioner; create ppg_owner
+PASS|T3a.schema.ppg_admin|owner ppg_owner; usage ppg_migrator, ppg_owner; create ppg_owner
+PASS|T3a.schema.ppg_api|owner ppg_owner; usage ppg_app, ppg_owner; create ppg_owner
+PASS|T3a.schema.ppg_audit|owner ppg_owner; usage ppg_audit_writer, ppg_owner, ppg_provisioner, ppg_security; create ppg_owner
+PASS|T3a.schema.ppg_auth|owner ppg_owner; usage ppg_app, ppg_audit_writer, ppg_owner, ppg_provisioner, ppg_security; create ppg_owner
+PASS|T3a.schema.ppg_identity|owner ppg_owner; usage ppg_owner, ppg_provisioner, ppg_security; create ppg_owner
+PASS|T3a.schema.ppg_meta|owner ppg_owner; usage ppg_app, ppg_owner; create ppg_owner
+PASS|T3a.schema.ppg_privileged|owner postgres; usage ppg_ddl_logger, ppg_owner; create none
+PASS|T3a.schema.public|owner pg_database_owner; usage none; create none
+PASS|T3a.schemas|ppg, ppg_admin, ppg_api, ppg_audit, ppg_auth, ppg_identity, ppg_meta, ppg_privileged, public (ppg_ext left out: OPEN, §3.2b)
+PASS|T3a.tables|ppg.organizations, ppg.units, ppg_audit.audit_events, ppg_identity.memberships, ppg_identity.sessions, ppg_identity.unit_memberships, ppg_identity.users, ppg_meta.schema_migrations, ppg_meta.table_classification, ppg_privileged.ddl_log
+PASS|T2.check.organizations_country_approved|CHECK ((country = 'RW'::text))
+PASS|T2.check.organizations_format_needs_country|CHECK (((fcp_code_format IS NULL) OR (country IS NOT NULL)))
+PASS|T2.composite_tenant_keys|every key into a tenant or FCP table includes organization_id
+PASS|T2.fcp_guards_per_role|every role with a policy on an FCP table has both guards
+PASS|T2.fcp_keys|FCP tables: key to units(organization_id, id), links and unique rules include both keys, keys never updated
+PASS|T2.foreign_key_paths|no path into tenant data from an unclassified table
+PASS|T2.no_extended_statistics|none
+PASS|T2.no_materialized_views|none
+PASS|T2.organizations_no_other_writes|no role but the owner can update other columns or delete
+PASS|T2.protection.ppg.organizations|tenant_root: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg.units|tenant: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_audit.audit_events|audit_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.memberships|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.sessions|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.unit_memberships|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.users|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_meta.schema_migrations|meta: row security f, forced f, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_meta.table_classification|meta: row security f, forced f, truncate guard f, owner ppg_owner
+PASS|T2.protection.ppg_privileged.ddl_log|privileged: row security f, forced f, truncate guard f, owner postgres
+PASS|T2.registered|10 relations, all registered
+PASS|T2.registry_exists|every registered relation exists
+PASS|T2.schemas_approved|every relation is in an approved schema
+PASS|T2.tenant_columns|tenant key columns only in tenant and restricted classes
+PASS|T2.tenant_guard|restrictive, for all commands, to ppg_app: (organization_id = ( SELECT ppg_auth.current_org() AS current_org))
+PASS|T2.tenant_keys|organization_id (and unit_id for FCP tables) uuid NOT NULL on every tenant and FCP table
+PASS|T2.trigger.audit_events_append_only|on ppg_audit.audit_events, function ppg_audit.audit_events_append_only()
+PASS|T2.trigger.block_admin_membership|on ppg_identity.memberships, function ppg_identity.block_admin_membership()
+PASS|T2.trigger.freeze_unit_approval|on ppg_identity.unit_memberships, function ppg_identity.freeze_unit_approval()
+PASS|T2.trigger.on_unit_insert|on ppg.units, function ppg_audit.on_unit_insert()
+PASS|T2.trigger.organizations_fixed|on ppg.organizations, function ppg.organizations_fixed()
+PASS|T2.trigger.units_fixed|on ppg.units, function ppg.units_fixed()
+PASS|T2.unique.organizations_name_key|D-052, D-077: one name key per Organization
+PASS|T2.unique.units_code|D-065: an FCP code once in PPG, without letter case
+PASS|T2.unique.units_name|D-066: an FCP name once per Organization, without letter case
+PASS|T2.unique.users_email|an email once, without letter case
+PASS|T2.unit_guard|restrictive, for all commands, to ppg_app: (unit_id = ( SELECT ppg_auth.current_unit() AS current_unit))
+PASS|T2.units_columns|id, organization_id, name, code, created_at, created_by
+PASS|T2.views_security_invoker|no view without security_invoker
+PASS|T3a.function.ppg.organizations_fixed()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.function.ppg.units_fixed()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.function.ppg_api.approve_unit_assignment(uuid,uuid,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.correct_unit_name(uuid,text,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.create_organization(text,text,text,text,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.list_organizations_for_admin()|owner ppg_provisioner, definer t, volatility s, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.record_denial(text,text,uuid)|owner ppg_audit_writer, definer t, volatility v, access {ppg_audit_writer=X/ppg_audit_writer,ppg_app=X/ppg_audit_writer}
+PASS|T3a.function.ppg_api.remove_unit_assignment(uuid,uuid,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.request_unit_assignment(uuid,uuid,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.set_organization_country_and_format(uuid,text,text,text,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_audit.audit_events_append_only()|owner ppg_owner, definer f, volatility v, access {ppg_owner=X/ppg_owner}
+PASS|T3a.function.ppg_audit.on_unit_insert()|owner ppg_audit_writer, definer t, volatility v, access {ppg_audit_writer=X/ppg_audit_writer,ppg_owner=X/ppg_audit_writer}
+PASS|T3a.function.ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)|owner ppg_audit_writer, definer t, volatility v, access {ppg_audit_writer=X/ppg_audit_writer,ppg_security=X/ppg_audit_writer,ppg_provisioner=X/ppg_audit_writer}
+PASS|T3a.function.ppg_auth.current_org()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_audit_writer=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.current_org_role()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_audit_writer=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.current_unit()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_audit_writer=X/ppg_security}
+PASS|T3a.function.ppg_auth.current_unit_roles()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security}
+PASS|T3a.function.ppg_auth.is_org_admin(uuid,uuid)|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.is_platform_admin_session()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security,ppg_audit_writer=X/ppg_security}
+PASS|T3a.function.ppg_auth.lock_member(uuid,uuid)|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.may_approve_unit(uuid)|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.my_memberships()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security}
+PASS|T3a.function.ppg_auth.my_units()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security}
+PASS|T3a.function.ppg_auth.session_user_id()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_provisioner=X/ppg_security,ppg_audit_writer=X/ppg_security}
+PASS|T3a.function.ppg_identity.block_admin_membership()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.function.ppg_identity.freeze_unit_approval()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.grants|64 table and column grants, as §3.4
+PASS|T3a.matches_registry|0003 in the registry t, unit_memberships t, functions in ppg_auth t; 0004 in the registry t, functions in ppg_api t; 0005 in the registry t, record_denial with an FCP ID t
+PASS|T4.no_cycles|no policy reads another table; policy functions are ppg_security's definer functions only
+PASS|T4.policies|26 policies, as §4.2
+PASS|T4.policy_functions_executable|every function in a policy is executable by the role the policy is for
+PASS|T4.units_audit_ids_scope|(organization_id = ( SELECT ppg_auth.current_org() AS current_org))
+All 127 checks passed.
+
+2026-12-19T11:48:38.500Z to 2026-12-19T11:48:42.674Z pg-dev.ts start: exit 0
+Started.
+
+2026-12-19T11:48:46.967Z to 2026-12-19T11:48:48.930Z pg-dev.ts verify: exit 0
+PASS|T1.bypass_only_postgres_and_backup|postgres, ppg_backup
+PASS|T1.ddl_logger_alone|ppg_ddl_logger has no members and no memberships
+PASS|T1.memberships|ppg_backup in pg_read_all_data (set t)
+PASS|T1.migrator_between_windows|no login, no memberships (M2, D-082)
+PASS|T1.no_other_roles|postgres, ppg_app, ppg_audit_writer, ppg_backup, ppg_ddl_logger, ppg_migrator, ppg_owner, ppg_provisioner, ppg_security
+PASS|T1.no_passwords|no PPG role has a password yet
+PASS|T1.role.ppg_app|login t, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_audit_writer|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_backup|login t, bypass t, inherit t, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_ddl_logger|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_migrator|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_owner|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_provisioner|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role.ppg_security|login f, bypass f, inherit f, superuser f, create role f, create db f, replication f, connection limit -1, valid until none
+PASS|T1.role_settings|postgres: log_statement=all; ppg_app: default_transaction_isolation=read committed, statement_timeout=5s, idle_in_transaction_session_timeout=10s, transaction_timeout=15s; ppg_backup: log_statement=all; ppg_migrator: log_statement=all
+PASS|T1.superuser_only_postgres|postgres
+PASS|T18.no_auto_explain|auto_explain is not loaded
+PASS|T18.setting.lc_messages|server C, this session C
+PASS|T18.setting.listen_addresses|server localhost, this session localhost
+PASS|T18.setting.log_connections|server on, this session on
+PASS|T18.setting.log_disconnections|server on, this session on
+PASS|T18.setting.log_error_verbosity|server terse, this session terse
+PASS|T18.setting.log_parameter_max_length|server 0, this session 0
+PASS|T18.setting.log_parameter_max_length_on_error|server 0, this session 0
+PASS|T18.setting.log_statement|server ddl, this session all
+PASS|T18.setting.password_encryption|server scram-sha-256, this session scram-sha-256
+PASS|T25.7.event_triggers|ppg_ddl_end on ddl_command_end (O); ppg_ddl_drop on sql_drop (O)
+PASS|T25.7.log_ddl|owner ppg_ddl_logger, definer t, search_path=pg_catalog, pg_temp, access {ppg_ddl_logger=X/ppg_ddl_logger}
+PASS|T3a.backup_reads_all_schemas|USAGE through pg_read_all_data, no CREATE
+PASS|T3a.database|owner postgres, template f, connections allowed t, access {postgres=CTc/postgres,ppg_app=c/postgres,ppg_migrator=c/postgres,ppg_backup=c/postgres}
+PASS|T3a.database.ppg_app|connect t, create f, temporary f
+PASS|T3a.database.ppg_audit_writer|connect f, create f, temporary f
+PASS|T3a.database.ppg_backup|connect t, create f, temporary f
+PASS|T3a.database.ppg_ddl_logger|connect f, create f, temporary f
+PASS|T3a.database.ppg_migrator|connect t, create f, temporary f
+PASS|T3a.database.ppg_owner|connect f, create f, temporary f
+PASS|T3a.database.ppg_provisioner|connect f, create f, temporary f
+PASS|T3a.database.ppg_security|connect f, create f, temporary f
+PASS|T3a.ddl_log|owner postgres, row security f; column rights: event INSERT ppg_ddl_logger, command_tag INSERT ppg_ddl_logger, object_type INSERT ppg_ddl_logger, schema_name INSERT ppg_ddl_logger, object_identity INSERT ppg_ddl_logger, in_extension INSERT ppg_ddl_logger, is_original INSERT ppg_ddl_logger, is_normal INSERT ppg_ddl_logger, is_temporary INSERT ppg_ddl_logger, no_objects INSERT ppg_ddl_logger, login_role INSERT ppg_ddl_logger, set_role INSERT ppg_ddl_logger, txid INSERT ppg_ddl_logger
+PASS|T3a.deny_truncate|owner postgres, definer f, access {postgres=X/postgres,ppg_owner=X/postgres}
+PASS|T3a.function_defaults|new functions get no PUBLIC EXECUTE
+PASS|T3a.functions|ppg.organizations_fixed(), ppg.units_fixed(), ppg_api.approve_unit_assignment(uuid,uuid,text), ppg_api.correct_unit_name(uuid,text,text), ppg_api.create_organization(text,text,text,text,text), ppg_api.list_organizations_for_admin(), ppg_api.record_denial(text,text,uuid), ppg_api.remove_unit_assignment(uuid,uuid,text), ppg_api.request_unit_assignment(uuid,uuid,text), ppg_api.set_organization_country_and_format(uuid,text,text,text,text), ppg_audit.audit_events_append_only(), ppg_audit.on_unit_insert(), ppg_audit.write_event(text,uuid,uuid,text,text,jsonb), ppg_auth.current_org(), ppg_auth.current_org_role(), ppg_auth.current_unit(), ppg_auth.current_unit_roles(), ppg_auth.is_org_admin(uuid,uuid), ppg_auth.is_platform_admin_session(), ppg_auth.lock_member(uuid,uuid), ppg_auth.may_approve_unit(uuid), ppg_auth.my_memberships(), ppg_auth.my_units(), ppg_auth.session_user_id(), ppg_identity.block_admin_membership(), ppg_identity.freeze_unit_approval(), ppg_privileged.deny_truncate(), ppg_privileged.log_ddl()
+PASS|T3a.instance_marker|instance_purpose not set, disposable_instance on, port 55433
+PASS|T3a.migration_registry|owner ppg_owner, access owner only, truncate guard on
+PASS|T3a.no_truncate_grants|TRUNCATE is granted to no role
+PASS|T3a.pg_hba|14 rules, in the §3.2c order
+PASS|T3a.schema.ppg|owner ppg_owner; usage ppg_app, ppg_audit_writer, ppg_owner, ppg_provisioner; create ppg_owner
+PASS|T3a.schema.ppg_admin|owner ppg_owner; usage ppg_migrator, ppg_owner; create ppg_owner
+PASS|T3a.schema.ppg_api|owner ppg_owner; usage ppg_app, ppg_owner; create ppg_owner
+PASS|T3a.schema.ppg_audit|owner ppg_owner; usage ppg_audit_writer, ppg_owner, ppg_provisioner, ppg_security; create ppg_owner
+PASS|T3a.schema.ppg_auth|owner ppg_owner; usage ppg_app, ppg_audit_writer, ppg_owner, ppg_provisioner, ppg_security; create ppg_owner
+PASS|T3a.schema.ppg_identity|owner ppg_owner; usage ppg_owner, ppg_provisioner, ppg_security; create ppg_owner
+PASS|T3a.schema.ppg_meta|owner ppg_owner; usage ppg_app, ppg_owner; create ppg_owner
+PASS|T3a.schema.ppg_privileged|owner postgres; usage ppg_ddl_logger, ppg_owner; create none
+PASS|T3a.schema.public|owner pg_database_owner; usage none; create none
+PASS|T3a.schemas|ppg, ppg_admin, ppg_api, ppg_audit, ppg_auth, ppg_identity, ppg_meta, ppg_privileged, public (ppg_ext left out: OPEN, §3.2b)
+PASS|T3a.tables|ppg.organizations, ppg.units, ppg_audit.audit_events, ppg_identity.memberships, ppg_identity.sessions, ppg_identity.unit_memberships, ppg_identity.users, ppg_meta.schema_migrations, ppg_meta.table_classification, ppg_privileged.ddl_log
+PASS|T2.check.organizations_country_approved|CHECK ((country = 'RW'::text))
+PASS|T2.check.organizations_format_needs_country|CHECK (((fcp_code_format IS NULL) OR (country IS NOT NULL)))
+PASS|T2.composite_tenant_keys|every key into a tenant or FCP table includes organization_id
+PASS|T2.fcp_guards_per_role|every role with a policy on an FCP table has both guards
+PASS|T2.fcp_keys|FCP tables: key to units(organization_id, id), links and unique rules include both keys, keys never updated
+PASS|T2.foreign_key_paths|no path into tenant data from an unclassified table
+PASS|T2.no_extended_statistics|none
+PASS|T2.no_materialized_views|none
+PASS|T2.organizations_no_other_writes|no role but the owner can update other columns or delete
+PASS|T2.protection.ppg.organizations|tenant_root: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg.units|tenant: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_audit.audit_events|audit_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.memberships|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.sessions|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.unit_memberships|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_identity.users|identity_restricted: row security t, forced t, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_meta.schema_migrations|meta: row security f, forced f, truncate guard t, owner ppg_owner
+PASS|T2.protection.ppg_meta.table_classification|meta: row security f, forced f, truncate guard f, owner ppg_owner
+PASS|T2.protection.ppg_privileged.ddl_log|privileged: row security f, forced f, truncate guard f, owner postgres
+PASS|T2.registered|10 relations, all registered
+PASS|T2.registry_exists|every registered relation exists
+PASS|T2.schemas_approved|every relation is in an approved schema
+PASS|T2.tenant_columns|tenant key columns only in tenant and restricted classes
+PASS|T2.tenant_guard|restrictive, for all commands, to ppg_app: (organization_id = ( SELECT ppg_auth.current_org() AS current_org))
+PASS|T2.tenant_keys|organization_id (and unit_id for FCP tables) uuid NOT NULL on every tenant and FCP table
+PASS|T2.trigger.audit_events_append_only|on ppg_audit.audit_events, function ppg_audit.audit_events_append_only()
+PASS|T2.trigger.block_admin_membership|on ppg_identity.memberships, function ppg_identity.block_admin_membership()
+PASS|T2.trigger.freeze_unit_approval|on ppg_identity.unit_memberships, function ppg_identity.freeze_unit_approval()
+PASS|T2.trigger.on_unit_insert|on ppg.units, function ppg_audit.on_unit_insert()
+PASS|T2.trigger.organizations_fixed|on ppg.organizations, function ppg.organizations_fixed()
+PASS|T2.trigger.units_fixed|on ppg.units, function ppg.units_fixed()
+PASS|T2.unique.organizations_name_key|D-052, D-077: one name key per Organization
+PASS|T2.unique.units_code|D-065: an FCP code once in PPG, without letter case
+PASS|T2.unique.units_name|D-066: an FCP name once per Organization, without letter case
+PASS|T2.unique.users_email|an email once, without letter case
+PASS|T2.unit_guard|restrictive, for all commands, to ppg_app: (unit_id = ( SELECT ppg_auth.current_unit() AS current_unit))
+PASS|T2.units_columns|id, organization_id, name, code, created_at, created_by
+PASS|T2.views_security_invoker|no view without security_invoker
+PASS|T3a.function.ppg.organizations_fixed()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.function.ppg.units_fixed()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.function.ppg_api.approve_unit_assignment(uuid,uuid,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.correct_unit_name(uuid,text,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.create_organization(text,text,text,text,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.list_organizations_for_admin()|owner ppg_provisioner, definer t, volatility s, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.record_denial(text,text,uuid)|owner ppg_audit_writer, definer t, volatility v, access {ppg_audit_writer=X/ppg_audit_writer,ppg_app=X/ppg_audit_writer}
+PASS|T3a.function.ppg_api.remove_unit_assignment(uuid,uuid,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.request_unit_assignment(uuid,uuid,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_api.set_organization_country_and_format(uuid,text,text,text,text)|owner ppg_provisioner, definer t, volatility v, access {ppg_provisioner=X/ppg_provisioner,ppg_app=X/ppg_provisioner}
+PASS|T3a.function.ppg_audit.audit_events_append_only()|owner ppg_owner, definer f, volatility v, access {ppg_owner=X/ppg_owner}
+PASS|T3a.function.ppg_audit.on_unit_insert()|owner ppg_audit_writer, definer t, volatility v, access {ppg_audit_writer=X/ppg_audit_writer,ppg_owner=X/ppg_audit_writer}
+PASS|T3a.function.ppg_audit.write_event(text,uuid,uuid,text,text,jsonb)|owner ppg_audit_writer, definer t, volatility v, access {ppg_audit_writer=X/ppg_audit_writer,ppg_security=X/ppg_audit_writer,ppg_provisioner=X/ppg_audit_writer}
+PASS|T3a.function.ppg_auth.current_org()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_audit_writer=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.current_org_role()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_audit_writer=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.current_unit()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_audit_writer=X/ppg_security}
+PASS|T3a.function.ppg_auth.current_unit_roles()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security}
+PASS|T3a.function.ppg_auth.is_org_admin(uuid,uuid)|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.is_platform_admin_session()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security,ppg_audit_writer=X/ppg_security}
+PASS|T3a.function.ppg_auth.lock_member(uuid,uuid)|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.may_approve_unit(uuid)|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_provisioner=X/ppg_security}
+PASS|T3a.function.ppg_auth.my_memberships()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security}
+PASS|T3a.function.ppg_auth.my_units()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security}
+PASS|T3a.function.ppg_auth.session_user_id()|owner ppg_security, definer t, volatility s, access {ppg_security=X/ppg_security,ppg_app=X/ppg_security,ppg_provisioner=X/ppg_security,ppg_audit_writer=X/ppg_security}
+PASS|T3a.function.ppg_identity.block_admin_membership()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.function.ppg_identity.freeze_unit_approval()|owner ppg_security, definer t, volatility v, access {ppg_security=X/ppg_security,ppg_owner=X/ppg_security}
+PASS|T3a.grants|64 table and column grants, as §3.4
+PASS|T3a.matches_registry|0003 in the registry t, unit_memberships t, functions in ppg_auth t; 0004 in the registry t, functions in ppg_api t; 0005 in the registry t, record_denial with an FCP ID t
+PASS|T4.no_cycles|no policy reads another table; policy functions are ppg_security's definer functions only
+PASS|T4.policies|26 policies, as §4.2
+PASS|T4.policy_functions_executable|every function in a policy is executable by the role the policy is for
+PASS|T4.units_audit_ids_scope|(organization_id = ( SELECT ppg_auth.current_org() AS current_org))
+All 127 checks passed.
+
+2026-12-19T11:48:53.131Z to 2026-12-19T11:48:53.821Z pg-dev.ts stop: exit 0
+Stopped.
+
+2026-12-19T11:49:04.291Z pg_controldata: exit 0
+pg_control version number:            1800
+Catalog version number:               202506291
+Database system identifier:           7720980047964700780
+Database cluster state:               shut down
+pg_control last modified:             19-Dec-26 1:48:53 PM
+Latest checkpoint location:           0/1E05938
+Latest checkpoint's REDO location:    0/1E05938
+Latest checkpoint's REDO WAL file:    000000010000000000000001
+Latest checkpoint's TimeLineID:       1
+Latest checkpoint's PrevTimeLineID:   1
+Latest checkpoint's full_page_writes: on
+Latest checkpoint's NextXID:          0:803
+Latest checkpoint's NextOID:          24576
+Latest checkpoint's NextMultiXactId:  1
+Latest checkpoint's NextMultiOffset:  0
+Latest checkpoint's oldestXID:        745
+Latest checkpoint's oldestXID's DB:   1
+Latest checkpoint's oldestActiveXID:  0
+Latest checkpoint's oldestMultiXid:   1
+Latest checkpoint's oldestMulti's DB: 1
+Latest checkpoint's oldestCommitTsXid:0
+Latest checkpoint's newestCommitTsXid:0
+Time of latest checkpoint:            19-Dec-26 1:48:53 PM
+Fake LSN counter for unlogged rels:   0/3E8
+Minimum recovery ending location:     0/0
+Min recovery ending loc's timeline:   0
+Backup start location:                0/0
+Backup end location:                  0/0
+End-of-backup record required:        no
+wal_level setting:                    replica
+wal_log_hints setting:                off
+max_connections setting:              20
+max_worker_processes setting:         8
+max_wal_senders setting:              10
+max_prepared_xacts setting:           0
+max_locks_per_xact setting:           64
+track_commit_timestamp setting:       off
+Maximum data alignment:               8
+Database block size:                  8192
+Blocks per segment of large relation: 131072
+WAL block size:                       8192
+Bytes per WAL segment:                16777216
+Maximum length of identifiers:        64
+Maximum columns in an index:          32
+Maximum size of a TOAST chunk:        1996
+Size of a large-object chunk:         2048
+Date/time type storage:               64-bit integers
+Float8 argument passing:              by value
+Data page checksum version:           1
+Default char data signedness:         signed
+Mock authentication nonce:            ad7ab6ce4176785957222978e84087cba9cb7fae5ad60f1cd675a8df21aad0d5
+

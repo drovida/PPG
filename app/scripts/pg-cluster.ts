@@ -16,7 +16,7 @@
 // Passwords are generated for this run, set as SCRAM hashes with statement logging off, removed at the end, never printed.
 // Synthetic data only.
 import { spawnSync } from 'node:child_process';
-import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
@@ -27,7 +27,7 @@ import * as L from './pg-lifecycle.ts';
 const PORT = 55433; // pg-dev.ts --throwaway
 const PG_DEV = join(import.meta.dirname, 'pg-dev.ts');
 const SYSTEM32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
-const PPG_ROLES = ['ppg_owner', 'ppg_security', 'ppg_provisioner', 'ppg_audit_writer', 'ppg_ddl_logger', 'ppg_app', 'ppg_migrator', 'ppg_backup'];
+const PPG_ROLES = ['ppg_owner', 'ppg_security', 'ppg_provisioner', 'ppg_audit_writer', 'ppg_ddl_logger', 'ppg_app', 'ppg_login', 'ppg_migrator', 'ppg_backup'];
 const started = new Date().toISOString();
 
 const lines: string[] = [];
@@ -38,14 +38,6 @@ const note = (id: string, detail: string) => out(`RECORD|${id}|${detail}`);
 function stop(message: string): never {
   console.error(`STOPPED: ${message}`);
   process.exit(1);
-}
-// As pg-dev.ts: the SCRAM-SHA-256 hash PostgreSQL stores, so the password itself never reaches the server.
-function scram(password: string) {
-  const salt = randomBytes(16);
-  const salted = pbkdf2Sync(password, salt, 4096, 32, 'sha256');
-  const storedKey = createHash('sha256').update(createHmac('sha256', salted).update('Client Key').digest()).digest();
-  const serverKey = createHmac('sha256', salted).update('Server Key').digest();
-  return `SCRAM-SHA-256$4096:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
 // ---------------------------------------------------------------- the Tier C root and run folders (§14.1 safeguards 1 to 4)
@@ -129,7 +121,7 @@ async function restart(run: Run, checkStatus: boolean) {
 }
 async function down(run: Run) {
   if (c) {
-    if (appPassword) await c.query('ALTER ROLE ppg_app PASSWORD NULL; ALTER ROLE ppg_backup PASSWORD NULL').catch(() => {});
+    if (appPassword) await c.query('ALTER ROLE ppg_app PASSWORD NULL; ALTER ROLE ppg_login PASSWORD NULL; ALTER ROLE ppg_backup PASSWORD NULL').catch(() => {});
     appPassword = false;
     if ((await c.query("SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ppg_migrator'").catch(() => ({ rows: [{}] }))).rows[0]?.rolcanlogin) pgDev(run.dir, 'window-close');
   }
@@ -152,31 +144,6 @@ async function detect(cl: pg.Client) {
   return found.filter((l) => !l.startsWith('PASS|'));
 }
 
-// T22 (§14.2): the changes the drift check must catch. Each runs in a transaction that is rolled back.
-const T22: [string, string][] = [
-  ['role_attribute', 'ALTER ROLE ppg_app CREATEDB'],
-  ['membership', 'GRANT ppg_owner TO ppg_app'],
-  ['database_permission', 'GRANT CREATE ON DATABASE ppg TO ppg_app'],
-  ['database_setting', "ALTER DATABASE ppg SET work_mem = '8MB'"],
-  ['event_trigger_disabled', 'ALTER EVENT TRIGGER ppg_ddl_end DISABLE'],
-  ['truncate_guard_disabled', 'ALTER TABLE ppg.units DISABLE TRIGGER units_deny_truncate'],
-  ['truncate_guard_dropped', 'DROP TRIGGER units_deny_truncate ON ppg.units'],
-  ['on_unit_insert_disabled', 'ALTER TABLE ppg.units DISABLE TRIGGER on_unit_insert'],
-  ['on_unit_insert_dropped', 'DROP TRIGGER on_unit_insert ON ppg.units'],
-  ['policy_changed', 'ALTER POLICY tenant_guard ON ppg.units USING (true) WITH CHECK (true)'],
-  ['function_body_changed', 'CREATE OR REPLACE FUNCTION ppg_privileged.deny_truncate() RETURNS trigger LANGUAGE plpgsql '
-    + 'SET search_path = pg_catalog, pg_temp AS $fn$ BEGIN RETURN NULL; END $fn$'],
-  ['extension_added', 'CREATE EXTENSION pgcrypto SCHEMA public'],
-  ['column_grant', 'GRANT UPDATE (name) ON ppg.units TO ppg_app'],
-  ['truncate_grant', 'GRANT TRUNCATE ON ppg.units TO ppg_app'],
-  ['app_isolation_default', "ALTER ROLE ppg_app SET default_transaction_isolation = 'serializable'"],
-  ['statistics_target', 'ALTER TABLE ppg.units ALTER COLUMN name SET STATISTICS 500'],
-  ['extended_statistics', 'CREATE STATISTICS ppg.t22_units ON organization_id, code FROM ppg.units'],
-  ['third_event_trigger', 'CREATE EVENT TRIGGER t22_extra ON ddl_command_start EXECUTE FUNCTION ppg_privileged.log_ddl()'],
-  ['log_ddl_owner', 'ALTER FUNCTION ppg_privileged.log_ddl() OWNER TO postgres'],
-  ['ddl_logger_login', 'ALTER ROLE ppg_ddl_logger LOGIN'],
-  ['ddl_logger_grant', 'GRANT SELECT ON ppg_privileged.ddl_log TO ppg_ddl_logger'],
-];
 async function t22(prefix: string, cl: pg.Client) {
   const base = await detect(cl);
   result(`${prefix}.baseline`, base.length === 0, base.length ? base.join('; ') : 'every check passes before the changes');
@@ -186,7 +153,7 @@ async function t22(prefix: string, cl: pg.Client) {
     else result(`${prefix}.${id}`, false, `${sql.slice(0, 90)}: ${outcome}`);
   };
   const caught = (found: string[]) => (found.length ? `caught by ${found.map((l) => l.split('|')[1]).join(', ')}` : 'not caught');
-  for (const [id, sql] of T22) {
+  for (const [id, sql] of L.T22) {
     let outcome: string;
     await cl.query('BEGIN');
     try {
@@ -289,17 +256,19 @@ try {
 
   // ---------------------------------------------------------------- T3b: pg_hba through real connection attempts
   const appPw = randomBytes(24).toString('base64url');
+  const loginPw = randomBytes(24).toString('base64url');
   const backupPw = randomBytes(24).toString('base64url');
-  secrets.push(appPw, backupPw);
+  secrets.push(appPw, loginPw, backupPw);
   await c!.query("SET log_statement = 'none'");
-  await c!.query(`ALTER ROLE ppg_app PASSWORD '${scram(appPw)}'`);
-  await c!.query(`ALTER ROLE ppg_backup PASSWORD '${scram(backupPw)}'`);
+  await c!.query(`ALTER ROLE ppg_app PASSWORD '${L.scram(appPw)}'`);
+  await c!.query(`ALTER ROLE ppg_login PASSWORD '${L.scram(loginPw)}'`);
+  await c!.query(`ALTER ROLE ppg_backup PASSWORD '${L.scram(backupPw)}'`);
   await c!.query('RESET log_statement');
   appPassword = true;
   must(src.dir, 'window-open');
   const migPw = readFileSync(join(src.dir, 'secrets', 'migrator.pgpass'), 'utf8').split(/\r?\n/)[0].split(':').at(-1)!;
   secrets.push(migPw);
-  const pw: Record<string, string> = { ppg_app: appPw, ppg_migrator: migPw, ppg_backup: backupPw, postgres: password };
+  const pw: Record<string, string> = { ppg_app: appPw, ppg_login: loginPw, ppg_migrator: migPw, ppg_backup: backupPw, postgres: password };
   async function attempt(user: string, database: string, extra: Record<string, unknown> = {}) {
     const cl = new pg.Client({ host: '127.0.0.1', port: PORT, user, password: pw[user] ?? 'not-a-password', database, connectionTimeoutMillis: 10000, ...extra });
     try {
@@ -311,7 +280,7 @@ try {
     }
   }
   const hbaRejects = (m: string) => m.startsWith('pg_hba.conf rejects');
-  for (const role of ['ppg_app', 'ppg_migrator', 'ppg_backup']) {
+  for (const role of ['ppg_app', 'ppg_login', 'ppg_migrator', 'ppg_backup']) {
     for (const db of ['ppg', testDb]) {
       const got = await attempt(role, db);
       const wantIn = !(role === 'ppg_backup' && db !== 'ppg');
@@ -323,11 +292,11 @@ try {
     for (const db of ['postgres', 'template1', 'ppg_other', 'ppg_test_x', 'ppg_test_template']) got.push(`${db}: ${await attempt(role, db)}`);
     result(`T3b.${role}.elsewhere`, got.every((g) => hbaRejects(g.slice(g.indexOf(': ') + 2))), got.map((g) => g.slice(0, g.indexOf(': ') + 2 + 40)).join('; '));
   }
-  for (const role of ['postgres', 'ppg_app', 'ppg_migrator', 'ppg_backup']) {
+  for (const role of ['postgres', 'ppg_app', 'ppg_login', 'ppg_migrator', 'ppg_backup']) {
     const got = await attempt(role, 'ppg', { replication: 'true' });
     result(`T3b.replication.physical.${role}`, got.startsWith('pg_hba.conf rejects replication connection'), got);
   }
-  for (const role of ['ppg_app', 'ppg_backup']) {
+  for (const role of ['ppg_app', 'ppg_login', 'ppg_backup']) {
     const got = await attempt(role, 'ppg', { replication: 'database' });
     result(`T3b.replication.logical.${role}`, got !== 'connected', got);
   }
@@ -349,7 +318,7 @@ try {
   const HBA = join(src.dir, 'data', 'pg_hba.conf');
   const original = readFileSync(HBA, 'utf8');
   const hba = original.split('\n');
-  const afterSection3 = hba.findIndex((l) => /^local\s+all\s+ppg_app,ppg_migrator,ppg_backup\s+reject/.test(l)) + 1;
+  const afterSection3 = hba.findIndex((l) => /^local\s+all\s+ppg_app,ppg_login,ppg_migrator,ppg_backup\s+reject/.test(l)) + 1;
   const beforeSection2 = hba.findIndex((l) => /^host\s+ppg,/.test(l));
   if (afterSection3 < 1 || beforeSection2 < 0) throw new Error("pg_hba.conf doesn't have the §3.2c sections");
   const broad = 'host     all                         all                                127.0.0.1/32   scram-sha-256';
@@ -385,7 +354,7 @@ try {
   await restart(src, true);
   result('T3b.listen_addresses_restored', true, 'localhost only again; pg-dev.ts status passes');
   must(src.dir, 'window-close');
-  await c!.query('ALTER ROLE ppg_app PASSWORD NULL; ALTER ROLE ppg_backup PASSWORD NULL');
+  await c!.query('ALTER ROLE ppg_app PASSWORD NULL; ALTER ROLE ppg_login PASSWORD NULL; ALTER ROLE ppg_backup PASSWORD NULL');
   appPassword = false;
 
   // ---------------------------------------------------------------- T22, database half
@@ -403,7 +372,8 @@ try {
   const org = await val(p!, `INSERT INTO ppg.organizations (name, name_key, country, created_by)
     VALUES ('T24 Synthetic Org', 't24 synthetic org', 'RW', $1) RETURNING id`, [pa]);
   await p!.query("INSERT INTO ppg_identity.memberships (user_id, organization_id, role, created_by) VALUES ($1, $2, 'org_admin', $3)", [adm, org, pa]);
-  await p!.query("SELECT set_config('ppg.session_token', $1, true)", [token]);
+  // The event of an FCP needs a person and a role, so the Organization is named too (SD3.2, migration 0006).
+  await p!.query("SELECT set_config('ppg.session_token', $1, true), set_config('ppg.org_id', $2, true)", [token, org]);
   for (const [name, code] of [['T24 FCP one', 'RW9301'], ['T24 FCP two', 'RW9302']]) {
     await p!.query('INSERT INTO ppg.units (organization_id, name, code) VALUES ($1, $2, $3)', [org, name, code]);
   }

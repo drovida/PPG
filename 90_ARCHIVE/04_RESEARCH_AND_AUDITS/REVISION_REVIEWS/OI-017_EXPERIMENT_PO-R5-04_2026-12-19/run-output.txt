@@ -1,0 +1,29 @@
+RECORD|setup.profile|throwaway installation confirmed: marker on, port 55433, folder C:\Users\HP\PPG_TierC\ppg_tierc_a731784d3dd1fef287261cbf3cf1cf93
+RECORD|setup.migrations|Applied 0001_migration_registry.sql. Applied 0002_feature01_tables.sql. Applied 0003_access_foundation.sql. Applied 0004_application_functions.sql. Applied 0005_feature01_denials.sql.
+RECORD|setup.checks|All 127 checks passed.
+RECORD|setup.version|PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit
+PASS|T1|ppg_app may ignore Organization separation, then not: 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 2 to 16 ms, middle 11; left open 10006 to 10017 ms, middle 10012). Mitigation 3 noticed 20 (needed; closed at once 0 to 8 ms, middle 0; left open 0 to 10 ms, middle 0). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T1.time|57 s
+PASS|T2|ppg_app becomes a member of ppg_owner, then not: 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 4 to 19 ms, middle 5; left open 10001 to 10017 ms, middle 10004). Mitigation 3 noticed 20 (needed; closed at once 0 to 13 ms, middle 0; left open 0 to 0 ms, middle 0). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T2.time|59 s
+PASS|T3|ppg_app changes its own time limit and password, then puts both back: 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 26 to 49 ms, middle 33; left open 9964 to 9984 ms, middle 9978). Mitigation 3 noticed 20 (needed; closed at once 0 to 0 ms, middle 0; left open 0 to 0 ms, middle 0). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T3.time|59 s
+PASS|T4|the same, hidden in a code block (DO): 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 33 to 62 ms, middle 54; left open 10004 to 10013 ms, middle 10008). Mitigation 3 noticed 0 (not needed; closed at once never; left open never). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T4.time|72 s
+PASS|T5a|a server setting (log_statement) is switched off and back, each with a reload: 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 0 to 12 ms, middle 5; left open 0 to 3 ms, middle 2). Mitigation 3 noticed 20 (needed; closed at once 0 to 0 ms, middle 0; left open 0 to 0 ms, middle 0). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T5a.time|15 s
+PASS|T5b|a change-log trigger is switched off and back on: 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 2 to 15 ms, middle 11; left open 10010 to 10022 ms, middle 10015). Mitigation 3 noticed 20 (needed; closed at once 0 to 25 ms, middle 0; left open 0 to 0 ms, middle 0). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T5b.time|58 s
+PASS|T6|a change is made and rolled back: 20 of 20. Mitigation 2 noticed 20 (needed; closed at once 1 to 16 ms, middle 6; left open 9998 to 10016 ms, middle 10006). Mitigation 3 noticed 20 (not needed; closed at once 6 to 26 ms, middle 16; left open 0 to 28 ms, middle 21). Errors 0; false alarms in the quiet moment before 0; state not as before 0
+RECORD|T6.time|59 s
+PASS|T7a|normal use: 440 transactions as ppg_app over 20 connections, none refused; false alarms seen during it 0 of 20. counters: no change; pg_database (judged separately): no change; reload time: no change; log: nothing found
+PASS|T7b|VACUUM and ANALYZE of both databases, system tables included. counters: no change; pg_database (judged separately): no change; reload time: no change; log: nothing found
+FAIL|T7c.1|creating test database ppg_test_0a6c444ab2343ed9 as the test tools do. Mitigation 2: FALSE ALARM; mitigation 3: FALSE ALARM. counters: pg_db_role_setting added +1; pg_database (judged separately): pg_database added +1; pg_database changed +2; reload time: no change; log: command: database setting
+FAIL|T7c.2|creating test database ppg_test_0878f05542b3281c as the test tools do. Mitigation 2: FALSE ALARM; mitigation 3: FALSE ALARM. counters: pg_db_role_setting added +1; pg_database (judged separately): pg_database added +1; pg_database changed +2; reload time: no change; log: command: database setting
+RECORD|T7.time|14 s
+PASS|T8a|normal restart. Mitigation 2: quiet; mitigation 3: quiet. Counters before pg_authid 25/146/0, pg_auth_members 28/0/24, pg_db_role_setting 6/83/0, pg_event_trigger 2/40/0; after pg_authid 25/146/0, pg_auth_members 28/0/24, pg_db_role_setting 6/83/0, pg_event_trigger 2/40/0. Start time changed: true; settings-load time changed: true, and it is not later than the new start: true. Log continued unchanged: yes
+ERROR|T8|not completed: start: STOPPED: C:\Users\HP\PPG_Dev\pgsql\bin\pg_ctl.exe failed (exit 1).
+STOPPED|T8|the server is not running; the later tests were not run
+RECORD|T8.time|187 s
+RECORD|end.left|C:\Users\HP\PPG_TierC\ppg_tierc_a731784d3dd1fef287261cbf3cf1cf93: 1962 files, 85667259 bytes, left stopped for review; nothing was deleted
+END|10 PASS, 2 FAIL, 1 ERROR, 0 KNOWN LIMIT; 140 repetitions recorded

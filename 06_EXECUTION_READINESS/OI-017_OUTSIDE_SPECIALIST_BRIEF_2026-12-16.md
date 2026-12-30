@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 16 Dec 2026 |
-| Written by | Claude, for workstream 7 of `06_EXECUTION_READINESS/OI-017_MASTER_EXECUTION_PLAN_2026-12-15.md` |
+| Written by | Claude, for workstream 7 of the master execution plan of 15 Dec 2026 (archived; the live status is in `EXECUTION_READINESS_GATES.md` §4) |
 | Status | **PROPOSED. Not approved.** Engaging anyone and accepting the cost is A-5. **Nobody has been contacted**, nothing has been shared and nothing has been spent |
 | Decisions it follows | D-095 (an independent PostgreSQL and application-security specialist who did not design the controls; engaging one is a paid service needing separate approval); D-097 (one review, **after** implementation; the final password method waits for it); D-096 (Argon2id is the candidate for the reviewer to assess); D-078 (the reviewer checks the failure record's database version); D-082 (migrator option M2, subject to the outside review); D-093 (the schema owner's reach, asked before the pilot) |
 | Who it is | OPEN (D-095) |

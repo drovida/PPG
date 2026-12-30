@@ -1,4 +1,5 @@
--- B2: open a change window for ppg_migrator (ADR-001 §8.5.4 item 3, M2 under D-082). Run as the superuser in "postgres".
+-- B2: open a change window for ppg_migrator (ADR-001 §8.5.4 item 3, M2 under D-082). Run with psql, as the superuser in
+-- "postgres"; it ends in "ppg".
 -- pg-dev.ts sets the window's password just before this, as a SCRAM hash with statement logging off (§11).
 -- These statements are logged: role and membership changes appear only in the privileged statement log (§8.5.2).
 -- On the development instance a window is opened only with the Product Owner's approval of the migrations it runs.
@@ -20,6 +21,15 @@ BEGIN
   END IF;
 END $do$;
 
--- §3.3: no admin option, no inheritance, SET allowed. create_user doesn't exist yet (login redesign, §6.2).
+-- §3.3: no admin option, no inheritance, SET allowed.
 GRANT ppg_owner, ppg_security, ppg_provisioner, ppg_audit_writer TO ppg_migrator WITH INHERIT FALSE, SET TRUE;
 ALTER ROLE ppg_migrator LOGIN;
+
+-- §8.5.3: between windows nobody may call create_user. It exists only after migration 0006.
+\connect ppg
+DO $do$
+BEGIN
+  IF to_regprocedure('ppg_admin.create_user(text,text,text,boolean)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION ppg_admin.create_user(text, text, text, boolean) TO ppg_migrator;
+  END IF;
+END $do$;

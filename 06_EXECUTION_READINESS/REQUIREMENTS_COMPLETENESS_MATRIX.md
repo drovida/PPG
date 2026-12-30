@@ -1,6 +1,6 @@
 # Requirements Completeness Matrix — Partnership Procurement Governance (PPG)
 
-**Date:** 12 December 2026 (D-065 to D-069 added 13 December 2026, D-070 added 14 December 2026) | **Status:** Working draft for Product Owner review. It creates no rule and approves nothing.
+**Date:** 12 December 2026 (D-065 to D-069 added 13 December 2026, D-070 added 14 December 2026; database, testing and hosting rows brought up to date 30 December 2026) | **Status:** Working draft for Product Owner review. It creates no rule and approves nothing.
 
 - **Part A** covers the 27 product domains and their traceability.
 - **Part B** covers security and architecture completeness.
@@ -22,7 +22,7 @@
 
 **Stage** is the proposed release stage from `IMPLEMENTATION_ROADMAP.md`. It is not approved.
 
-**Important:** the full chain from product need to evidence exists for **Feature 01 only**, and even there the database-level control is missing.
+**Important:** the full chain from product need to evidence exists for **Feature 01 only**, and even there PPG itself has no database-level control yet: it is built and tested in PostgreSQL, but PPG isn't connected to it (B6 is BLOCKED).
 
 ---
 
@@ -34,7 +34,7 @@
 | 2 | Organization and FCP management | Partial | `BR-ORG-01`; D-049, D-051, D-052, D-062, D-065 to D-070 | FCP separation details (`DECISION_LOG.md` §2.11); editing beyond the FCP name, correcting a wrong FCP code, phasing out an FCP (§2.13); FCP code formats of Uganda and Kenya, correcting a wrong country or format, PF functionality (§2.15); code-by-code comparison of the country catalogue with ISO's own list (§2.16); Organization name reuse | MVP | **Tested** for create and view, country and code format, FCP codes and FCP name correction |
 | 3 | Accounts, sign-in, sessions | Weak | `SECURITY_GOVERNANCE.md` §5; D-053, D-054, D-058, D-064 | MFA, lockout, password policy, recovery (`OI-021`); account lifecycle (candidate 20) | MVP | **Tested** for basic sign-in and sessions |
 | 4 | Roles, permissions, delegation | Partial | `BR-ROLE-01`, `BR-ROLE-02`; `SECURITY_GOVERNANCE.md` §2 | Full role matrix (candidate 11, `OI-103`); deputies (candidate 21); K5 | MVP | **Tested** for two Organization roles only |
-| 5 | Tenant isolation | Partial | `BR-ORG-01`, `BR-ROLE-01`; D-049, D-060, D-062, D-063 | Database level not met (`OI-017`); FCP separation: draft design only | MVP | **Tested** in application code; **not met** in the database |
+| 5 | Tenant isolation | Partial | `BR-ORG-01`, `BR-ROLE-01`; D-049, D-060, D-062, D-063 | Database level not met by PPG itself (`OI-017`): the approved design (ADR-001), FCP separation included, is built in PostgreSQL but not connected | MVP | **Tested** in application code, and separately in the PostgreSQL database (B1 to B5). **Not met** in PPG |
 | 6 | Workflows and thresholds | Partial | `BR-METH-01` to `BR-METH-07` | `OI-001`, K1. Method selection is blocked | MVP | None |
 | 7 | Direct purchase, Proforma, Tender | Partial | `BR-METH-03`; `BR-PRO-01` to `BR-PRO-05`; `BR-PUB-01` to `BR-PUB-11` | Whether direct purchase exists; K2, K4; `OI-003`, `OI-007` | Proforma: MVP. Tender: Pilot | None |
 | 8 | Supplier registration | Weak | `BR-ORG-07` (PROPOSED); D-011 | `OI-023`; Audit AUD-017; candidate 13. No registration steps, status list or renewal | Pilot | None |
@@ -47,14 +47,14 @@
 | 15 | Data integrity and conflict handling | Partial | `BR-BID-05`; `SYSTEM_ARCHITECTURE.md` §2 and §9; D-056 | Two users editing one record; conflicts at sync | MVP, Pilot | None beyond database constraints |
 | 16 | Security architecture, threat model | Weak | `SECURITY_GOVERNANCE.md`; draft ADR §1 | No approved threat model; `OI-018`. See Part B | MVP, Pilot | None |
 | 17 | Privacy and data protection | Weak | `SECURITY_GOVERNANCE.md` §6; `BR-CMP-04` | `OI-034`; no data list, legal basis, user rights or breach process | Pilot | None |
-| 18 | Database, migrations, backups | Partial | D-060; draft ADR; `BACKUP_PROCEDURE.md` | `OI-017`, `OI-022`; production backup not designed | MVP, Pilot | Development backups restored twice (Nov 2026) |
+| 18 | Database, migrations, backups | Partial | D-060; ADR-001; `BACKUP_PROCEDURE.md` | `OI-017`, `OI-022`; PPG still runs on SQLite; production backup not designed | MVP, Pilot | Migrations `0001` to `0005` tested; development backups restored in Nov and Dec 2026 |
 | 19 | Performance and scale | Missing | General lines in `SYSTEM_ARCHITECTURE.md` §9 | No numbers (candidate 23). Context: 11, then 462 FCPs | Pilot, Later | None |
 | 20 | Availability and recovery | Weak | `SYSTEM_ARCHITECTURE.md` §9 | RPO, RTO and recovery plan (`OI-022`); failed freeze job (Audit AUD-014) | Pilot | None |
 | 21 | Accessibility and usability | Weak | `SYSTEM_ARCHITECTURE.md` §9 | No named standard or test (candidate 23) | MVP, Pilot | None |
 | 22 | Languages | Weak | `BR-ORG-09` (PROPOSED) | Languages and official text not chosen (candidate 23) | Pilot | None |
-| 23 | Testing and quality gates | Partial | Blueprint §12; `MERGE_CHECKLIST.md` | No type checking, lint, CI or scanning | MVP | Local gate, 108 of 108 on 10 Dec 2026 |
+| 23 | Testing and quality gates | Partial | Blueprint §12; `MERGE_CHECKLIST.md` | No type checking, lint, CI or scanning | MVP | Last recorded run of the local gate: 400 of 400 on 27 Dec 2026, with uncommitted files present |
 | 24 | Errors, logging, monitoring | Weak | `SECURITY_GOVERNANCE.md` §10; D-054 | No log rules, alerts or owner (candidate 24) | MVP, Pilot | Error handling **tested** in Feature 01; no monitoring |
-| 25 | Deployment and environments | Weak | `SYSTEM_ARCHITECTURE.md` §2; Roadmap Phase 7 | Hosting not chosen (`OI-017`); no release or rollback steps | Pilot | None |
+| 25 | Deployment and environments | Weak | `SYSTEM_ARCHITECTURE.md` §2; Roadmap Phase 7 | Hosting not chosen (`OI-124`); no release or rollback steps | Pilot | None |
 | 26 | Maintenance and ownership | Missing | — | Operator, deputy, support hours, upgrades (candidate 24) | Pilot | None |
 | 27 | Documentation and change control | Good | Constitution §7 and §9; D-047; registers | A-19 review and sign-off; D-047 ends 30 Dec 2026 | All | This consolidation |
 
@@ -77,8 +77,8 @@
 | Product need | `PRODUCT_VISION.md` §5.1 item 1 | `PRODUCT_VISION.md` §5.1 |
 | Business rule | `BR-ORG-01`, `BR-ROLE-01`, `BR-AUD-01` to `BR-AUD-03` | Part A |
 | Functional requirement | D-051 scope (a) to (h); D-065 to D-068, D-070 | **Missing.** Written at each feature gate |
-| Architecture | D-049; `OI-017` open | Conceptual only |
-| Security control | Application code. **Database control missing** | Not designed |
+| Architecture | D-049; ADR-001 approved; `OI-017` open | Conceptual only |
+| Security control | Application code. **Database control built, not connected to PPG** | Not designed |
 | Task | D-051, D-065 to D-068, D-070 | Not authorized |
 | Acceptance test | Part C | Part C, where a confirmed rule exists |
 | Evidence | Test files in `app/test/`; Codex review of 2 Dec 2026 | **None** |
@@ -90,9 +90,9 @@
 | # | Control area | Requirement | Design | Built and tested | What is missing | Tracked in |
 |---|---|---|---|---|---|---|
 | 1 | Organization isolation, application | Yes | Yes | **Yes** (Feature 01) | Independent review of the last two commits | D-051 |
-| 2 | Organization isolation, database | Yes | Draft | **No** | Trial, ADR approval | `OI-017`, D-060 |
-| 3 | FCP isolation inside one Organization | **Yes**, principles (12 Dec 2026) | Draft | No | Access details, review and tests | D-062, D-063, candidate 18 |
-| 4 | Isolation in file storage | Yes | No | No | Storage choice and design | `OI-017` |
+| 2 | Organization isolation, database | Yes | **Approved** (ADR-001) | In PostgreSQL only (B1 to B5). **Not in PPG** | Connect PPG (B6), run its tests there (B7), independent review | `OI-017`, D-060 |
+| 3 | FCP isolation inside one Organization | **Yes**, principles (12 Dec 2026) | **Approved** (ADR-001 §4.6, D-098) | In PostgreSQL only (migrations `0003` to `0005`). **Not in PPG** | As row 2; screens and roles for FCP staff | D-062, D-063, candidate 18 |
+| 4 | Isolation in file storage | Yes | No | No | Storage choice and design | `OI-124` |
 | 5 | Sign-in and sessions | Partly | Draft | Basic only | MFA, attempt limits, recovery, login redesign | `OI-021`, D-053 |
 | 6 | Roles and permissions | Partly | No | Two roles | Full matrix, separation pairs, conflict of interest | Candidate 11, `OI-038`, `OI-103` |
 | 7 | Account lifecycle | Partly: PF approves FCP staff (D-064, Compassion/FCP profile) | Draft (FCP assignments only) | No | Absent PF, deactivation, access review | Candidates 20 and 21 |
@@ -106,11 +106,11 @@
 | 15 | Monitoring and alerts | General line only | No | No | Events, thresholds, who responds | Candidate 24 |
 | 16 | Incident response | Required before pilot | No | No | Plan, contacts, drill | `SECURITY_GOVERNANCE.md` §10 |
 | 17 | Secrets | Yes | No | `.gitignore` and hook only | Secret scan, production store | RG-4 |
-| 18 | Packages and vulnerabilities | Yes | No | No packages used today | Adoption and update rule once a stack exists | RG-4, `OI-017` |
-| 19 | Independent security review | Yes, two stages | — | Feature 01 code only | Codex design review; outside specialist | D-060 planning approvals |
+| 18 | Packages and vulnerabilities | Yes | No | One approved package, `pg` 8.23.1, exact version pinned (A-4) | Update rule and permanent check | RG-4, `OI-017` |
+| 19 | Independent security review | Yes, two stages | — | Feature 01 up to `2b0cf23`, and the ADR revisions (Codex) | Review of all PostgreSQL work (B9); outside specialist (A-5) | D-095, D-097 |
 | 20 | Access for PFs, suppliers, public visitors and scheduled jobs | Partly (`BR-PF-08`, `BR-ORG-06`, `BR-ORG-07`) | **No.** The draft ADR covers internal members only | No | Show that the database design supports each path | `OI-017`, `OI-029`, `OI-023` |
 
-**Threats the draft ADR considers:** mistakes in application code, a compromised application, and privileged database access. **Threats with no analysis yet:** collusion or leaks by authorized staff, supplier account takeover, lost devices, denial of service at a bid deadline, and a single person holding all keys.
+**Threats ADR-001 considers:** mistakes in application code, a compromised application, and privileged database access. **Threats with no analysis yet:** collusion or leaks by authorized staff, supplier account takeover, lost devices, denial of service at a bid deadline, and a single person holding all keys.
 
 **Starting list for the threat model.** The archived AI Development System Blueprint V1.0 (§8.3) names seven scenarios. Each needs a design and a test, and none has either for a built feature:
 1. A supplier tries to identify competing bidders.
@@ -158,7 +158,7 @@ Each line restates a confirmed requirement as a check. It adds no policy. Rules 
 | A refused attempt to reach an FCP of another Organization through one's own leaves an audit event with IDs only | D-055; gap closed with Product Owner approval, 14 Dec 2026 | `audit-auth-events.test.ts` |
 | Audit rows cannot be changed or deleted | `BR-AUD-03` | `validation-and-safety.test.ts`, `audit-auth-events.test.ts` |
 | Passwords and session tokens are stored only as hashes | D-051 (e) | `validation-and-safety.test.ts` |
-| The database itself refuses cross-Organization access | `SECURITY_GOVERNANCE.md` §5 (also `BR-ROLE-01`, pending A-08) | **No test. Not met** |
+| The database itself refuses cross-Organization access | `SECURITY_GOVERNANCE.md` §5 (also `BR-ROLE-01`, pending A-08) | **Not met.** Tested in PostgreSQL by the scripts of B2 to B5, not through PPG |
 | Organization names are unique after normalization, whatever the letter case | D-052 | `name-rules.test.ts`, `organization-name-upgrade.test.ts` |
 | After a failed logout audit, the session has ended and the user is told that the record could not be saved | D-054 | `audit-auth-events.test.ts`, `browser-logout.test.ts` |
 | A failed logout audit is recorded separately and securely, and is monitored | D-054 | **Partly met, synthetic data only.** Recording: `failure-record.test.ts`, `logout-failure-record.test.ts`, `startup-safeguard.test.ts`. Not met: monitoring, alerts, reading rights, retention and a copy on another computer. Their values are not decided |

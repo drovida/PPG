@@ -12,8 +12,8 @@
 // changes it. Teardown drops only the run's own database (name, OID and marker match) after its evidence export has
 // verified, and never with FORCE. Leftovers are listed, never removed. The ppg database is never changed.
 import { spawnSync } from 'node:child_process';
-import { randomBytes, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as L from './pg-lifecycle.ts';
 
@@ -104,10 +104,7 @@ try {
       const now = await L.observe(c, L.TEMPLATE);
       if (now.oid !== t.oid || now.allowConn !== false) stop(`${L.TEMPLATE} is not the one rebuild-template built and closed: rebuild it.`);
       if ((await registryOf('ppg')).join('\n') !== t.registry.join('\n')) stop(`ppg's migrations have changed since ${L.TEMPLATE} was built: rebuild it.`);
-      const runId = randomBytes(16).toString('hex');
-      const name = `ppg_test_${randomBytes(8).toString('hex')}`;
-      const oid = await L.createTestDb(c, profile, name, L.TEMPLATE, runId);
-      writeFileSync(join(RUNS, `${runId}.json`), JSON.stringify({ runId, database: name, oid, createdAt: new Date().toISOString() }, null, 2), { flag: 'wx' });
+      const { runId, database: name, oid } = await L.provisionTestDb(c, profile, RUNS, L.TEMPLATE);
       const lines = await L.databaseChecks(c, name, runId);
       lines.forEach((l) => console.log(l));
       if (lines.some((l) => !l.startsWith('PASS|'))) stop(`T3a failed for ${name}; Tier L must not start. It is left for the operator.`);
@@ -146,12 +143,11 @@ try {
     case 'teardown': {
       const rec = record(flag('--run'));
       try {
-        await L.dropTestDb(c, profile, rec);
+        await L.dropRegistered(RUNS, rec, () => L.dropTestDb(c, profile, rec));
       } catch (e) {
         if (e instanceof L.Refused) throw e;
         stop(`${rec.database} was not dropped: ${(e as Error).message}. It is left for the operator.`);
       }
-      renameSync(join(RUNS, `${rec.runId}.json`), join(RUNS, `${rec.runId}.dropped.json`));
       console.log(`Dropped ${rec.database} (OID ${rec.oid}) of run ${rec.runId}.`);
       break;
     }

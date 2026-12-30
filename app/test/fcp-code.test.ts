@@ -9,7 +9,7 @@ import { publicDir } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
 import { validCode } from '../src/validation.ts';
 import { openSignedInPage } from './browser-page.ts';
-import { removeTempDir, RWANDA, startTestServer } from './helpers.ts';
+import { onPostgres, refusedToPpg, removeTempDir, RWANDA, startTestServer, words } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // D-065: every FCP has an official code assigned by the responsible organization. PPG never
@@ -122,7 +122,7 @@ describe('official FCP codes', () => {
   }
 
   it('keeps an FCP that already has another form of code: shown as it is, and its name can be corrected', async () => {
-    t.db.prepare("INSERT INTO units SELECT 'f0000000-0000-4000-8000-000000000001', organization_id, 'Earlier FCP', 'RW099900001', created_at, created_by FROM units WHERE code = 'RW9001'").run();
+    t.withoutRules([], "INSERT INTO units SELECT 'f0000000-0000-4000-8000-000000000001', organization_id, 'Earlier FCP', 'RW099900001', created_at, created_by FROM units WHERE code = 'RW9001'");
     const path = `/api/organizations/${orgA}/units/f0000000-0000-4000-8000-000000000001`;
     assert.equal((await t.api('GET', path, { token: alice })).json.unit.code, 'RW099900001');
     const r = await t.api('PATCH', path, { token: alice, body: { name: 'Earlier FCP 1', reason: 'Typing mistake' } });
@@ -149,7 +149,8 @@ describe('official FCP codes', () => {
     assert.equal((await add({ name: 'first fcp', code: 'RW9099' })).json.error.message, 'An FCP or branch with this name already exists in this organization');
   });
 
-  for (const [what, sql] of [
+  const NEW = '99999999-0000-4000-8000-000000000001';
+  for (const [what, sql, told = /FCP/] of [
     ['deleting the FCP', "DELETE FROM units WHERE code = 'RW9001'"],
     ['changing its code', "UPDATE units SET code = 'OTHER-1' WHERE code = 'RW9001'"],
     ['clearing its code', "UPDATE units SET code = NULL WHERE code = 'RW9001'"],
@@ -160,15 +161,19 @@ describe('official FCP codes', () => {
     ],
     [
       'adding an FCP without a code',
-      "INSERT INTO units (id, organization_id, name, code, created_at, created_by) SELECT 'new', organization_id, 'No Code', NULL, created_at, created_by FROM units WHERE code = 'RW9001'",
+      `INSERT INTO units (id, organization_id, name, code, created_at, created_by) SELECT '${NEW}', organization_id, 'No Code', NULL, created_at, created_by FROM units WHERE code = 'RW9001'`,
+      words(/FCP/, /null value in column "code"/),
     ],
-    ['changing its identity', "UPDATE units SET id = 'new' WHERE code = 'RW9001'"],
-    ['changing its creation date', "UPDATE units SET created_at = 'x' WHERE code = 'RW9001'"],
-    ['changing who created it', "UPDATE units SET created_by = 'x' WHERE code = 'RW9001'"],
-  ]) {
+    ['changing its identity', `UPDATE units SET id = '${NEW}' WHERE code = 'RW9001'`],
+    ['changing its creation date', "UPDATE units SET created_at = '2026-12-01T00:00:00.000Z' WHERE code = 'RW9001'"],
+    ['changing who created it', `UPDATE units SET created_by = '${NEW}' WHERE code = 'RW9001'`],
+  ] as [what: string, sql: string, told?: RegExp][]) {
     it(`the database itself refuses ${what}`, () => {
       const before = [first(), count('units')];
-      assert.throws(() => t.db.exec(sql.replace('ORG_B', orgB)), /FCP/);
+      const statement = sql.replace('ORG_B', orgB);
+      refusedToPpg(statement);
+      // PostgreSQL has no rule against deleting: only the right is missing, and a superuser needs none.
+      if (!onPostgres || !sql.startsWith('DELETE')) assert.throws(() => t.db.exec(statement), told);
       assert.deepEqual([first(), count('units')], before);
     });
   }

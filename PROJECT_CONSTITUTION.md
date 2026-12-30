@@ -205,6 +205,8 @@ The full entries are in `DECISION_LOG.md`. Product requirements D-043 to D-046 a
 - **D-046** — The platform compares supplier price with the approved budget and shows the variance to authorized users; the PF advises and works with the FCP on an above-budget decision. CONFIRMED; authority matrix open (`OI-105`, conflict K2).
 
 > **Note (12 Dec 2026):** Decisions recorded after 27 Nov 2026 are D-047 to D-064 (`DECISION_LOG.md` §2.2 to §2.11). They are not repeated here. `DECISION_LOG.md` is their only home.
+>
+> **Note (30 Dec 2026):** The recorded decisions now run to D-104 (`DECISION_LOG.md` §2.2 to §2.31).
 
 ---
 
@@ -220,3 +222,7 @@ The full entries are in `DECISION_LOG.md`. Product requirements D-043 to D-046 a
 ## Notes added 12 December 2026
 
 - Dated notes in §5 (D-048, conflict K8), §10 (Gate 0 verification) and §12 (pointer to D-047 to D-064), under the Product Owner's documentation consolidation assignment of 12 Dec 2026. **No clause was changed**, so this is not an amendment under §9.
+
+## Notes added 30 December 2026
+
+- A dated note in §12 (pointer to D-104), under the Product Owner's document governance reset of 30 Dec 2026. **No clause was changed**, so this is not an amendment under §9.

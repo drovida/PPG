@@ -1,0 +1,9 @@
+Recorded 2026-12-19T13:33:17.5951290+02:00, before it was ended:
+process 14364, parent 7068 (gone: True), started 2026-12-19T13:25:15.6949800+02:00, threads 1, CPU 0 s
+command line: "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5200
+only postgres.exe on this PC: True
+belongs to this throwaway installation: False
+holding port 55433: 2 listeners
+NOT ended: it could not be confirmed.
+Second look: the first check refused only because Windows gave no program path in one field; the command line above shows it, the parent was this installation's server (7068), and the development server was off.
+Ended by Claude 2026-12-19T13:34:37.5988309+02:00, after the run. Left: postgres processes 0, listeners on port 55433 0.

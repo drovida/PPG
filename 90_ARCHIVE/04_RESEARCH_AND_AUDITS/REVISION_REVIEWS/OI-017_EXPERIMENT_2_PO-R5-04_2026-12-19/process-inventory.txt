@@ -1,0 +1,52 @@
+2026-12-19T11:45:52.032Z before anything was started: 0 postgres.exe, listeners on 55433: 0, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+2026-12-19T11:48:27.791Z just before the forced crash: 12 postgres.exe, listeners on 55433: 2, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+    cmd.exe pid 8520 parent 23956 started 2026-12-19T13:46:08.4633770+02:00 "C:\WINDOWS\system32\cmd.exe" /C ""C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" -D "C:/Users/HP/PPG_TierC/ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb/data"  < "nul" >> "C:\Users\HP\PPG_TierC\ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb\log\server.log" 2>&1"
+    postgres.exe pid 23820 parent 8520 started 2026-12-19T13:46:08.5218980+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe"  -D "C:/Users/HP/PPG_TierC/ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb/data"  
+    postgres.exe pid 21660 parent 23820 started 2026-12-19T13:46:08.8984570+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5244
+    postgres.exe pid 26228 parent 23820 started 2026-12-19T13:46:08.9146010+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5236
+    postgres.exe pid 16052 parent 23820 started 2026-12-19T13:46:08.9329850+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5204
+    postgres.exe pid 25116 parent 23820 started 2026-12-19T13:46:08.9548660+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="checkpointer" 5184
+    postgres.exe pid 26552 parent 23820 started 2026-12-19T13:46:08.9747100+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="bgwriter" 5188
+    postgres.exe pid 19684 parent 23820 started 2026-12-19T13:46:09.1947790+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="wal_writer" 5148
+    postgres.exe pid 26324 parent 23820 started 2026-12-19T13:46:09.2226850+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="bgworker" 5192
+    postgres.exe pid 28272 parent 23820 started 2026-12-19T13:46:21.8674870+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="backend" 5164
+    postgres.exe pid 11444 parent 23820 started 2026-12-19T13:46:22.3300680+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="backend" 5160
+    postgres.exe pid 12392 parent 23820 started 2026-12-19T13:46:22.4558620+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="backend" 5136
+    postgres.exe pid 20672 parent 23820 started 2026-12-19T13:47:13.5084520+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="autovacuum launcher" 4956
+2026-12-19T11:48:37.828Z after the forced crash: 0 postgres.exe, listeners on 55433: 0, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+2026-12-19T11:48:45.363Z after the start that follows the crash: 12 postgres.exe, listeners on 55433: 2, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+    cmd.exe pid 22748 parent 25564 started 2026-12-19T13:48:39.5810960+02:00 "C:\WINDOWS\system32\cmd.exe" /C ""C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" -D "C:/Users/HP/PPG_TierC/ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb/data"  < "nul" >> "C:\Users\HP\PPG_TierC\ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb\log\server.log" 2>&1"
+    postgres.exe pid 5500 parent 22748 started 2026-12-19T13:48:39.6703470+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe"  -D "C:/Users/HP/PPG_TierC/ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb/data"  
+    postgres.exe pid 3956 parent 5500 started 2026-12-19T13:48:40.1348750+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5244
+    postgres.exe pid 22520 parent 5500 started 2026-12-19T13:48:40.1624940+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5236
+    postgres.exe pid 28144 parent 5500 started 2026-12-19T13:48:40.1921390+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5208
+    postgres.exe pid 27768 parent 5500 started 2026-12-19T13:48:40.2231120+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="checkpointer" 5188
+    postgres.exe pid 11140 parent 5500 started 2026-12-19T13:48:40.2979380+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="bgwriter" 5196
+    postgres.exe pid 23568 parent 5500 started 2026-12-19T13:48:42.5941180+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="wal_writer" 5148
+    postgres.exe pid 25064 parent 5500 started 2026-12-19T13:48:42.6123130+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="autovacuum launcher" 5168
+    postgres.exe pid 17632 parent 5500 started 2026-12-19T13:48:42.6287420+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="bgworker" 5112
+    postgres.exe pid 11912 parent 5500 started 2026-12-19T13:48:42.6886310+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="backend" 5136
+    postgres.exe pid 24808 parent 5500 started 2026-12-19T13:48:42.9148000+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="backend" 5072
+    postgres.exe pid 20336 parent 5500 started 2026-12-19T13:48:43.1302480+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="backend" 5192
+2026-12-19T11:48:52.886Z before the final stop: 9 postgres.exe, listeners on 55433: 2, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+    cmd.exe pid 22748 parent 25564 started 2026-12-19T13:48:39.5810960+02:00 "C:\WINDOWS\system32\cmd.exe" /C ""C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" -D "C:/Users/HP/PPG_TierC/ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb/data"  < "nul" >> "C:\Users\HP\PPG_TierC\ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb\log\server.log" 2>&1"
+    postgres.exe pid 5500 parent 22748 started 2026-12-19T13:48:39.6703470+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe"  -D "C:/Users/HP/PPG_TierC/ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb/data"  
+    postgres.exe pid 3956 parent 5500 started 2026-12-19T13:48:40.1348750+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5244
+    postgres.exe pid 22520 parent 5500 started 2026-12-19T13:48:40.1624940+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5236
+    postgres.exe pid 28144 parent 5500 started 2026-12-19T13:48:40.1921390+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="io_worker" 5208
+    postgres.exe pid 27768 parent 5500 started 2026-12-19T13:48:40.2231120+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="checkpointer" 5188
+    postgres.exe pid 11140 parent 5500 started 2026-12-19T13:48:40.2979380+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="bgwriter" 5196
+    postgres.exe pid 23568 parent 5500 started 2026-12-19T13:48:42.5941180+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="wal_writer" 5148
+    postgres.exe pid 25064 parent 5500 started 2026-12-19T13:48:42.6123130+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="autovacuum launcher" 5168
+    postgres.exe pid 17632 parent 5500 started 2026-12-19T13:48:42.6287420+02:00 "C:/Users/HP/PPG_Dev/pgsql/bin/postgres.exe" --forkchild="bgworker" 5112
+2026-12-19T11:48:55.893Z final look 1: 0 postgres.exe, listeners on 55433: 0, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+2026-12-19T11:48:59.357Z final look 2: 0 postgres.exe, listeners on 55433: 0, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run
+2026-12-19T11:49:02.504Z final look 3: 0 postgres.exe, listeners on 55433: 0, on 55432: 0
+    node.exe pid 29688 parent 27164 started 2026-12-19T13:45:49.3171500+02:00 "C:\Users\HP\.tools\node-v26.13.1-win-x64\node.exe" 04_RESEARCH_AND_AUDITS\REVISION_REVIEWS\OI-017_EXPERIMENT_2_PO-R5-04_2026-12-19\experiment2.mjs --run

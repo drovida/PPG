@@ -31,7 +31,7 @@ GRANT USAGE ON SCHEMA ppg_identity TO ppg_security, ppg_provisioner;
 GRANT USAGE ON SCHEMA ppg          TO ppg_app, ppg_provisioner, ppg_audit_writer;
 GRANT USAGE ON SCHEMA ppg_audit    TO ppg_security, ppg_provisioner, ppg_audit_writer;
 GRANT USAGE ON SCHEMA ppg_auth     TO ppg_app, ppg_security, ppg_provisioner, ppg_audit_writer;
-GRANT USAGE ON SCHEMA ppg_api      TO ppg_app;
+GRANT USAGE ON SCHEMA ppg_api      TO ppg_app, ppg_login; -- ppg_login: this schema only, and no table (PO-R4-08)
 GRANT USAGE ON SCHEMA ppg_admin    TO ppg_migrator;
 GRANT USAGE ON SCHEMA ppg_meta     TO ppg_app;
 -- ppg_owner only to attach deny_truncate; ppg_ddl_logger only to write ddl_log (§3.2b, §8.3b).

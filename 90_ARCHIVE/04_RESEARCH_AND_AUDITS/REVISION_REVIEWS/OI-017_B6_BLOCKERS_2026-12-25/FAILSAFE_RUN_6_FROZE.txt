@@ -1,0 +1,3 @@
+PASS|FS.watcher_killed|The watcher is ended by force while 8 people save, 10 times. Before: 398 saves accepted. Afterwards: 1441 tries, 0 accepted, 0 rows written. The last COMMIT came -117 to -31 ms and the stop -30 to 25 ms after that moment: the line to the watcher is cut
+PASS|FS.work_under_way|work that had begun half a second before the watcher's end and goes on for another second, 5 times: 0 saved or confirmed
+PASS|FS.one_long_statement|a single database command that was still running when the watcher ended, 5 times: 0 saved or confirmed

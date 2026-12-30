@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { openSignedInPage } from './browser-page.ts';
-import { RWANDA, startTestServer } from './helpers.ts';
+import { onPostgres, RWANDA, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // Clicking an FCP in the list opens its details, or says why it cannot. Synthetic data only.
@@ -58,7 +58,7 @@ describe('opening FCP details in the browser', () => {
 
   it('says so and stays in the list when the server does not find the FCP', async () => {
     // PPG never deletes an FCP. The rule is switched off here only to see what the page does.
-    t.db.exec("DROP TRIGGER IF EXISTS units_no_delete; DELETE FROM units WHERE code = 'RW9001'");
+    t.withoutRules(['units_no_delete'], "DELETE FROM units WHERE code = 'RW9001'");
     await codeCell('Test FCP Alpha').fire('click');
     assert.equal(page.visibleView(), 'units-view');
     assert.deepEqual(page.message(), { text: 'Not found', isError: true });
@@ -85,7 +85,9 @@ describe('opening FCP details in the browser', () => {
   });
 
   it('asks the user to sign in again when the session has ended', async () => {
-    assert.equal((await t.api('POST', '/api/logout', { token: page.token })).status, 204);
+    // Signing out is not on PostgreSQL yet (M1), so there the session is ended in the database.
+    if (onPostgres) t.db.exec('DELETE FROM sessions');
+    else assert.equal((await t.api('POST', '/api/logout', { token: page.token })).status, 204);
     await codeCell('Test FCP Alpha').fire('click');
     assert.equal(page.visibleView(), 'login-view');
     assert.deepEqual(page.message(), { text: 'Sign in required', isError: true });

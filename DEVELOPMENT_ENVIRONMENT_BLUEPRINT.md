@@ -325,6 +325,13 @@ The environment is ready only when:
 
 *Ticks and notes of 12 Dec 2026 record existing evidence only. They approve nothing.*
 
+> **Update (30 Dec 2026), replacing older words in §15 and §16:**
+> - **Gate 1:** backups were made and restored on 17, 18 (two) and 24 Dec 2026 (`BACKUP_PROCEDURE.md`), so "the weekly backup is overdue" and "no repository backup since then" no longer hold. The GitHub account is now named `drovida`. Ownership, collaborators and MFA are still not verified.
+> - **Gate 3:** Codex reviewed the ADR revisions, the trial scripts and the D-054 record in December 2026. The saved reviews are in `90_ARCHIVE/04_RESEARCH_AND_AUDITS/`. The review of the v0.3 documents (A-19) is still open, and no Codex run is authorized now.
+> - **Gate 4:** the documents were reorganized on 30 Dec 2026 (`PPG_DOCUMENT_GOVERNANCE_RESET_AND_DEVELOPMENT_BASELINE.md`). Independent review and sign-off are still open.
+> - **Gate 6:** the last recorded run of the app's own suite is 400 of 400 on 27 Dec 2026. Type check, lint, CI and secret scan are still missing.
+> - **Gate 7:** the database architecture is approved (ADR-001). `OI-017` is OPEN, and hosting is open (`OI-124`). The gate is not complete.
+
 ## 17. Official references to re-check at setup
 
 - Claude Code first-day guide: https://support.claude.com/en/articles/14552382-your-first-day-in-claude-code

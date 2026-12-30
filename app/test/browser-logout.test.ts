@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { openSignedInPage as openPage } from './browser-page.ts';
-import { startTestServer } from './helpers.ts';
+import { onPostgres, startTestServer } from './helpers.ts';
 import type { TestServer } from './helpers.ts';
 
 // D-054: after signing out, the user is told what really happened. These tests run the real
@@ -17,9 +17,14 @@ describe('signing out in the browser', () => {
     await t.close();
   });
 
-  const breakOn = (table: string, event: string) =>
-    t.db.exec(`CREATE TRIGGER test_break BEFORE ${event} ON ${table} BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;`);
-  const repair = () => t.db.exec('DROP TRIGGER IF EXISTS test_break');
+  let repair = () => {};
+  const breakOn = (table: string, event: 'INSERT' | 'DELETE') => {
+    const undo = t.breakOn(table, event);
+    repair = () => {
+      repair = () => {};
+      undo();
+    };
+  };
   const sessionWorks = async (token: string) => (await t.api('GET', '/api/me', { token })).status === 200;
   const logoutRows = () => (t.db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'auth.logout'").get() as { n: number }).n;
 
@@ -77,6 +82,8 @@ describe('signing out in the browser', () => {
         assert.equal(r.isError, true);
         assert.match(r.message, /signed out on this device/);
         assert.match(r.message, /server did not confirm/);
+        // This server has no file for failed sign-outs, and the user hears that too (Product Owner, 30 Dec 2026).
+        if (onPostgres && name.startsWith('the server fails')) assert.match(r.message, /session may still be open .* was NOT recorded, .* Error code: internal_error\.$/);
       } finally {
         repair();
       }

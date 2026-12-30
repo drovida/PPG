@@ -1,40 +1,53 @@
-# Partnership Procurement Governance (PPG) — Project Root
+# Partnership Procurement Governance (PPG)
 
-**Handoff baseline:** v1.0 | **Date:** 27 November 2026
+This is the start page. It says where PPG stands, what to read and where things are. It makes no rule and approves nothing.
 
-This folder is structured as the proposed PPG repository root. The root-level Markdown files are the current project baseline for this handoff. Original source artifacts, extracted-text copies, audits and archives are in the numbered folders.
+**PPG is a development build with synthetic data only.** Nothing here authorizes a pilot, a deployment or real records, and nothing here is formal Compassion/FCP policy or legal advice. Rules marked `OPEN`, `PROPOSED`, `INITIAL PROFILE` or `VALIDATION REQUIRED` must not be built as if they were decided.
 
-Start with `00_READ_FIRST/README_FIRST.md`, then read `AGENTS.md`, `CLAUDE.md`, `PROJECT_CONSTITUTION.md`, and `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md`.
+## Where PPG stands (30 December 2026)
 
-This is not a formal Compassion/FCP policy, legal opinion, pilot authorization or permission to deploy. Do not implement unresolved `OPEN`, `PROPOSED`, `INITIAL PROFILE`, or `VALIDATION REQUIRED` rules.
+- **Works today:** Feature 01, Organizations and FCPs, with sign-in and an audit trail. It runs on SQLite. It isn't merged into `main`.
+- **Works in disposable test installations only:** Organizations and FCPs on PostgreSQL, the database that enforces their separation itself (build steps B1 to B5), with sign-in, sign-out and made-up accounts (milestones M1 and M2). All of these are accepted within their authorized scope.
+- **BLOCKED:** build step B6, PPG's full move to that database.
+- **Next:** milestone M3 in `IMPLEMENTATION_ROADMAP.md`: PPG stops when somebody changes the database's protection, and can come back. It isn't authorized, and waits for the Product Owner's decisions in `06_EXECUTION_READINESS/B6_DESIGN/README.md`.
 
+The full picture is in `PPG_DOCUMENT_GOVERNANCE_RESET_AND_DEVELOPMENT_BASELINE.md`, sections 11 to 14.
 
-## 27 November 2026 addendum
+## What to read
 
-This handoff package includes product-owner clarifications D-043 to D-046 (numbered D-034 to D-037 in the 27 Nov root files; renumbered under A-03) covering protected online DAO access, PF process oversight, physical-original comparison at opening, and price-versus-budget review. Read BUSINESS_RULES.md, SECURITY_GOVERNANCE.md, SYSTEM_ARCHITECTURE.md and OPEN_ISSUES.md together. The Development Environment Blueprint is intentionally unchanged by this procurement-process addendum.
+1. `PROJECT_CONSTITUTION.md`: the highest project authority. §1 has the order of authority, §11 the status labels.
+2. `AGENTS.md`, and `CLAUDE.md` or `CODEX.md`: how agents work here.
+3. `IMPLEMENTATION_ROADMAP.md`: the plan and the next milestone.
+4. `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`: what is ready and what is blocked.
+5. For the task itself:
 
-## Aligned with baseline v0.3 — 28 November 2026
-
-The seven core documents are consolidated to v0.3 working copies (approvals A-01 to A-26), not yet signed off. Read `PROJECT_CONSTITUTION.md` §1 for the authority order and §11 for status labels. Known conflicts are in `BUSINESS_RULES.md` §18. Development uses one PC (D-040). Agent instructions: the canonical `AGENTS.md`, `CLAUDE.md` and `CODEX.md` are the ones in this root folder (A-18).
-
-## Repository map — 10 December 2026
-
-This section only describes the layout. It changes no rule or decision.
-
-| Path | What it is |
+| Task | Read |
 |---|---|
-| `AGENTS.md`, `CLAUDE.md`, `CODEX.md` | Canonical agent instructions (A-18). `CLAUDE.md` imports `AGENTS.md`. |
-| `PROJECT_CONSTITUTION.md`, `BUSINESS_RULES.md`, `DECISION_LOG.md`, `OPEN_ISSUES.md`, `SECURITY_GOVERNANCE.md`, `SYSTEM_ARCHITECTURE.md`, `IMPLEMENTATION_ROADMAP.md` | The seven core documents (v0.3 working copies). |
-| `PRODUCT_VISION.md`, `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` (+ original `_v1.0.docx`) | Product vision and the one-PC environment blueprint. |
-| `DOCUMENT_REGISTER.md` / `.csv` | Document register (the CSV is the master). |
-| `MERGE_CHECKLIST.md`, `.githooks/pre-push` | Merge and push controls (D-027). |
-| `BACKUP_PROCEDURE.md` | Backup and restore procedure (Blueprint §5.2, §14). |
-| `app/` | Feature 01 code (D-051). How to run and test it: `app/README.md`. |
-| `00_READ_FIRST/` | The 27 Nov 2026 handoff record. The read-only ingestion task in `CLAUDE_DOCUMENT_INGESTION_PROMPT.md` is complete (see `README_FIRST.md`); do not run it again as a current task. |
-| `02_ENGINEERING_GOVERNANCE/` | Pointer notes only; edit the root agent files. |
-| `03_ARCHITECTURE_DECISIONS/` | Added 16 Dec 2026: approved architecture decisions. `ADR-001_DATABASE_AND_TENANT_ISOLATION.md` is the approved OI-017 ADR (A-6, `DECISION_LOG.md` §2.27). Not to be confused with the old `03_ORIGINAL_SOURCE_MATERIAL/`, which is outside this repository (below). |
-| `04_RESEARCH_AND_AUDITS/` | Audits, Codex reviews, research and the OI-017 ADR drafts. These are evidence, not approved decisions. |
-| `06_EXECUTION_READINESS/` | Added 12 Dec 2026: readiness gates, requirements completeness matrix, and the consolidation report. Start there to see what is ready and what is blocked. |
-| `.claude/settings.json` | Claude Code permission controls for this project. **Local only, not committed:** by Product Owner instruction it is not to be modified or committed until a security plan has been prepared. |
+| What was decided | `DECISION_LOG.md` |
+| What is still open | `OPEN_ISSUES.md`; known rule conflicts in `BUSINESS_RULES.md` §18 |
+| Procurement rules | `BUSINESS_RULES.md` |
+| Security | `SECURITY_GOVERNANCE.md` |
+| Architecture, database | `SYSTEM_ARCHITECTURE.md`, `03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md` |
+| Moving PPG to PostgreSQL | `06_EXECUTION_READINESS/OI-017_BUILD_PLAN_2026-12-16.md`, `06_EXECUTION_READINESS/B6_DESIGN/README.md` |
+| Running and testing the app | `app/README.md` |
+| PC, tools, environment gates | `DEVELOPMENT_ENVIRONMENT_BLUEPRINT.md` |
+| Merging, backups | `MERGE_CHECKLIST.md`, `BACKUP_PROCEDURE.md` |
 
-**Not in this repository:** `01_CANONICAL_PROJECT_DOCS/`, `03_ORIGINAL_SOURCE_MATERIAL/` and `05_ARCHIVE_SUPERSEDED/`, which older documents refer to. Since 10 Dec 2026 the preserved originals (`03_` and `05_`; `01_` never existed in the pack) are in a local archive outside Git. A reference to them is a provenance note, not a broken link inside this repository.
+`DOCUMENT_REGISTER.md` lists every active document with its role and status.
+
+## Folders
+
+| Path | What it holds |
+|---|---|
+| Root | The core documents, agent instructions and procedures |
+| `03_ARCHITECTURE_DECISIONS/` | Approved architecture decisions |
+| `04_RESEARCH_AND_AUDITS/` | Research and audits that active documents still rely on. Evidence, not decisions |
+| `06_EXECUTION_READINESS/` | Gates, requirements coverage, the build plan, test history, the next feature's proposed scope |
+| `06_EXECUTION_READINESS/B6_DESIGN/` | The open design of build step B6 and what blocks it |
+| `app/` | The code (D-051). Never open `app/.data`: it holds real records |
+| `90_ARCHIVE/` | Superseded documents, reviews and test evidence. History, never an instruction |
+| `.githooks/`, `.claude/settings.json` | The push check (D-027) and the permission settings for Claude Code |
+
+**If a path named in an older document isn't found, look for the same path under `90_ARCHIVE/`.** The list is `90_ARCHIVE/ARCHIVE_INDEX.csv`.
+
+**Outside this repository:** `01_CANONICAL_PROJECT_DOCS/`, `03_ORIGINAL_SOURCE_MATERIAL/` and `05_ARCHIVE_SUPERSEDED/`, which older documents name. The original sources are kept in a local archive outside Git; `01_` never existed. These names are notes about where something came from.

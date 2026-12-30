@@ -1,0 +1,10 @@
+PASS|FS.watcher_killed|The watcher is ended by force while 8 people save, 10 times. Before: 524 saves accepted. Afterwards: 1485 tries, 0 accepted, 0 rows written. The last COMMIT came -57 to -29 ms and the stop -19 to -8 ms after that moment: the line to the watcher is cut
+PASS|FS.work_under_way|work that had begun half a second before the watcher's end and goes on for another second, 5 times: 0 saved or confirmed
+PASS|FS.one_long_statement|a single database command that was still running when the watcher ended, 5 times: 0 saved or confirmed
+PASS|FS.watcher_hangs|The watcher hangs for 8 seconds while 8 people save, 5 times. Before: 232 saves accepted. Afterwards: 833 tries, 0 accepted, 0 rows written. The last COMMIT came -55 to 14 ms and the stop 993 to 1036 ms after that moment: the watcher gave no valid answer
+PASS|FS.superuser_while_saving|A superuser signs in while 8 people save, 10 times. Before: 560 saves accepted. Afterwards: 1505 tries, 0 accepted, 0 rows written. The last COMMIT came -3 to 35 ms and the stop 33 to 63 ms after that moment: the watcher has open findings
+PASS|FS.database_stopped|PostgreSQL is stopped while 8 people save, 1 times. Before: 45 saves accepted. Afterwards: 112 tries, 0 accepted, 0 rows written. The last COMMIT came -288 ms and the stop -67 ms after that moment: the watcher has open findings
+PASS|FS.no_false_stop_under_load|60 seconds with 8 people saving without a pause: 5438 saves, and PPG goes on
+RECORD|FS.time_of_one_save|one person, 200 saves: middle value 46.9 ms, 19 of 20 within 68.2 ms; 8 people: 91 saves per second
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_safe_e8e441df91bc4feea7ff6fbee7da8100; 525 s
+# 7 PASS, 1 RECORD

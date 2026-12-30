@@ -30,7 +30,8 @@ export interface Unit {
   organizationId: string;
   name: string;
   code: string | null;
-  createdAt: string;
+  /** Not on PostgreSQL: the application may not read it there (D-098). */
+  createdAt?: string;
 }
 
 const now = (): string => new Date().toISOString();
@@ -332,7 +333,7 @@ export function correctUnitName(db: DatabaseSync, ctx: TenantContext, unit: Unit
 
 export function createUnit(db: DatabaseSync, ctx: TenantContext, input: { name: string; code: string }): Unit {
   assertTenantContext(ctx);
-  const unit: Unit = {
+  const unit = {
     id: randomUUID(),
     organizationId: ctx.organizationId,
     name: input.name,

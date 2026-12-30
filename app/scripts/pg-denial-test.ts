@@ -2,11 +2,12 @@
 // top of 0001 to 0004; its T3a and T4 lines with failures injected; T15 for Feature 01's six other denials, with the
 // refusals, the cross-Organization checks, a failed write and the D-086 refusal.
 //
-//   node scripts/pg-denial-test.ts --throwaway <folder>
+//   node scripts/pg-denial-test.ts --throwaway <folder> [--again]
 //
 // Run it after pg-access-test.ts and pg-api-test.ts on the same new throwaway instance, so 0005 meets 0001 to 0004 as on
-// the development instance; then rerun both with --again. It refuses the development instance. Synthetic data only;
-// every test is rolled back, so only the migration stays.
+// the development instance; then rerun both with --again. --again here reruns everything after the migration step, also once
+// 0006 (pg-signin-test.ts) is applied. It refuses the development instance. Synthetic data only; every test is rolled back,
+// so only the migration stays.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -18,6 +19,7 @@ const args = process.argv.slice(2);
 const folder = args.includes('--throwaway') ? args[args.indexOf('--throwaway') + 1] : undefined;
 if (!folder) stop('Give the throwaway folder with --throwaway <folder>.');
 const ROOT = resolve(folder);
+const AGAIN = args.includes('--again');
 const PG_DEV = join(import.meta.dirname, 'pg-dev.ts');
 const REAL_MIGRATIONS = join(import.meta.dirname, '..', 'db', 'migrations');
 const TEST_MIGRATIONS = join(ROOT, 'migrations-0005');
@@ -87,13 +89,15 @@ if (await one("SELECT current_setting('ppg.disposable_instance', true) = 'on' AN
 }
 const registry = await one("SELECT to_regclass('ppg_meta.schema_migrations') IS NOT NULL")
   ? (await c.query('SELECT name, sha256 FROM ppg_meta.schema_migrations ORDER BY name')).rows.map((m) => `${m.sha256}  ${m.name}`).join('\n') : '';
-if (registry !== MIGRATIONS.slice(0, 4).map((f) => `${sha256Of(join(REAL_MIGRATIONS, f))}  ${f}`).join('\n')) {
-  stop('Run pg-access-test.ts and pg-api-test.ts on this new throwaway instance first: 0001 to 0004 exactly, with the hashes of the files in the repository.');
+const expected = (n: number) => MIGRATIONS.slice(0, n).map((f) => `${sha256Of(join(REAL_MIGRATIONS, f))}  ${f}`).join('\n');
+if (AGAIN ? !`${registry}\n`.startsWith(`${expected(5)}\n`) : registry !== expected(4)) {
+  stop(AGAIN ? '--again needs migrations 0001 to 0005 applied here, with the hashes of the files in the repository.'
+    : 'Run pg-access-test.ts and pg-api-test.ts on this new throwaway instance first: 0001 to 0004 exactly, with the hashes of the files in the repository.');
 }
-if (existsSync(TEST_MIGRATIONS)) stop(`${TEST_MIGRATIONS} already exists; use a new throwaway instance.`);
+if (!AGAIN && existsSync(TEST_MIGRATIONS)) stop(`${TEST_MIGRATIONS} already exists; use a new throwaway instance.`);
 
-try {
-  // ---------------------------------------------------------------- apply 0005 in a change window, on top of 0001 to 0004
+/** Applies 0005 in a change window, on top of 0001 to 0004. */
+async function applyMigration() {
   mkdirSync(TEST_MIGRATIONS);
   for (const f of MIGRATIONS) copyFileSync(join(REAL_MIGRATIONS, f), join(TEST_MIGRATIONS, f));
   writeFileSync(join(TEST_MIGRATIONS, 'approved.sha256'), MIGRATIONS.map((f) => `${sha256Of(join(TEST_MIGRATIONS, f))}  ${f}\n`).join(''));
@@ -118,6 +122,11 @@ try {
       && policy.length === 1 && policy[0].set_role === 'ppg_owner'
       && !log.some((r) => ['CREATE TABLE', 'ALTER TABLE', 'CREATE TRIGGER', 'DROP TABLE', 'DROP POLICY'].includes(r.command_tag)),
     `${[...new Set(log.map((r) => `${r.command_tag} ${r.obj} by ${r.set_role}`.replace(/\s+/g, ' ')))].join('; ')}`);
+}
+
+try {
+  if (AGAIN) notRun('D102.migrate', 'applied by the first run on this instance; --again checks the registry hashes instead');
+  else await applyMigration();
   result('D102.old_function_gone', await one("SELECT to_regprocedure('ppg_api.record_denial(text,text)') IS NULL") === true,
     'record_denial(text, text) no longer exists; two-value calls reach the new function through its default');
 
@@ -191,10 +200,11 @@ try {
   for (const [k, org, role] of [['adminA', orgA, 'org_admin'], ['alice', orgA, 'member'], ['bob', orgB, 'org_admin']]) {
     await c.query('INSERT INTO ppg_identity.memberships (user_id, organization_id, role, created_by) VALUES ($1, $2, $3, $4)', [U[k], org, role, U.pa]);
   }
-  await setCtx({ token: T.adminA });
+  // The Organization is named too: from migration 0006 on, the event of an FCP needs a person and a role.
+  await setCtx({ token: T.adminA, org: orgA });
   const A1 = String(await one(`${INS} RETURNING id`, [orgA, 'D102 FCP A1', 'RW9301']));
   await one(`${INS} RETURNING id`, [orgA, 'D102 FCP A2', 'RW9302']);
-  await setCtx({ token: T.bob });
+  await setCtx({ token: T.bob, org: orgB });
   const B1 = String(await one(`${INS} RETURNING id`, [orgB, 'D102 FCP B1', 'RW9401']));
   const ghostOrg = randomUUID(), ghostUnit = randomUUID();
   const ALICE_A = { token: T.alice, org: orgA }, ADMIN_A = { token: T.adminA, org: orgA }, ALICE_B = { token: T.alice, org: orgB };

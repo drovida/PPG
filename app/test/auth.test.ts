@@ -52,6 +52,9 @@ describe('authentication', () => {
     assert.equal((await t.api('GET', '/api/me', { token })).status, 401);
   });
 
+});
+
+describe('authentication with a session that has ended', () => {
   it('rejects an expired session', async () => {
     const short = await startTestServer({ sessionTtlMs: 1 });
     try {

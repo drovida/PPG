@@ -1,0 +1,9 @@
+PASS|OB.first_start_needs_an_approval|REFUSED there is no service record, so the first start needs an approval
+PASS|OB.first_start_with_a_recovery_approval|refused: no stop is on record
+PASS|OB.serves_while_clear|the stand-in for PPG answers requests from the database, as ppg_app
+PASS|OB.no_false_stop|12 seconds, with at least two full looks and about 45 looks at the connections
+# 53 s
+PASS|OB.superuser_stops_ppg.ppg|no answer 248 ms after the connection was open; the record says: the watcher has open findings / session|postgres in ppg from 127.0.0.1 (client backend): a superuser connection; process 20684, since 2026-12-25T10:55:52.866Z
+FAIL|unexpected|error: too many connections for role "ppg_watch" at parseErrorMessage (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:306:11) at Parser.handlePacket (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:143:27) at Parser.parse (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:37:38) at Socket.<anonymous> (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\index.js:12:42) at Socket.emit (node:events:514:20) at addChunk (node:internal/streams/readable:605:12) at readableAddChunkPushByteMode (node:internal/streams/readable:556:3) at Readable.push (node:internal/streams/readable:436:5) at TCP.onStreamRead (node:internal/stream_base_commons:194:23)
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_optb_1d926361e26f46d882b50dcccfd6164f; 56 s
+# 5 PASS, 1 FAIL

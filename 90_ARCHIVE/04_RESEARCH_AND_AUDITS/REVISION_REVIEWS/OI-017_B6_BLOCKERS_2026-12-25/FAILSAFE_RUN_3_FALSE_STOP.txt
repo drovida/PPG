@@ -1,0 +1,3 @@
+FAIL|unexpected|Error: PPG doesn't serve after an approval: STOPPED the watcher's last glance isn't current (-1 ms) at Object.recover (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-optionb-test.ts:97:34) at async failsafe (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-failsafe-test.ts:101:13) at async Module.run (file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-optionb-test.ts:121:14) at async file:///C:/Users/HP/Projects/partnership-procurement-governance/app/scripts/pg-watch-test.ts:125:5
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_safe_142ea3de2fc045b489e7ead06bb1ee58; 106 s
+# 1 FAIL

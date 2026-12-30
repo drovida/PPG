@@ -1,0 +1,51 @@
+# built in 13 s: PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit
+PASS|BL05.hidden_from_ppg_app|24 settings are missing from ppg_app's list, without an error: config_file, data_directory, dynamic_library_path, extension_control_path, external_pid_file, hba_file, ident_file, jit_provider, krb_server_keyfile, log_directory, log_filename, oauth_validator_libraries, output_plugin_libraries, primary_conninfo, session_preload_libraries, shared_preload_libraries, ssl_ciphers, ssl_dh_params_file, ssl_groups, ssl_max_protocol_version, ssl_min_protocol_version, ssl_passphrase_command, ssl_tls13_ciphers, unix_socket_directories
+PASS|BL05.by_name_refused|asked by name, ppg_app gets "permission denied" for 24 of 24
+PASS|BL05.readable_by_ppg_watch|24 of 24 are readable by ppg_watch
+RECORD|BL05.values|config_file=C:/Users/HP/PPG_TierC/ppg_watch_682d6151828544728c4dba211bedd74c/data/postgresql.conf (default null) [postmaster]; data_directory=C:/Users/HP/PPG_TierC/ppg_watch_682d6151828544728c4dba211bedd74c/data (default null) [postmaster]; dynamic_library_path=$libdir [superuser]; extension_control_path=$system [superuser]; external_pid_file= (default null) [postmaster]; hba_file=C:/Users/HP/PPG_TierC/ppg_watch_682d6151828544728c4dba211bedd74c/data/pg_hba.conf (default null) [postmaster]; ident_file=C:/Users/HP/PPG_TierC/ppg_watch_682d6151828544728c4dba211bedd74c/data/pg_ident.conf (default null) [postmaster]; jit_provider=llvmjit [postmaster]; krb_server_keyfile= [sighup]; log_directory=log [sighup]; log_filename=postgresql-%Y-%m-%d_%H%M%S.log [sighup]; oauth_validator_libraries= [sighup]; output_plugin_libraries=pgoutput, test_decoding [superuser]; primary_conninfo= [sighup]; session_preload_libraries= [superuser]; shared_preload_libraries= [postmaster]; ssl_ciphers=HIGH:MEDIUM:+3DES:!aNULL [sighup]; ssl_dh_params_file= [sighup]; ssl_groups=X25519:prime256v1 [sighup]; ssl_max_protocol_version= [sighup]; ssl_min_protocol_version=TLSv1.2 [sighup]; ssl_passphrase_command= [sighup]; ssl_tls13_ciphers= [sighup]; unix_socket_directories= [postmaster]
+PASS|PRIV.ppg_watch_refused|refused: tables, sessions, users, audit trail, writing, password hashes, new roles and tables, settings, reload, SET ROLE, files, ending sessions
+PASS|PRIV.no_statement_texts|ppg_watch sees who is connected, not the text of anybody's statements
+PASS|PRIV.ppg_app_unchanged|ppg_app has no new attribute, membership or function
+RECORD|BL18.what_ppg_app_reads|catalogs inside ppg: the same as ppg_watch. For the whole server: pg_db_role_setting ok, pg_auth_members ok, pg_database ok, pg_roles ok, pg_parameter_acl ok, pg_authid 42501, pg_file_settings 42501, pg_hba_file_rules 42501
+PASS|QUIET.idle|10 looks at an unchanged server
+PASS|QUIET.normal_use|ppg_app on 6 connections, 360 transactions
+PASS|QUIET.upkeep|VACUUM ANALYZE of ppg and a checkpoint
+PASS|BL05.changed_while_running|each of the 16 is reported by name
+PASS|BL05.no_secret_in_findings|passwords inside a setting are kept as a fingerprint only
+PASS|BL05.waiting_for_a_restart|4 of the 8 are reported before the restart that would apply them
+PASS|BL05.changed_by_a_restart|each of the 8 is reported by name after the restart
+PASS|BL02.unexpected_name|database|ppg_extra: not an expected database
+PASS|BL02.disguised_as_test_database|database|ppg_test_00000000deadbeef: not an expected database
+PASS|BL02.made_and_dropped_between_two_looks|folder|16695: a database or tablespace folder was made or removed that nobody registered
+PASS|BL02.renamed|database|ppg_extra: not an expected database
+PASS|BL02.deleted_without_the_harness|database|ppg_test_2087ebdbbbfed3fb: registered, but it isn't on the server
+PASS|BL02.replaced_under_the_same_name|another database under a registered name has another OID
+PASS|BL02.copy_refused_while_watched|copying ppg while the watcher is connected: source database "ppg" is being accessed by other users
+PASS|BL02.copy_of_ppg|made while the watcher was off, noticed when it is back: database|ppg_copy: not an expected database
+PASS|BL02.finding_stays|the finding stays after the database is gone, until a new baseline is approved
+PASS|BL02.finding_survives_a_restart_of_the_watcher|the finding is taken from the record
+PASS|BL03.everybody_may_connect_to_ppg|database|ppg: is owner postgres, access =c/postgres postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, c...; approved is owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, connections t...
+PASS|BL03.right_on_postgres|database|postgres: is owner postgres, access =Tc/postgres postgres=CTc/postgres ppg_app=C/postgres, template f, connections t, limit -1, tablespace pg_default, login trigger f; approved is owner postgres, access default, template f, connections t, limit -1, tablespace pg_default, login trigger f
+PASS|BL03.right_on_template1|database|template1: is owner postgres, access =c/postgres postgres=CTc/postgres ppg_backup=C/postgres, template t, connections t, limit -1, tablespace pg_default, login trigger f; approved is owner postgres, access =c/postgres postgres=CTc/postgres, template t, connections t, limit -1, tablespace pg_default, login trigger f
+PASS|BL03.membership|membership|ppg_app in ppg_owner, given by postgres: not in the approved baseline: admin f, inherit f, set t
+PASS|BL03.ignores_row_security|role|ppg_app: is superuser f, inherit f, create role f, create db f, login t, replication f, bypass rls t, limit -1, until ; approved is superuser f, inherit f, create role f, create db f, login t, replication f, bypass rls f, limit -1, until 
+PASS|BL03.new_superuser|role|other_admin: not in the approved baseline: superuser t, inherit t, create role f, create db f, login t, replication f, bypass rls f, limit -1, until 
+PASS|BL03.setting_for_every_account|role settings|every account: not in the approved baseline: statement_timeout=1h
+PASS|BL03.setting_in_one_database|database settings|ppg|ppg_app: not in the approved baseline: row_security=off
+PASS|BL03.right_to_change_a_setting|right on a setting|log_statement: not in the approved baseline: postgres=sA/postgres ppg_app=s/postgres
+PASS|BL03.table_right|in ppg|pg_class|ppg_identity.users pg_toast.pg_toast_16457 16457: is owner ppg_owner, access ppg_app=r/ppg_owner ppg_owner=arwdDxtm/ppg_owner ppg_security=r/ppg_owner, db09568a41361d1f8b7eb3bb923ec71f; approved is owner ppg_owner, access ppg_owner=arwdDxtm/ppg_owner ppg_security=r/ppg_owner, 1ccd4c90522f7c956b98d503b83dd82c
+PASS|BL03.schema_right|in ppg|pg_namespace|ppg_identity 16394: is owner ppg_owner, access ppg_app=U/ppg_owner ppg_owner=UC/ppg_owner ppg_provisioner=U/ppg_owner ppg_security=U/ppg_owner, de435d8c966df9205f1db03837d272ab; approved is owner ppg_owner, access ppg_owner=UC/ppg_owner ppg_provisioner=U/ppg_owner ppg_security=U/ppg_owner, 2ffa662044c4d393f364bdd663555cdb
+PASS|BL03.built_in_function_right|in postgres|pg_proc|built in: is dc719fb8c37ada975556d2d70405ee76; approved is 8d7fa05b1751fc7ba05d5633580a78a7
+PASS|BL03.function_in_postgres|in postgres|pg_proc|public.planted() 16704: not in the approved baseline: owner postgres, access default, c791578f789c2abba62e4090de6ea71a
+PASS|BL03.test_database_right|database|ppg_test_7edaa5afa9294c19: is owner postgres, access postgres=CTc/postgres ppg_app=Cc/postgres ppg_backup=c/postgres ppg_migrator=c/postgres, template f, connections t, limit -1, table...
+PASS|BL03.owner_of_ppg|database|ppg: is owner ppg_app, access ppg_app=CTc/ppg_app ppg_backup=c/ppg_app ppg_migrator=c/ppg_app ppg_watch=c/ppg_app, template f, connections t, limit -1, tablespace pg...; approved is owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres ppg_watch=c/postgres, template f, connections t...
+PASS|BL03.owner_of_a_test_database|database|ppg_test_a606339aa60098d0: is owner ppg_app, access ppg_app=CTc/ppg_app ppg_backup=c/ppg_app ppg_migrator=c/ppg_app, template f, connections t, limit -1, tablespace pg_default, login t...
+PASS|BL18.T22_changes|all 21 noticed
+PASS|BL18.formerly_missed|function_body_changed: in ppg|pg_proc|ppg_privileged.deny_truncate() 16424: is owner postgres, access postgres=X/; extension_added: setting|pgcrypto.builtin_crypto_enabled: not in the approved baseline: on; statistics_target: in ppg|pg_attribute|name ppg.units 16543 3: is access ppg_app=ar/ppg_owner ppg_provisioner
+PASS|BL18.T22_alter_system|setting|log_statement: is none; approved is ddl
+PASS|BL18.password_changed|role|ppg_app: as approved now, but it was written again since (changed and put back?)
+PASS|BL04.unauthorized_connection|session|stranger in postgres from 127.0.0.1 (client backend)
+PASS|BL04.replication_connection|session|postgres in ppg from 127.0.0.1 (walsender)
+FAIL|unexpected|error: permission denied for database "ppg" at parseErrorMessage (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:306:11) at Parser.handlePacket (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:143:27) at Parser.parse (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\parser.js:37:38) at Socket.<anonymous> (C:\Users\HP\Projects\partnership-procurement-governance\app\node_modules\pg-protocol\dist\index.js:12:42) at Socket.emit (node:events:514:20) at addChunk (node:internal/streams/readable:605:12) at readableAddChunkPushByteMode (node:internal/streams/readable:556:3) at Readable.push (node:internal/streams/readable:436:5) at TCP.onStreamRead (node:internal/stream_base_commons:194:23)
+# server stopped (0); folder left for the operator: C:\Users\HP\PPG_TierC\ppg_watch_682d6151828544728c4dba211bedd74c; 90 s
+# 45 PASS, 2 RECORD, 1 FAIL

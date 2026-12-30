@@ -1,0 +1,597 @@
+{
+  "runId": "27a268bd84acc0e17d56521bc9acbfeb",
+  "folder": "C:\\Users\\HP\\PPG_TierC\\ppg_tierc_27a268bd84acc0e17d56521bc9acbfeb",
+  "port": 55433,
+  "started": "2026-12-19T11:45:49.521Z",
+  "insideBeforeCrash": {
+    "takenAt": "2026-12-19T11:48:25.505Z",
+    "version": "PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit",
+    "databases": [
+      {
+        "name": "postgres",
+        "oid": "5",
+        "size": "8086 kB",
+        "connections": true
+      },
+      {
+        "name": "ppg",
+        "oid": "16393",
+        "size": "8854 kB",
+        "connections": true
+      },
+      {
+        "name": "template0",
+        "oid": "4",
+        "size": "8094 kB",
+        "connections": false
+      },
+      {
+        "name": "template1",
+        "oid": "1",
+        "size": "8126 kB",
+        "connections": true
+      }
+    ],
+    "accounts": [
+      {
+        "name": "postgres",
+        "login": true,
+        "superuser": true,
+        "ignoresSeparation": true,
+        "hasPassword": true
+      },
+      {
+        "name": "ppg_app",
+        "login": true,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": true
+      },
+      {
+        "name": "ppg_audit_writer",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_backup",
+        "login": true,
+        "superuser": false,
+        "ignoresSeparation": true,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_ddl_logger",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_migrator",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_owner",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_provisioner",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_security",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      }
+    ],
+    "memberships": [
+      {
+        "role": "pg_read_all_data",
+        "member": "ppg_backup"
+      },
+      {
+        "role": "pg_read_all_settings",
+        "member": "pg_monitor"
+      },
+      {
+        "role": "pg_read_all_stats",
+        "member": "pg_monitor"
+      },
+      {
+        "role": "pg_stat_scan_tables",
+        "member": "pg_monitor"
+      }
+    ],
+    "settings": [
+      {
+        "name": "autovacuum_worker_slots",
+        "setting": "16"
+      },
+      {
+        "name": "datestyle",
+        "setting": "iso, mdy"
+      },
+      {
+        "name": "default_text_search_config",
+        "setting": "pg_catalog.english"
+      },
+      {
+        "name": "dynamic_shared_memory_type",
+        "setting": "windows"
+      },
+      {
+        "name": "lc_messages",
+        "setting": "C"
+      },
+      {
+        "name": "lc_monetary",
+        "setting": "C"
+      },
+      {
+        "name": "lc_numeric",
+        "setting": "C"
+      },
+      {
+        "name": "lc_time",
+        "setting": "C"
+      },
+      {
+        "name": "listen_addresses",
+        "setting": "localhost"
+      },
+      {
+        "name": "log_connections",
+        "setting": "on"
+      },
+      {
+        "name": "log_disconnections",
+        "setting": "on"
+      },
+      {
+        "name": "log_error_verbosity",
+        "setting": "terse"
+      },
+      {
+        "name": "log_file_mode",
+        "setting": "0640"
+      },
+      {
+        "name": "log_line_prefix",
+        "setting": "%m [%p] %u@%d "
+      },
+      {
+        "name": "log_min_duration_sample",
+        "setting": "-1"
+      },
+      {
+        "name": "log_min_duration_statement",
+        "setting": "-1"
+      },
+      {
+        "name": "log_min_error_statement",
+        "setting": "panic"
+      },
+      {
+        "name": "log_parameter_max_length",
+        "setting": "0"
+      },
+      {
+        "name": "log_parameter_max_length_on_error",
+        "setting": "0"
+      },
+      {
+        "name": "log_statement",
+        "setting": "ddl"
+      },
+      {
+        "name": "log_timezone",
+        "setting": "Africa/Johannesburg"
+      },
+      {
+        "name": "max_connections",
+        "setting": "20"
+      },
+      {
+        "name": "max_wal_size",
+        "setting": "1GB"
+      },
+      {
+        "name": "min_wal_size",
+        "setting": "80MB"
+      },
+      {
+        "name": "password_encryption",
+        "setting": "scram-sha-256"
+      },
+      {
+        "name": "port",
+        "setting": "55433"
+      },
+      {
+        "name": "ppg.disposable_instance",
+        "setting": "on"
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "128MB"
+      },
+      {
+        "name": "timezone",
+        "setting": "Africa/Johannesburg"
+      },
+      {
+        "name": "unix_socket_directories",
+        "setting": ""
+      },
+      {
+        "name": "work_mem",
+        "setting": "4MB"
+      }
+    ],
+    "changeLogTriggers": [
+      {
+        "name": "ppg_ddl_drop",
+        "enabled": "O"
+      },
+      {
+        "name": "ppg_ddl_end",
+        "enabled": "O"
+      }
+    ],
+    "migrations": [
+      {
+        "name": "0001_migration_registry.sql",
+        "sha256": "671624f4e648dde6072a126efa4e94526a9c560520c79f143af050ec83713963"
+      },
+      {
+        "name": "0002_feature01_tables.sql",
+        "sha256": "3896d900612d6e588e7c68bf9d27005960f5afd25a01221607a5e41e90c801a7"
+      },
+      {
+        "name": "0003_access_foundation.sql",
+        "sha256": "01c6ba54ca3f27a9fc2751af2ddb148a5328fe8cfc1d31fb5c0f1539301d7032"
+      },
+      {
+        "name": "0004_application_functions.sql",
+        "sha256": "7a5ed0f2108164a1c8471205615a2df77e73beef7564062a501a9f9b05b30ef5"
+      },
+      {
+        "name": "0005_feature01_denials.sql",
+        "sha256": "adf8266d02bf0cf9da6662bdf2a0576447caa7dd2a82a06b95375ad941056e7b"
+      }
+    ],
+    "rows": {
+      "users": 0,
+      "organizations": 0,
+      "fcps": 0,
+      "auditEvents": 0
+    }
+  },
+  "insideAtTheEnd": {
+    "takenAt": "2026-12-19T11:48:48.932Z",
+    "version": "PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit",
+    "databases": [
+      {
+        "name": "postgres",
+        "oid": "5",
+        "size": "7929 kB",
+        "connections": true
+      },
+      {
+        "name": "ppg",
+        "oid": "16393",
+        "size": "8854 kB",
+        "connections": true
+      },
+      {
+        "name": "template0",
+        "oid": "4",
+        "size": "7937 kB",
+        "connections": false
+      },
+      {
+        "name": "template1",
+        "oid": "1",
+        "size": "7969 kB",
+        "connections": true
+      }
+    ],
+    "accounts": [
+      {
+        "name": "postgres",
+        "login": true,
+        "superuser": true,
+        "ignoresSeparation": true,
+        "hasPassword": true
+      },
+      {
+        "name": "ppg_app",
+        "login": true,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_audit_writer",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_backup",
+        "login": true,
+        "superuser": false,
+        "ignoresSeparation": true,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_ddl_logger",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_migrator",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_owner",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_provisioner",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      },
+      {
+        "name": "ppg_security",
+        "login": false,
+        "superuser": false,
+        "ignoresSeparation": false,
+        "hasPassword": false
+      }
+    ],
+    "memberships": [
+      {
+        "role": "pg_read_all_data",
+        "member": "ppg_backup"
+      },
+      {
+        "role": "pg_read_all_settings",
+        "member": "pg_monitor"
+      },
+      {
+        "role": "pg_read_all_stats",
+        "member": "pg_monitor"
+      },
+      {
+        "role": "pg_stat_scan_tables",
+        "member": "pg_monitor"
+      }
+    ],
+    "settings": [
+      {
+        "name": "autovacuum_worker_slots",
+        "setting": "16"
+      },
+      {
+        "name": "datestyle",
+        "setting": "iso, mdy"
+      },
+      {
+        "name": "default_text_search_config",
+        "setting": "pg_catalog.english"
+      },
+      {
+        "name": "dynamic_shared_memory_type",
+        "setting": "windows"
+      },
+      {
+        "name": "lc_messages",
+        "setting": "C"
+      },
+      {
+        "name": "lc_monetary",
+        "setting": "C"
+      },
+      {
+        "name": "lc_numeric",
+        "setting": "C"
+      },
+      {
+        "name": "lc_time",
+        "setting": "C"
+      },
+      {
+        "name": "listen_addresses",
+        "setting": "localhost"
+      },
+      {
+        "name": "log_connections",
+        "setting": "on"
+      },
+      {
+        "name": "log_disconnections",
+        "setting": "on"
+      },
+      {
+        "name": "log_error_verbosity",
+        "setting": "terse"
+      },
+      {
+        "name": "log_file_mode",
+        "setting": "0640"
+      },
+      {
+        "name": "log_line_prefix",
+        "setting": "%m [%p] %u@%d "
+      },
+      {
+        "name": "log_min_duration_sample",
+        "setting": "-1"
+      },
+      {
+        "name": "log_min_duration_statement",
+        "setting": "-1"
+      },
+      {
+        "name": "log_min_error_statement",
+        "setting": "panic"
+      },
+      {
+        "name": "log_parameter_max_length",
+        "setting": "0"
+      },
+      {
+        "name": "log_parameter_max_length_on_error",
+        "setting": "0"
+      },
+      {
+        "name": "log_statement",
+        "setting": "ddl"
+      },
+      {
+        "name": "log_timezone",
+        "setting": "Africa/Johannesburg"
+      },
+      {
+        "name": "max_connections",
+        "setting": "20"
+      },
+      {
+        "name": "max_wal_size",
+        "setting": "1GB"
+      },
+      {
+        "name": "min_wal_size",
+        "setting": "80MB"
+      },
+      {
+        "name": "password_encryption",
+        "setting": "scram-sha-256"
+      },
+      {
+        "name": "port",
+        "setting": "55433"
+      },
+      {
+        "name": "ppg.disposable_instance",
+        "setting": "on"
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "128MB"
+      },
+      {
+        "name": "timezone",
+        "setting": "Africa/Johannesburg"
+      },
+      {
+        "name": "unix_socket_directories",
+        "setting": ""
+      },
+      {
+        "name": "work_mem",
+        "setting": "4MB"
+      }
+    ],
+    "changeLogTriggers": [
+      {
+        "name": "ppg_ddl_drop",
+        "enabled": "O"
+      },
+      {
+        "name": "ppg_ddl_end",
+        "enabled": "O"
+      }
+    ],
+    "migrations": [
+      {
+        "name": "0001_migration_registry.sql",
+        "sha256": "671624f4e648dde6072a126efa4e94526a9c560520c79f143af050ec83713963"
+      },
+      {
+        "name": "0002_feature01_tables.sql",
+        "sha256": "3896d900612d6e588e7c68bf9d27005960f5afd25a01221607a5e41e90c801a7"
+      },
+      {
+        "name": "0003_access_foundation.sql",
+        "sha256": "01c6ba54ca3f27a9fc2751af2ddb148a5328fe8cfc1d31fb5c0f1539301d7032"
+      },
+      {
+        "name": "0004_application_functions.sql",
+        "sha256": "7a5ed0f2108164a1c8471205615a2df77e73beef7564062a501a9f9b05b30ef5"
+      },
+      {
+        "name": "0005_feature01_denials.sql",
+        "sha256": "adf8266d02bf0cf9da6662bdf2a0576447caa7dd2a82a06b95375ad941056e7b"
+      }
+    ],
+    "rows": {
+      "users": 0,
+      "organizations": 0,
+      "fcps": 0,
+      "auditEvents": 0
+    }
+  },
+  "ddlLog": 159,
+  "finalState": {
+    "verifiedStopped": true,
+    "looks": [
+      0,
+      0,
+      0
+    ],
+    "pidFile": false,
+    "logFree": true,
+    "controlFile": "shut down"
+  },
+  "ended": "2026-12-19T11:49:05.600Z",
+  "files": 1336,
+  "bytes": 69275086,
+  "folders": {
+    "data": {
+      "files": 1326,
+      "bytes": 67819166
+    },
+    "log-copies": {
+      "files": 6,
+      "bytes": 1183110
+    },
+    "log": {
+      "files": 2,
+      "bytes": 272602
+    },
+    "run.token": {
+      "files": 1,
+      "bytes": 32
+    },
+    "secrets": {
+      "files": 1,
+      "bytes": 176
+    }
+  }
+}

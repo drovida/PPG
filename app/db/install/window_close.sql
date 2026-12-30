@@ -1,4 +1,4 @@
--- B2: close the change window (ADR-001 §8.5.4 item 3). Run as the superuser in "postgres".
+-- B2: close the change window (ADR-001 §8.5.4 item 3). Run with psql, as the superuser in "postgres"; it ends in "ppg".
 -- Order as the ADR gives it: no login, end the remaining migrator sessions and confirm none is left,
 -- take the memberships away (M2), and remove the window's password, so the next window needs a new one.
 -- Safe to run again on a window that is already closed.
@@ -21,3 +21,14 @@ BEGIN
 END $do$;
 REVOKE ppg_owner, ppg_security, ppg_provisioner, ppg_audit_writer FROM ppg_migrator;
 ALTER ROLE ppg_migrator PASSWORD NULL;
+
+-- §8.5.3: the right to call create_user (migration 0006) goes too. Only if it is there, so that a window without it
+-- leaves no line in the change log.
+\connect ppg
+DO $do$
+BEGIN
+  IF EXISTS (SELECT FROM pg_proc p, aclexplode(p.proacl) a
+             WHERE p.oid = to_regprocedure('ppg_admin.create_user(text,text,text,boolean)') AND a.grantee = 'ppg_migrator'::regrole) THEN
+    REVOKE EXECUTE ON FUNCTION ppg_admin.create_user(text, text, text, boolean) FROM ppg_migrator;
+  END IF;
+END $do$;

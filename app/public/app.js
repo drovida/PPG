@@ -104,6 +104,8 @@ function offerFormats(countryId, formatId) {
 
 const countryName = (org) => approved.countries.find((c) => c.code === org.country)?.name ?? org.country ?? 'country not set';
 const formatOf = (org) => approved.formats.find((f) => f.id === org.codeFormat);
+// On PostgreSQL the server does not say when an FCP was created (D-098).
+const createdText = (unit) => (unit.createdAt ? new Date(unit.createdAt).toLocaleString() : '—');
 
 async function showOrganizations() {
   const data = await load('/api/organizations');
@@ -168,7 +170,7 @@ async function showUnits(org) {
     const open = document.createElement('button');
     open.type = 'button';
     open.textContent = unit.name;
-    for (const value of [open, unit.code ?? '—', new Date(unit.createdAt).toLocaleString()]) {
+    for (const value of [open, unit.code ?? '—', createdText(unit)]) {
       const td = document.createElement('td');
       if (value === open) td.append(open);
       else td.textContent = value;
@@ -199,7 +201,7 @@ async function showUnit(org, unitId) {
   $('unit-title').textContent = unit.name;
   $('unit-organization').textContent = org.name;
   $('unit-code').textContent = unit.code ?? '—';
-  $('unit-created').textContent = new Date(unit.createdAt).toLocaleString();
+  $('unit-created').textContent = createdText(unit);
   // Only for convenience: the server decides who may correct a name.
   $('unit-name-form').hidden = org.myRole !== 'org_admin';
   $('unit-name-form').reset();
@@ -234,10 +236,13 @@ $('logout').addEventListener('click', async () => {
       message = 'Your session had already ended. You are signed out.';
     } else {
       isError = true;
+      const thisDevice = 'You are signed out on this device, but the server did not confirm it.';
       message =
         e.code === 'logout_audit_failed'
           ? e.message
-          : 'You are signed out on this device, but the server did not confirm it. Your session may stay open on the server until it expires.';
+          : e.message.startsWith('Your session may still be open')
+            ? `${thisDevice} ${e.message} Error code: ${e.code}.`
+            : `${thisDevice} Your session may stay open on the server until it expires.`;
     }
   }
   signOutLocally();

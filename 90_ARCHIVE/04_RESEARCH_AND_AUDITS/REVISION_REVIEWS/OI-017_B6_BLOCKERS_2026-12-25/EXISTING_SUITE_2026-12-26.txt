@@ -1,0 +1,5 @@
+Totals only: one existing test uses a real centre's code, so the full output isn't kept.
+
+26 Dec 2026, node scripts/check.ts
+tests 399, suites 44, pass 399, fail 0, cancelled 0, skipped 0, todo 0
+TypeScript types were NOT checked.

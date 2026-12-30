@@ -37,8 +37,8 @@ Session tokens and their hashes are never written to the audit trail. If an audi
 ## Toolchain (provisional)
 
 - Node.js **v26.13.1** (LTS), portable zip in `%USERPROFILE%\.tools\node-v26.13.1-win-x64`. Not on the system PATH; to remove it, delete that folder.
-- **No npm packages.** The app uses only Node built-ins: `node:http`, `node:sqlite`, `node:test` and built-in TypeScript type stripping.
-- This is a provisional development choice. It is **not** the final stack decision (OI-017 remains open).
+- **On SQLite the app uses no npm package**, only Node built-ins: `node:http`, `node:sqlite`, `node:test` and built-in TypeScript type stripping. One package is installed for PostgreSQL: `pg` 8.23.1, its exact version pinned (A-4). In the running app only `src/pg.ts` uses it, and it is loaded only on PostgreSQL. `src/postgres.ts` is the only file that uses `src/pg.ts`. The first lines of `src/pg.ts` still say that nothing uses it; that file may not be changed (Product Owner, 30 Dec 2026).
+- Node and SQLite are a provisional development choice. PostgreSQL 18 is the approved database (`03_ARCHITECTURE_DECISIONS/ADR-001_DATABASE_AND_TENANT_ISOLATION.md`). **You still run this app on SQLite.** Organizations and FCPs also work on PostgreSQL, but only in disposable test installations (milestone M1). `OI-017` remains open.
 
 ## Run it (PowerShell)
 
@@ -75,6 +75,24 @@ node --run check
 
 It parses every `.ts` file in `src/`, `scripts/` and `test/` (Node's strip-only TypeScript parser, then V8), syntax-checks `public/app.js`, imports every `src/` module except `server.ts`, then runs all tests. It does **not** type-check: a wrong type such as `const n: number = 'x'` still passes.
 
+### The same tests on PostgreSQL (disposable installations only)
+
+```powershell
+node scripts/pg-groups.ts                    # every group of tests, one after another
+node scripts/pg-groups.ts --only G108,G107   # only these, in this order; never counts as a pass of the whole table
+node scripts/pg-groups-test.ts               # does the runner itself keep its promises? (T23.1 to T23.3)
+```
+
+- The runner builds a **new** PostgreSQL installation for every run (port 55433, its own folder under `C:\Users\<you>\PPG_TierC`). It never touches the development installation (port 55432). It needs the PostgreSQL programs in `PPG_Dev\pgsql`.
+- Each group of tests gets **its own fresh database, used once** (D-091), with declared starting records. The table `PLAN` in `scripts/pg-groups.ts` holds every test file, its groups, and every test that can't run on PostgreSQL, with the reason.
+- **Exit code:** 0 = everything passed; 3 = nothing failed but not everything ran, so **not passed**; 1 = something failed. One test has no equivalent on PostgreSQL ("the server refuses to start when the failure record is the database itself"), so the best possible result is 3.
+- `test/postgres/` holds the tests for PostgreSQL only. `node --run check` doesn't run them.
+- Evidence of each run is in `evidence` and `runs` in the folder of that installation. The runner never deletes a folder; remove old ones yourself when you no longer need them.
+- **Settings:** `PPG_PG_DATABASE`, `PPG_PG_PORT`, `PPG_PG_PASSWORD` and `PPG_PG_LOGIN_PASSWORD` start PPG on PostgreSQL instead of `PPG_DB_PATH`. The runner gives them to the tests. PPG refuses every database that isn't a test database in a disposable installation.
+- **Two accounts:** `ppg_app` does the work of signed-in people. `ppg_login` can only call the six functions for signing in and for ending sessions (PO-R4-08), and reads no table. `node scripts/pg-dev.ts app-passwords --throwaway <folder>` makes a new password for each, in two separate files.
+- **Migration `0006` (signing in, signing out, accounts) is for disposable installations only** (Product Owner, 30 Dec 2026). Its line in `db/migrations/approved.sha256` ends with `disposable-only`, and `scripts/approved-list.ts` lets such a line count nowhere else. The development installation refuses it until the Product Owner approves its exact SHA-256 for that use (PO-R4-07). `scripts/pg-signin-test.ts` tests that it is saved completely or not at all.
+- **The development installation** (port 55432) doesn't have `ppg_login` yet, so `status` and `verify` would now report that there. It gets the account in milestone M4.
+
 ## API
 
 | Method | Path | Who |
@@ -93,10 +111,17 @@ It parses every `.ts` file in `src/`, `scripts/` and `test/` (Node's strip-only 
 
 Requests send `Authorization: Bearer <token>`. Sessions last 8 hours.
 
+**On PostgreSQL** the answers are the same, with these exceptions:
+
+- An FCP has no `createdAt` (D-098; the page shows "—").
+- **A failed sign-out that couldn't be undone.** PostgreSQL undoes it by itself, so PPG can still end the session. The answer is then `logout_audit_failed`: the session ended, but its security record couldn't be saved.
+- **A session that couldn't be ended.** The answer stays `internal_error`. Its message says that the session *may* still be open, and whether the failed sign-out was recorded. The failure file gets two lines with one `incident` number: about to try, and not ended.
+- **A sign-out whose person can't be found out,** because the database never answers, leaves a line without a person; further ones are counted (PO-R4-02, PO-R4-03).
+
 ## Known limitations (deliberate for this first slice)
 
-- **Database-level tenant isolation is not met.** `SECURITY_GOVERNANCE.md` §5 (and `BR-ROLE-01`) require isolation to be enforced in the database as well as the application. SQLite cannot do this; isolation here depends on application code. This **blocks pilot deployment with real data** (D-051) and needs a database that enforces it (`OI-017`).
-- **Tenant boundary = organization** (D-049). FCPs are units inside an organization. The database must also separate the FCPs of one organization (D-062), and an organization admin must not see FCP procurement data by default (D-063). Neither is built: Feature 01 holds no procurement data, only each FCP's name and code, which every member of the organization can see.
+- **Database-level tenant isolation is not met.** `SECURITY_GOVERNANCE.md` §5 (and `BR-ROLE-01`) require isolation to be enforced in the database as well as the application. SQLite cannot do this; isolation there depends on application code. On PostgreSQL the database enforces it too (tested through the app in disposable installations only). This **blocks pilot deployment with real data** (D-051) and needs a database that enforces it (`OI-017`).
+- **Tenant boundary = organization** (D-049). FCPs are units inside an organization. The database must also separate the FCPs of one organization (D-062), and an organization admin must not see FCP procurement data by default (D-063). The separation is built in the PostgreSQL migrations (`db/migrations/`). The app has no page or record for it yet. Feature 01 holds no procurement data, only each FCP's name and code, which every member of the organization can see.
 - Failed sign-ins can be repeated without limit, and each one writes an audit row (no rate limiting yet, `OI-021`).
 - **Failed logout audit (D-054), for synthetic data only.** If the audit event of a logout cannot be saved, the session still ends, the user is told, and one line is added to the file named in `PPG_FAILURE_RECORD`: the time, the user ID, a cause from a fixed list and the fingerprint of the line before. **Limits:** nobody is alerted automatically. At each start PPG shows the number of records, the last fingerprint and any problem; compare that fingerprint with a note kept elsewhere, because the file alone cannot show that its last line was changed or its end was cut off. Whoever controls the Windows account can change the database and this file. If both cannot be written, only a warning on the server console remains. While the database is busy nothing is changed, and the user is asked to try again. Only one running PPG may use the file. Who investigates, who may read the file, how long it is kept and who is alerted are not decided, so D-054 is not complete.
 - `401` (missing or expired session), `400`/`422` validation errors and `405` are not audited.
@@ -106,8 +131,8 @@ Requests send `Authorization: Bearer <token>`. Sessions last 8 hours.
 - No MFA, password policy, login rate limiting or account lockout (`OI-021` open).
 - The country catalogue is updated by hand. Its count (249) was confirmed on ISO's website on 14 Dec 2026; the code-by-code comparison with ISO's own list is still outstanding (`DECISION_LOG.md` §2.16).
 - The database checks the country of an organization but not its code format: a format written directly by another program is not refused. PPG then adds no FCPs to that organization.
-- TypeScript types are stripped but **not type-checked** (no compiler installed). Lint, type checking and CI are still missing (Blueprint Gate 6).
-- SQLite is for local development only. It is **not approved for pilot or production deployment**. The pilot and production database and hosting are not decided (`OI-017`).
+- TypeScript types are stripped but **not type-checked** by any of the commands above. By hand: `& "$HOME\.tools\ppg-typecheck\node_modules\@typescript\typescript-win32-x64\lib\tsc.exe" -p "$HOME\.tools\ppg-typecheck\tsconfig.json"` (a compiler outside this repository, allowed by the Product Owner on 30 Dec 2026). Known: 7 errors in the D-056 prototypes in `scripts/`. The setting `queryMode` of `pg`, which its type definitions don't list, is described beside the compiler in `pg-query-mode.d.ts`. Lint, type checking and CI are still missing (Blueprint Gate 6).
+- SQLite is for local development only. It is **not approved for pilot or production deployment**. The approved database is PostgreSQL 18 (ADR-001); hosting is not decided (`OI-124`).
 - No offline support yet. The established offline requirement still has to be designed (scope is open).
 
 ## Review findings addressed (independent review pending)
