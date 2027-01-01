@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { DUMMY_PASSWORD_HASH, verifyPasswordAsync } from './auth.ts';
-import { causeGroup, HttpError, postgresCode, SaveUnclear, unauthenticated } from './errors.ts';
+import { causeGroup, HttpError, postgresCode, SaveUnclear, ServiceStopped, unauthenticated } from './errors.ts';
 import { recordLogout, unidentifiedLogouts } from './failure-record.ts';
 import type { Postgres, Query } from './postgres.ts';
 import type { User } from './store.ts';
@@ -25,6 +25,10 @@ async function attempt<T>(work: Promise<T>): Promise<Step<T>> {
     return { state: error instanceof SaveUnclear ? 'unclear' : 'failed', error };
   }
 }
+
+const halted = (step: Step<unknown>) => 'error' in step && step.error instanceof ServiceStopped;
+/** While PPG is stopped, no sign-out reaches the database, and the user is told so (PO-R4-04). */
+export const notSignedOut = () => new ServiceStopped('You were not signed out on the server, because PPG has stopped. Your session stays open there until it expires.');
 
 /** `app` connects as ppg_app, `login` as ppg_login: only the second may look up a password hash and open a session. */
 export function postgresAccounts(app: Postgres, login: Postgres, failureRecord: string) {
@@ -84,7 +88,7 @@ export function postgresAccounts(app: Postgres, login: Postgres, failureRecord: 
       if (first.state === 'none') throw unauthenticated();
       if (!asked.user) {
         unidentified.add(causeGroup(first.error));
-        throw first.error;
+        throw halted(first) ? notSignedOut() : first.error;
       }
 
       const incident = randomUUID();
@@ -94,6 +98,7 @@ export function postgresAccounts(app: Postgres, login: Postgres, failureRecord: 
       let failureRow = 'none';
       let failureRowCause: string | null = null;
       let why = ''; // why the last step failed: for the server's log only
+      let stopped = false; // PPG stopped before the last step
       const second = await attempt(app.transaction({ token }, (query) => query('SELECT ppg_api.revoke_session() AS id')));
       if (second.state === 'saved') {
         // It still found the session, so the first step was not saved.
@@ -103,9 +108,9 @@ export function postgresAccounts(app: Postgres, login: Postgres, failureRecord: 
       } else {
         failureRowCause = causeGroup(second.error);
         if (second.state === 'unclear') [auditEvent, failureRow] = ['missing', 'unknown']; // it found the session before it asked to save
-        // The next step leaves nothing in the database, so the file says first that PPG is about to try.
-        recordLogout(failureRecord, { event: 'logout_end_attempt', incident, userId, session: 'unknown' });
-        const third = await attempt(login.transaction({ token }, async (query) => {
+        // The next step leaves nothing in the database, so the file says first that PPG is about to try. A stopped PPG doesn't try.
+        if (!halted(second)) recordLogout(failureRecord, { event: 'logout_end_attempt', incident, userId, session: 'unknown' });
+        const third: Step<void> = halted(second) ? { state: 'failed', error: second.error } : await attempt(login.transaction({ token }, async (query) => {
           if (!(await query('SELECT ppg_api.end_session() AS found'))[0].found) throw unauthenticated();
         }));
         if (third.state === 'saved' || third.state === 'unclear') [auditEvent, failureRow] = ['missing', 'none']; // it still found the session
@@ -113,6 +118,7 @@ export function postgresAccounts(app: Postgres, login: Postgres, failureRecord: 
         else {
           session = [first, second, third].some((step) => step.state === 'unclear') ? 'unknown' : 'not_ended';
           why = ` (${postgresCode(third.error) ?? causeGroup(third.error)})`;
+          stopped = halted(third);
         }
       }
 
@@ -124,12 +130,18 @@ export function postgresAccounts(app: Postgres, login: Postgres, failureRecord: 
         : auditEvent === 'missing' ? 'a logout is missing from the audit trail' : 'it is not known whether a logout is in the audit trail';
       console.error(`SECURITY: ${what}. Separate record saved: ${recorded ? 'yes' : 'NO'}.`);
       if (!ended) {
-        throw new HttpError(500, 'internal_error',
-          `Your session may still be open on the server until it expires. The failed sign-out was ${recorded ? 'recorded' : 'NOT recorded, so please tell your administrator'}.`);
+        const told = `Your session may still be open on the server until it expires. The failed sign-out was ${recorded ? 'recorded' : 'NOT recorded, so please tell your administrator'}.`;
+        throw stopped ? new ServiceStopped(`PPG has stopped. ${told}`) : new HttpError(500, 'internal_error', told);
       }
       throw new HttpError(500, 'logout_audit_failed', auditEvent === 'missing'
         ? 'You are signed out, but the security record of this sign-out could not be saved. Please tell your administrator.'
         : 'You are signed out, but PPG could not confirm that the security record of this sign-out was saved. Please tell your administrator.');
+    },
+
+    /** A sign-out that came while PPG was stopped: it is counted, and nobody is named (PO-R4-03, PO-R4-04). */
+    refuseSignOut(): ServiceStopped {
+      unidentified.add('service_stopped');
+      return notSignedOut();
     },
 
     /** An orderly end: the counted logouts are written first. */

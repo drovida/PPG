@@ -3,9 +3,9 @@
 //
 //   node scripts/pg-watch.ts baseline --throwaway <folder> --reason <text>   write a proposed baseline; it approves nothing
 //   node scripts/pg-watch.ts check    --throwaway <folder>                   look once; exits 1 if anything is found
-//   node scripts/pg-watch.ts watch    --throwaway <folder> [--every <seconds>] [--closed-door] [--guarded]
+//   node scripts/pg-watch.ts watch    --throwaway <folder> [--every <seconds>] [--inside <test database>] [--closed-door] [--guarded]
 //
-// It runs only on a throwaway instance. PPG doesn't use it: B6 isn't started. Its account (db/install/watch_role.sql) can
+// It runs only on a throwaway instance. PPG asks it there (src/stop.ts, M3 part 1); B6 is BLOCKED. Its account (db/install/watch_role.sql) can
 // read settings and catalogs, no table of ppg. A finding stays until the Product Owner approves a new baseline (D-056).
 //
 // It uses neither PostgreSQL's change counters nor the reload time (mitigation 2), and it never looks for commands in the
@@ -25,31 +25,40 @@
 // comparison is too old, although it still looks. The guard lets a save through only while PPG serves, too: its own record says so
 // and its own line to the watcher is open. A save that PostgreSQL can't be kept from finishing is listed by its number.
 //
+// --inside: the one registered test database that PPG itself uses instead of ppg (M3 part 1). The watcher then looks into it as into ppg,
+// and the quick looks and the two locks are there. It belongs to the baseline, like ppg.
 // --closed-door (Decision 6, PROPOSED): it is never clear while the connection rules would let a superuser in.
 // --guarded (Decision 9, PROPOSED): it is never clear while one of PPG's accounts could save something without the guard.
 // The two switches exist only because those decisions are open; the older tests need an open door and a table without the guard.
 //
+// PostgreSQL lets its account change its own password and its own default settings, and nobody can forbid that. So it knows its own
+// connections by number: any other one of ppg_watch is a finding. And its answer names them, because PPG looks at this account
+// itself, too (src/stop.ts).
+//
 // What it can't do: whoever controls this Windows account controls the watcher too. It doesn't see refused connections, data that is
 // only read, or a connection, account, right or object that comes and goes between two quick looks.
 import { execFile, spawn } from 'node:child_process';
-import { createHash, generateKeyPairSync, type KeyObject, sign as signBytes, verify as verifyBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, type KeyObject, sign as signBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { createServer, type Socket } from 'node:net';
+import { connect, createServer, type Socket } from 'node:net';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import { clearanceProblem, MAX_LOOK_MS, pipeOf, readSigned, recordProblem } from '../src/stop.ts';
 import * as L from './pg-lifecycle.ts';
+
+export { clearanceProblem, MAX_LOOK_MS, pipeOf, readSigned, recordProblem }; // PPG reads the same way
 
 /** What was seen: key -> [content, version]. The version changes when a row or file is written, even with equal content. */
 export type Lines = Map<string, [string, string]>;
 export type Session = { account: string | null; db: string | null; address: string | null; kind: string; superuser?: boolean | null;
-  starting?: boolean; badge?: string | null; pid?: number; started?: Date };
+  starting?: boolean; badge?: string | null; pid?: number; started?: Date; own?: boolean };
 export type Window = { id: string; badge: string };
-/** approver: the Product Owner's public key; without one, no window is ever valid. program: PostgreSQL's own program folder. service: PPG's own record. */
-export type Options = { port: number; password: string; data: string; log: string; register: string; folder: string; service?: string; app?: string; program?: string; approver?: string; closedDoor?: boolean; guarded?: boolean };
+/** approver: the Product Owner's public key; without one, no window is ever valid. program: PostgreSQL's own program folder. service: PPG's own record. inside: the test database PPG uses. */
+export type Options = { port: number; password: string; data: string; log: string; register: string; folder: string; service?: string; app?: string; program?: string; approver?: string; inside?: string; closedDoor?: boolean; guarded?: boolean };
 type Rec = { runId: string; database: string; oid: number | null; version?: string; createdAt: string; dropping?: string };
 
 const INSIDE = ['postgres', 'template1', 'ppg'];
@@ -59,8 +68,6 @@ const ENDING = `SELECT (n - mod(n - min(x.transactionid::text::bigint), 42949672
   FROM pg_locks l JOIN pg_locks x ON x.pid = l.pid AND x.locktype = 'transactionid' AND x.mode = 'ExclusiveLock' AND x.granted, (SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS n) s
   WHERE l.locktype = 'advisory' AND l.objsubid = 2 AND (l.classid, l.objid) = (${LOOKING}) AND l.mode = 'ShareLock' AND l.granted GROUP BY l.pid, n`;
 const sha256 = (x: string | Buffer) => createHash('sha256').update(x).digest('hex');
-/** Where the watcher of this folder answers. Anybody on this PC may ask; the answer holds no secret. */
-export const pipeOf = (folder: string) => `\\\\.\\pipe\\ppg-watch-${sha256(resolve(folder).toLowerCase()).slice(0, 32)}`;
 
 // ---------------------------------------------------------------- the 24 hidden settings (SD7.15) and their proposed values
 const path = (p: string) => resolve(p).replaceAll('\\', '/').toLowerCase();
@@ -86,7 +93,7 @@ export function hiddenProblems(now: Lines, data: string) {
 
 // ---------------------------------------------------------------- what is read: the whole server
 /** Their values can hold a password, so only a fingerprint of them is kept. */
-const SECRET = ['primary_conninfo', 'ssl_passphrase_command', 'archive_command', 'restore_command', 'archive_cleanup_command', 'recovery_end_command'];
+export const SECRET = ['primary_conninfo', 'ssl_passphrase_command', 'archive_command', 'restore_command', 'archive_cleanup_command', 'recovery_end_command'];
 const WHO = "CASE s.setrole WHEN 0 THEN 'every account' ELSE s.setrole::regrole::text END";
 const ACL = (col: string) => `coalesce((SELECT string_agg(a::text, ' ' ORDER BY a::text) FROM unnest(${col}) a), 'default')`;
 const SHARED = [
@@ -103,6 +110,10 @@ const SHARED = [
    FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase`,
   `SELECT 'tablespace|' || t.spcname, format('owner %s, access %s, options %s, location %s', t.spcowner::regrole, ${ACL('t.spcacl')}, t.spcoptions,
      pg_tablespace_location(t.oid)), t.xmin::text FROM pg_tablespace t`,
+  // Everything in any database that was given to ppg_watch or belongs to it. It can change its own defaults for new objects,
+  // and no right can forbid that. PPG reads the same (src/stop.ts).
+  "SELECT 'rights|ppg_watch', string_agg(concat_ws(':', d.dbid, d.classid, d.objid, d.objsubid, d.deptype), ' ' ORDER BY d.dbid, d.classid, d.objid, d.objsubid, d.deptype), "
+    + "string_agg(d.xmin::text, ' ' ORDER BY d.dbid, d.classid, d.objid, d.objsubid, d.deptype) FROM pg_shdepend d WHERE d.refclassid = 'pg_authid'::regclass AND d.refobjid = 'ppg_watch'::regrole",
   `SELECT 'right on a setting|' || p.parname, ${ACL('p.paracl')}, p.xmin::text FROM pg_parameter_acl p`,
   "SELECT 'replication slot|' || slot_name, format('%s %s %s', slot_type, database, plugin), '' FROM pg_replication_slots",
   "SELECT format('subscription|%s|%s', subdbid, subname), format('owner %s, enabled %s', subowner::regrole, subenabled), '' FROM pg_subscription",
@@ -169,16 +180,17 @@ export async function readDatabase(c: pg.Client, db: string, shared: boolean): P
 /** For every catalog one number made of all its rows' keys and versions. Writing, adding or removing a row changes it. */
 export type Prints = Map<string, string>;
 const print = (...cols: string[]) => `coalesce(sum(hash_record_extended(ROW(t.xmin, ${cols.map((x) => `t.${pg.escapeIdentifier(x)}`).join()}), 0)), 0)::text`;
-const KNOWN_DB = "t.setdatabase = 0 OR t.setdatabase IN (SELECT oid FROM pg_database WHERE datname IN ('ppg', 'postgres', 'template0', 'template1'))";
-const SERVER = [`'accounts', ${print('rolname')} FROM pg_authid t`, `'memberships', ${print('oid')} FROM pg_auth_members t`, `'tablespaces', ${print('oid')} FROM pg_tablespace t`,
-  `'settings of accounts', ${print('setdatabase', 'setrole')} FROM pg_db_role_setting t WHERE ${KNOWN_DB}`, `'rights on settings', ${print('oid')} FROM pg_parameter_acl t`,
+const knownDb = (inside = 'ppg') => `t.setdatabase = 0 OR t.setdatabase IN (SELECT oid FROM pg_database WHERE datname IN ('ppg', 'postgres', 'template0', 'template1', '${inside}'))`;
+const server = (known: string) => [`'accounts', ${print('rolname')} FROM pg_authid t`, `'memberships', ${print('oid')} FROM pg_auth_members t`, `'tablespaces', ${print('oid')} FROM pg_tablespace t`,
+  `'settings of accounts', ${print('setdatabase', 'setrole')} FROM pg_db_role_setting t WHERE ${known}`, `'rights on settings', ${print('oid')} FROM pg_parameter_acl t`,
+  `'rights of ppg_watch', ${print('dbid', 'classid', 'objid', 'objsubid', 'deptype')} FROM pg_shdepend t WHERE t.refclassid = 'pg_authid'::regclass AND t.refobjid = 'ppg_watch'::regrole`,
   // The names of these two begin alike: registered test databases come and go.
-  `'databases', ${print('oid')} FROM pg_database t`, `'databases, settings', ${print('setdatabase', 'setrole')} FROM pg_db_role_setting t WHERE NOT (${KNOWN_DB})`];
+  `'databases', ${print('oid')} FROM pg_database t`, `'databases, settings', ${print('setdatabase', 'setrole')} FROM pg_db_role_setting t WHERE NOT (${known})`];
 const printTexts = new Map<string, string>(); // one long question for each database, made once
-async function readPrints(c: pg.Client, db: string): Promise<Prints> {
+async function readPrints(c: pg.Client, db: string, test?: string): Promise<Prints> {
   if (!printTexts.has(db)) {
     const inside = (await catalogs(c)).filter((t) => t.readable && t.key).map((t) => `'${t.name} in ${db}', ${print(...t.key!)} FROM pg_catalog.${pg.escapeIdentifier(t.name)} t`);
-    printTexts.set(db, [...(db === 'postgres' ? SERVER : []), ...inside].map((x) => `SELECT ${x}`).join(' UNION ALL '));
+    printTexts.set(db, [...(db === 'postgres' ? server(knownDb(test)) : []), ...inside].map((x) => `SELECT ${x}`).join(' UNION ALL '));
   }
   return new Map((await c.query({ name: 'prints', text: printTexts.get(db)!, rowMode: 'array' })).rows as [string, string][]); // named: PostgreSQL plans it once for each connection
 }
@@ -218,13 +230,6 @@ export function sign(body: object, privateKey: string | KeyObject, passphrase = 
   const text = JSON.stringify(body);
   return JSON.stringify({ text, signature: signBytes(null, Buffer.from(text), { key: privateKey as string, passphrase }).toString('base64') });
 }
-/** null: not signed by the approver, or changed since. */
-export function readSigned(file: string | null, approver: string | KeyObject = ''): Record<string, string> | null {
-  try {
-    const { text, signature } = JSON.parse(file ?? '');
-    return verifyBytes(null, Buffer.from(text), approver, Buffer.from(signature, 'base64')) ? JSON.parse(text) : null;
-  } catch { return null; }
-}
 /** The maintenance window that is open now: signed, begun and not over. badge is the SHA-256 of the application name its connections carry. */
 export function openWindow(file: string | null, approver: string | undefined, now: number): Window | null {
   const w = readSigned(file, approver);
@@ -238,20 +243,20 @@ const BACKGROUND = new Set(['autovacuum launcher', 'autovacuum worker', 'logical
  * null: as authorized (proposed list). "maintenance|...": a superuser or ppg_migrator with the badge of the open window.
  * "session|...": anything else, a superuser above all. Both stop PPG. What can't be determined counts as a superuser.
  */
-export function sessionProblem(s: Session, isTestDb: (db: string) => boolean, window: Window | null): string | null {
+export function sessionProblem(s: Session, isTestDb: (db: string) => boolean, window: Window | null, inside = INSIDE): string | null {
   if (BACKGROUND.has(s.kind)) return null;
   const who = `${s.account} in ${s.db} from ${s.address ?? 'no address'} (${s.kind})`;
   const which = `process ${s.pid}, since ${s.started?.toISOString()}`;
   if (s.kind === 'client backend' && ['127.0.0.1', '::1'].includes(s.address ?? '')) {
     const db = s.db ?? '';
-    const allowed = new Map([['ppg_app', db === 'ppg' || isTestDb(db)], ['ppg_backup', db === 'ppg'], ['ppg_watch', INSIDE.includes(db)]]);
+    const allowed = new Map([...['ppg_app', 'ppg_login'].map((a) => [a, db === 'ppg' || isTestDb(db)] as const), ['ppg_backup', db === 'ppg'], ['ppg_watch', s.own === true && inside.includes(db)]]);
     if (s.superuser === false && allowed.get(s.account ?? '')) return null;
     if (window && s.badge === window.badge && (s.superuser === true || s.account === 'ppg_migrator')) return `maintenance|${who}, window ${window.id}, ${which}`;
   }
   return `session|${who}${s.superuser === false ? '' : `: ${s.superuser ? 'a superuser connection' : "it can't be determined whether this is a superuser"}; ${which}`}`;
 }
 /** Accounts that no rule of PPG makes a superuser. The baseline and every look at the connections watch that this stays so. */
-const KNOWN = new Set(['ppg_app', 'ppg_migrator', 'ppg_backup', 'ppg_watch']);
+const KNOWN = new Set(['ppg_app', 'ppg_login', 'ppg_migrator', 'ppg_backup', 'ppg_watch']);
 /** null: pg_hba.conf lets in only the known accounts, by name. A line that isn't understood counts as an open door. */
 export function doorProblem(hba: string): string | null {
   for (const line of hba.split(/\r?\n/).map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)) {
@@ -261,11 +266,6 @@ export function doorProblem(hba: string): string | null {
   }
   return null;
 }
-/**
- * The complete comparison may have begun this long ago. A save may then rely on the last look for half a second, and has another
- * half second to finish (save_guard.sql). So none enters PostgreSQL's last step later than 15 seconds after that beginning.
- */
-export const MAX_LOOK_MS = 14_000;
 /** Nobody looked for a while: the watcher was held up, or the computer slept. */
 export const gapProblem = (ms: number) => (ms > 3000 ? `watch|nobody looked at the connections for ${Math.round(ms / 1000)} s` : null);
 export const clockProblem = (wallMs: number, runningMs: number) => (Math.abs(wallMs - runningMs) > 5000 ? "clock|the computer's clock was changed, or the computer slept" : null);
@@ -274,31 +274,6 @@ export function logProblem(before: { size: number; sha: string } | undefined, lo
   if (!before) return null;
   if (log.length < before.size) return `log|the server's log is shorter than before (${log.length} of ${before.size} bytes)`;
   return sha256(log.subarray(0, before.size)) === before.sha ? null : "log|an already recorded part of the server's log was changed";
-}
-
-/** The watcher's own record: every line holds the SHA-256 of the line before it. head: the last line's, if known. */
-export function recordProblem(text: string, head?: string): string | null {
-  let prev = '';
-  for (const [i, line] of text.split('\n').filter(Boolean).entries()) {
-    let r: { n?: number; prev?: string };
-    try { r = JSON.parse(line); } catch { return `record|line ${i + 1} can't be read`; }
-    if (r.n !== i + 1 || r.prev !== prev) return `record|line ${i + 1} doesn't follow from the line before it`;
-    prev = sha256(line);
-  }
-  return head !== undefined && head !== prev ? 'record|its end is missing or was replaced' : null;
-}
-
-/** For B6, if approved: PPG may serve only while this is null. No news, old news and bad news all mean stop. at: the beginning of the last complete comparison; glance: the last quick look. */
-export function clearanceProblem(status: string | null, now: number, maxLookMs: number, maxGlanceMs = 5000): string | null {
-  let s: { at?: string; glance?: string; clear?: boolean };
-  try { s = JSON.parse(status ?? ''); } catch { return 'the watcher has given no readable answer'; }
-  if (s?.clear !== true) return "the watcher has open findings, or something was written that it hasn't judged yet";
-  for (const [what, at, max] of [['look', s.at, maxLookMs], ['glance', s.glance, maxGlanceMs]] as const) {
-    const age = now - Date.parse(at ?? '');
-    // Two programs on one PC can read the clock a millisecond apart, so an answer given this moment can seem to come from the future.
-    if (!(age >= -50 && age <= max)) return `the watcher's last ${what} isn't current (${age} ms)`;
-  }
-  return null;
 }
 
 // ---------------------------------------------------------------- the register of test databases (the harness's run records)
@@ -332,7 +307,7 @@ export function testDatabases(now: Lines, base: Lines, open: Rec[], at: number) 
     const r = byName.get(name);
     const oid = Number(version.split(':')[0]);
     if (busy(r) && (r!.oid === null || r!.oid === oid)) { pending++; continue; }
-    const want = 'owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres, '
+    const want = 'owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_login=c/postgres ppg_migrator=c/postgres, '
       + 'template f, connections t, limit -1, tablespace pg_default, login trigger f';
     const problem = !r ? 'not an expected database'
       : L.nameProblem(name) ?? (r.oid === null ? 'its creation was never finished' : null)
@@ -345,6 +320,7 @@ export function testDatabases(now: Lines, base: Lines, open: Rec[], at: number) 
     else names.add(name);
   }
   for (const r of open) {
+    if (base.has(`database|${r.database}`)) continue; // the one PPG uses: compared with the baseline, like ppg
     if (names.has(r.database) || found.some((f) => f.text.startsWith(`database|${r.database}:`))) continue;
     if (busy(r)) { pending ||= 1; continue; }
     found.push({ text: `database|${r.database}: registered, but it isn't on the server`, oid: null });
@@ -383,13 +359,14 @@ async function windowsLines(o: Options): Promise<Lines> {
   }));
   return lines;
 }
-function fileLines(o: Options): Lines {
+/** One file after the other, with a pause in between: PPG's questions are answered in between, and PPG stops after a second without an answer. */
+async function fileLines(o: Options): Promise<Lines> {
   const lines = configLines(o);
   for (const d of o.app ? ['src', 'public', 'node_modules', 'package.json', 'package-lock.json'] : []) {
     const p = join(o.app!, d);
     if (!existsSync(p)) continue;
     const files = statSync(p).isDirectory() ? readdirSync(p, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)) : [p];
-    for (const f of files) lines.set(`app file|${relative(o.app!, f).replaceAll('\\', '/')}`, [sha256(readFileSync(f)), '']);
+    for (const f of files) lines.set(`app file|${relative(o.app!, f).replaceAll('\\', '/')}`, [sha256(await readFile(f)), '']);
   }
   return lines;
 }
@@ -449,10 +426,16 @@ export function listenTo(dirs: string[], changed: (dir: string, name: string) =>
 }
 
 export function startWatcher(o: Options) {
+  if (o.inside !== undefined && L.nameProblem(o.inside)) throw new L.Refused(L.nameProblem(o.inside)!); // its name goes into SQL
+  const inside = [...INSIDE, ...(o.inside ? [o.inside] : [])];
+  const main = o.inside ?? 'ppg'; // PPG's own database: the quick looks and the two locks are there
   const at = (f: string) => join(o.folder, f);
   const text = (f: string) => (existsSync(at(f)) ? readFileSync(at(f), 'utf8') : null);
   mkdirSync(o.folder, { recursive: true });
   const clients = new Map<string, pg.Client>();
+  const opening = new Set<Promise<void>>(); // its connections that are just being opened
+  const mine = new Set<string>(); // every connection it ever had, by number and beginning: Windows soon gives a number again
+  const numbers = new WeakMap<pg.Client, number>();
   const made = new Set<string>(); // database folders that appeared or vanished, by OID
   const latched = new Set<string>();
   const maintenance = new Set<string>(); // superusers with the badge of an open window: expected, and still a reason to stop
@@ -487,6 +470,13 @@ export function startWatcher(o: Options) {
   const eye = listenTo(['base', 'pg_tblspc'].map((d) => join(o.data, d)), (dir, name) => {
     if (name !== 'pgsql_tmp') made.add(dir.endsWith('base') ? name : `pg_tblspc/${name}`);
   });
+  async function open(c: pg.Client) {
+    await c.connect();
+    await c.query('SET search_path = pg_catalog, pg_temp');
+    const { pid, started } = (await c.query('SELECT pid, backend_start AS started FROM pg_stat_activity WHERE pid = pg_backend_pid()')).rows[0];
+    mine.add(`${pid} ${+started}`);
+    numbers.set(c, pid);
+  }
   async function client(db: string, purpose = db) {
     let c = clients.get(purpose);
     if (!c) {
@@ -500,23 +490,31 @@ export function startWatcher(o: Options) {
         if (running && ['glance', 'saves'].includes(purpose)) latched.add('watch|the connection to the server was lost, so nobody looked for a moment');
         knockedAt = -Infinity;
       });
-      await c.connect();
-      await c.query('SET search_path = pg_catalog, pg_temp');
+      const opened = open(c);
+      opening.add(opened);
+      try { await opened; } catch (e) { await c.end().catch(() => {}); throw e; } finally { opening.delete(opened); }
       clients.set(purpose, c);
     }
     return c;
   }
-  async function look() {
-    const lines = fileLines(o);
+  let turn: Promise<unknown> = Promise.resolve();
+  /** One at a time: a proposed baseline and a complete comparison use the same connections. */
+  function look() {
+    const one = turn.then(lookOnce, lookOnce).catch(async (e) => { await hangUp(inside); throw e; });
+    turn = one;
+    return one;
+  }
+  async function lookOnce() {
+    const lines = await fileLines(o);
     for (const [k, v] of await windowsLines(o)) lines.set(k, v);
     const prints: Prints = new Map();
     const ways: string[] = [];
-    await Promise.all(INSIDE.map(async (db) => {
+    await Promise.all(inside.map(async (db) => {
       const c = await client(db);
       await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       for (const [k, v] of await readDatabase(c, db, db === 'postgres')) lines.set(k, v);
-      if (db !== 'template1') for (const [k, v] of await readPrints(c, db)) prints.set(k, v); // of the very same moment
-      if (db === 'ppg' && o.guarded) ways.push(...(await c.query('SELECT account, way FROM ppg_guard.ways_around')).rows.map((r) => `guard|${r.account} could save without the guard: ${r.way}`));
+      if (db !== 'template1') for (const [k, v] of await readPrints(c, db, o.inside)) prints.set(k, v); // of the very same moment
+      if (db === main && o.guarded) ways.push(...(await c.query('SELECT account, way FROM ppg_guard.ways_around')).rows.map((r) => `guard|${r.account} could save without the guard: ${r.way}`));
       await c.query('COMMIT');
     }));
     return { lines, prints, ways };
@@ -542,7 +540,7 @@ export function startWatcher(o: Options) {
     }
     const findings = seen();
     const clear = findings.length === 0 && maintenance.size === 0 && moved.size === 0 && judged.size > 0 && window === null && lookedAt !== '';
-    state = { at: lookedAt, glance: glancedAt, watcher: id, baseline: current, clear, findings: findings.length, maintenance: maintenance.size, unjudged: moved.size, head, log };
+    state = { at: lookedAt, glance: glancedAt, watcher: id, baseline: current, clear, findings: findings.length, maintenance: maintenance.size, unjudged: moved.size, head, log, connections: [...clients.values()].map((c) => numbers.get(c)) };
     writeFileSync(at('status.json.new'), JSON.stringify(state));
     // Never half-written: PPG would take that for a stop. If it can't be replaced, the old answer grows too old, and PPG stops.
     for (let i = 0; i < 5; i++) try { renameSync(at('status.json.new'), at('status.json')); break; } catch { /* in use: once more */ }
@@ -574,18 +572,19 @@ export function startWatcher(o: Options) {
     if (running) try {
       // Waits for the saves that are ending; the guard gives each of them half a second. New ones wait until the look is over.
       // The look counts from here, before anything is read.
-      const r = await (await client('ppg', 'saves')).query(`SELECT pg_advisory_lock(${LOOKING}); SELECT ((extract(epoch FROM clock_timestamp()) * 1000)::bigint % 2147483647)::int AS ms`);
+      const r = await (await client(main, 'saves')).query(`SELECT pg_advisory_lock(${LOOKING}); SELECT ((extract(epoch FROM clock_timestamp()) * 1000)::bigint % 2147483647)::int AS ms`);
       holding = true;
       looked = (r as unknown as pg.QueryResult[])[1].rows[0].ms;
     } catch (e) { cantHold = [`watcher|can't hold up the saves while it looks: ${(e as Error).message}`]; }
-    let inside: Promise<Prints> | undefined;
+    let seen: Promise<Prints> | undefined;
     try {
-      inside = readPrints(await client('ppg', 'saves'), 'ppg');
-      inside.catch(() => {}); // awaited below
+      seen = readPrints(await client(main, 'saves'), main);
+      seen.catch(() => {}); // awaited below
       const c = await client('postgres', 'glance');
       const sessions: (Session & { server: string })[] = (await c.query('SELECT s.*, clock_timestamp()::text AS server FROM ppg_watch.sessions() s')).rows;
       serverTime = sessions[0]?.server ?? '';
-      const prints = new Map([...await readPrints(c, 'postgres'), ...await inside]);
+      await Promise.allSettled(opening); // one of its own that was just being opened has its number only now
+      const prints = new Map([...await readPrints(c, 'postgres', o.inside), ...await seen]);
       for (const k of moves(judged, prints, moved)) latched.add(`change|${k}: something was written, and everything is as before again`);
       if (cantHold.length) for (const r of (await c.query(ENDING)).rows) if (!ending.has(r.id)) ending.set(r.id, 'in progress');
       const open = [...ending].filter(([, how]) => how === 'in progress').map(([n]) => n);
@@ -602,7 +601,8 @@ export function startWatcher(o: Options) {
           if (now - waiting.get(key)! > 5000) latched.add(`session|somebody from ${s.address ?? 'no address'} hasn't signed in after 5 s, so it can't be determined who it is; ${key}`);
           continue;
         }
-        const p = sessionProblem(s, isTestDb, window);
+        s.own = mine.has(`${s.pid} ${+s.started!}`);
+        const p = sessionProblem(s, isTestDb, window, inside);
         if (p) (p.startsWith('maintenance|') ? maintenance : latched).add(p);
       }
       for (const key of waiting.keys()) if (!still.has(key)) waiting.delete(key);
@@ -617,7 +617,7 @@ export function startWatcher(o: Options) {
     } catch (e) {
       cantGlance = [`watcher|can't check: ${(e as Error).message}`];
       await hangUp(['glance']);
-      await inside?.catch(() => {}); // the way for the saves is told on the same connection
+      await seen?.catch(() => {}); // the way for the saves is told on the same connection
       serverTime = '';
     }
     const said = publish();
@@ -626,7 +626,7 @@ export function startWatcher(o: Options) {
       // First what was seen, then the way for the saves that wait: they must meet the new state.
       const now = said.clear && serving() ? looked : 0;
       const steps = [now !== clearAt && now && `lock(${CLEAR}, ${now})`, now !== clearAt && clearAt && `unlock(${CLEAR}, ${clearAt})`, holding && `unlock(${LOOKING})`].filter(Boolean);
-      await (await client('ppg', 'saves')).query(steps.map((x) => `SELECT pg_advisory_${x}`).join('; '));
+      await (await client(main, 'saves')).query(steps.map((x) => `SELECT pg_advisory_${x}`).join('; '));
       clearAt = now;
     } catch (e) {
       cantHold = [`watcher|can't tell the saves what it saw: ${(e as Error).message}`];
@@ -650,6 +650,10 @@ export function startWatcher(o: Options) {
       rest = questions.pop()!;
       if (rest.length > 100 || questions.some((q) => q.length > 100)) { s.destroy(); return; }
       if (!questions.length) return;
+      if (questions[0].startsWith('baseline ')) {
+        s.end(JSON.stringify(await propose(questions[0].slice('baseline '.length)).then((sha) => ({ sha }), (e: Error) => ({ problem: e.message }))));
+        return;
+      }
       if (!lines.get(s)) lines.set(s, sha256(questions[0]));
       await lookNow();
       for (const question of questions) s.write(`${sign({ question, ...state }, privateKey)}\n`);
@@ -663,7 +667,7 @@ export function startWatcher(o: Options) {
   async function knock() {
     const found: string[] = [];
     const others = [...base!].filter(([k, v]) => k.startsWith('role|') && !KNOWN.has(k.slice(5)) && /superuser t|login t/.test(v[0])).map(([k]) => k.slice(5));
-    for (const user of others) for (const host of ['127.0.0.1', '::1']) for (const database of [...INSIDE, 'replication']) {
+    for (const user of others) for (const host of ['127.0.0.1', '::1']) for (const database of [...inside, 'replication']) {
       let code = 'ECONNRESET';
       // On Windows a refused connection is sometimes cut before the reason arrives. Then it asks again; only a clear refusal counts.
       for (let i = 0; i < 5 && code === 'ECONNRESET'; i++) {
@@ -678,14 +682,29 @@ export function startWatcher(o: Options) {
   }
 
   /** Writes a proposed baseline. It counts only when its SHA-256 stands in baseline.approved, which this program never writes. */
-  async function baseline(reason: string) {
+  async function propose(reason: string) {
     const { lines: now, ways } = await look();
-    const t = testDatabases(now, new Map([...now].filter(([k]) => /^database\|(ppg|postgres|template0|template1|ppg_test_template)$/.test(k))), readRegister(o.register).open, Date.now());
+    const t = testDatabases(now, new Map([...now].filter(([k]) => /^database\|(ppg|postgres|template0|template1|ppg_test_template)$/.test(k) || k === `database|${o.inside}`)), readRegister(o.register).open, Date.now());
     const problems = [...t.found.map((f) => f.text), ...hiddenProblems(now, o.data), ...ways];
     if (problems.length || t.pending) throw new Error(`no baseline from this state: ${problems.join('; ') || 'a test database is being made'}`);
     const body = JSON.stringify({ created: new Date().toISOString(), reason, lines: Object.fromEntries([...now].sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 1);
     writeFileSync(at(`baseline-${sha256(body)}.json`), body, { flag: 'wx' });
     return sha256(body);
+  }
+  /** The same from another program. A watcher that already runs makes it, with its own connections: a second one of ppg_watch would be a finding. */
+  async function baseline(reason: string) {
+    if (running) return propose(reason);
+    if (reason.length > 90 || reason.includes('\n')) throw new Error('the reason has to be one line of at most 90 characters');
+    const said = await new Promise<string | null>((done) => {
+      let text = '';
+      const s = connect(pipeOf(o.folder)).setEncoding('utf8').setTimeout(60_000, () => s.destroy());
+      s.on('connect', () => s.write(`baseline ${reason}\n`)).on('data', (d) => { text += d; })
+        .on('error', (e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') done(null); }).on('close', () => done(text));
+    });
+    if (said === null) try { return await propose(reason); } finally { await hangUp(); } // none runs
+    const { sha, problem }: { sha?: string; problem?: string } = JSON.parse(said || '{}');
+    if (!sha) throw new Error(problem ?? 'the running watcher gave no answer');
+    return sha;
   }
 
   /** The full look: the whole server against the approved baseline. */
@@ -763,7 +782,6 @@ export function startWatcher(o: Options) {
       [lookedAt, compared] = begun;
     } catch (e) {
       passing.push(`watcher|can't check: ${(e as Error).message}`);
-      await hangUp(INSIDE);
     }
     cantLook = passing;
     return { ...await lookNow(), notes };
@@ -794,7 +812,7 @@ if (import.meta.main) {
   const w = startWatcher({ port: 55433, password: readFileSync(join(root, 'secrets', 'watch.pw'), 'utf8').trim(), data: join(root, 'data'),
     log: join(root, 'log', 'server.log'), register: join(root, 'test-runs'), folder: join(root, 'watch'), service: join(root, 'service', 'service.jsonl'), app: L.APP,
     program: join(L.DEV_HOME, 'pgsql'), approver: existsSync(join(root, 'watch', 'approver.pub')) ? readFileSync(join(root, 'watch', 'approver.pub'), 'utf8') : undefined,
-    closedDoor: args.includes('--closed-door'), guarded: args.includes('--guarded') });
+    inside: flag('--inside'), closedDoor: args.includes('--closed-door'), guarded: args.includes('--guarded') });
   let last = '';
   const show = (r: { clear: boolean; findings: string[]; maintenance: string[]; unjudged: string[]; saves: string[] }) => {
     const text = [r.clear ? 'CLEAR' : `NOT CLEAR: ${r.findings.length} findings`, ...r.findings, ...r.maintenance, ...r.unjudged, ...r.saves].join('\n  ');

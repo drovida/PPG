@@ -88,10 +88,25 @@ node scripts/pg-groups-test.ts               # does the runner itself keep its p
 - **Exit code:** 0 = everything passed; 3 = nothing failed but not everything ran, so **not passed**; 1 = something failed. One test has no equivalent on PostgreSQL ("the server refuses to start when the failure record is the database itself"), so the best possible result is 3.
 - `test/postgres/` holds the tests for PostgreSQL only. `node --run check` doesn't run them.
 - Evidence of each run is in `evidence` and `runs` in the folder of that installation. The runner never deletes a folder; remove old ones yourself when you no longer need them.
-- **Settings:** `PPG_PG_DATABASE`, `PPG_PG_PORT`, `PPG_PG_PASSWORD` and `PPG_PG_LOGIN_PASSWORD` start PPG on PostgreSQL instead of `PPG_DB_PATH`. The runner gives them to the tests. PPG refuses every database that isn't a test database in a disposable installation.
+- **Settings:** `PPG_PG_DATABASE`, `PPG_PG_PORT`, `PPG_PG_PASSWORD` and `PPG_PG_LOGIN_PASSWORD` start PPG on PostgreSQL instead of `PPG_DB_PATH`. `PPG_SERVICE_RECORD` (a file outside the database) and `PPG_WATCH_FOLDER` (the folder of the watcher) are required with them. PPG refuses every database that isn't a test database in a disposable installation.
+- **The tests of the groups give PPG an "all clear" of their own** (`test/server-all-clear.ts`, `test/all-clear.ts`), because the runner itself works as superuser and the real check would rightly stop PPG. Only a program can do that. No setting switches the check off.
 - **Two accounts:** `ppg_app` does the work of signed-in people. `ppg_login` can only call the six functions for signing in and for ending sessions (PO-R4-08), and reads no table. `node scripts/pg-dev.ts app-passwords --throwaway <folder>` makes a new password for each, in two separate files.
 - **Migration `0006` (signing in, signing out, accounts) is for disposable installations only** (Product Owner, 30 Dec 2026). Its line in `db/migrations/approved.sha256` ends with `disposable-only`, and `scripts/approved-list.ts` lets such a line count nowhere else. The development installation refuses it until the Product Owner approves its exact SHA-256 for that use (PO-R4-07). `scripts/pg-signin-test.ts` tests that it is saved completely or not at all.
 - **The development installation** (port 55432) doesn't have `ppg_login` yet, so `status` and `verify` would now report that there. It gets the account in milestone M4.
+
+### PPG stops (D-056, M3 part 1; disposable installations only)
+
+```powershell
+node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg            # PPG itself with the real watcher
+node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg --only T   # only the stop tests; C: only the 11 cases of ppg_watch
+```
+
+- On PostgreSQL PPG asks a separate program, the watcher (`scripts/pg-watch.ts`), before every request under `/api/`, before every save and before every answer. With each question it also looks itself at the account `ppg_watch` and at the log of structure changes (`src/stop.ts`).
+- **Without a clean answer within a second PPG stops:** it ends its database connections, writes why into the service record, and answers every request with `503 service_stopped`. The program goes on running, only to say so.
+- **It stays stopped,** also after a restart, a repair or a crash. There is no way back yet (M3 part 2, not authorized). A test installation is then left as it is, and a new one is made.
+- An orderly end (Ctrl+C) with nothing new in the watcher's record needs no approval for the next start. The very first start needs a signed one. The tests make it up.
+- These tests aren't part of `node --run check` or of `pg-groups.ts`. `test/stop.test.ts` checks the rules without PostgreSQL, and is part of `check`.
+- **Not in there:** the guard inside the database, and protection against a superuser or a Windows administrator. SQLite has no stop.
 
 ## API
 
@@ -116,6 +131,7 @@ Requests send `Authorization: Bearer <token>`. Sessions last 8 hours.
 - An FCP has no `createdAt` (D-098; the page shows "—").
 - **A failed sign-out that couldn't be undone.** PostgreSQL undoes it by itself, so PPG can still end the session. The answer is then `logout_audit_failed`: the session ended, but its security record couldn't be saved.
 - **A session that couldn't be ended.** The answer stays `internal_error`. Its message says that the session *may* still be open, and whether the failed sign-out was recorded. The failure file gets two lines with one `incident` number: about to try, and not ended.
+- **PPG has stopped:** `503 service_stopped` for every request, the pages included. A sign-out is told that it wasn't carried out (PO-R4-04).
 - **A sign-out whose person can't be found out,** because the database never answers, leaves a line without a person; further ones are counted (PO-R4-02, PO-R4-03).
 
 ## Known limitations (deliberate for this first slice)

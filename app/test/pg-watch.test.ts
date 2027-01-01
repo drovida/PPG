@@ -13,7 +13,7 @@ import * as W from '../scripts/pg-watch.ts';
 // scripts/pg-watch-test.ts, pg-optionb-test.ts and pg-failsafe-test.ts.
 const RUN = '0123456789abcdef0123456789abcdef';
 const DB = 'ppg_test_0123456789abcdef';
-const TEXT = 'owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_migrator=c/postgres, '
+const TEXT = 'owner postgres, access postgres=CTc/postgres ppg_app=c/postgres ppg_backup=c/postgres ppg_login=c/postgres ppg_migrator=c/postgres, '
   + 'template f, connections t, limit -1, tablespace pg_default, login trigger f';
 const rec = { runId: RUN, database: DB, oid: 20001, version: '20001:900', createdAt: new Date(0).toISOString() };
 const server = (content = TEXT, version = '20001:900', mark = `ppg.test_run=${RUN}`): W.Lines =>
@@ -57,6 +57,8 @@ describe('database watcher', () => {
       [new Map([...server(), [`database settings|${DB}|ppg_app`, ['row_security=off', '902']]]), [rec]], // a further setting
       [new Map(), [rec]], // registered, but gone
     ] as [W.Lines, typeof rec[]][]) assert.equal(W.testDatabases(now, new Map(), open, 0).found.length, 1);
+    // The one PPG uses stands in the baseline and is compared there, so it is neither judged here nor missed.
+    assert.deepEqual(W.testDatabases(server(), new Map([[`database|${DB}`, ['x', '1']], [`database settings|${DB}|every account`, ['x', '1']]]), [rec], 0).found, []);
     // A record can't make another name acceptable.
     const renamed: W.Lines = new Map([['database|ppg_copy', [TEXT, '20001:900']], ['database settings|ppg_copy|every account', [`ppg.test_run=${RUN}`, '901']]]);
     assert.equal(W.testDatabases(renamed, new Map(), [{ ...rec, database: 'ppg_copy' }], 0).found.length, 1);
@@ -78,10 +80,13 @@ describe('database watcher', () => {
   it('knows which connections are authorized', () => {
     const s = (account: string | null, db: string | null, more: Partial<W.Session> = {}, window: W.Window | null = null) =>
       W.sessionProblem({ account, db, address: '127.0.0.1', kind: 'client backend', superuser: account === 'postgres', pid: 7, started: new Date(0), ...more }, (d) => d === DB, window);
-    for (const ok of [s('ppg_app', 'ppg'), s('ppg_app', DB, { address: '::1' }), s('ppg_backup', 'ppg'), s('ppg_watch', 'postgres'), s(null, null, { address: null, kind: 'checkpointer' })]) assert.equal(ok, null);
-    for (const bad of [s('ppg_app', 'postgres'), s('ppg_app', 'ppg_test_00000000deadbeef'), s('ppg_app', 'ppg', { address: '192.0.2.7' }), s('ppg_app', 'ppg', { address: null }), s('ppg_backup', DB),
-      s('ppg_migrator', 'ppg'), s('stranger', 'ppg'), s('constructor', 'ppg'), s('postgres', 'ppg'), s('postgres', 'ppg', { address: '192.0.2.7' }), s('postgres', 'ppg', { kind: 'walsender' }),
+    for (const ok of [s('ppg_app', 'ppg'), s('ppg_app', DB, { address: '::1' }), s('ppg_login', 'ppg'), s('ppg_login', DB), s('ppg_backup', 'ppg'), s('ppg_watch', 'postgres', { own: true }), s(null, null, { address: null, kind: 'checkpointer' })]) assert.equal(ok, null);
+    for (const bad of [s('ppg_app', 'postgres'), s('ppg_login', 'postgres'), s('ppg_login', 'ppg_test_00000000deadbeef'), s('ppg_login', 'ppg', { address: '192.0.2.7' }), s('ppg_login', 'ppg', { kind: 'walsender' }), s('ppg_app', 'ppg_test_00000000deadbeef'), s('ppg_app', 'ppg', { address: '192.0.2.7' }), s('ppg_app', 'ppg', { address: null }), s('ppg_backup', DB),
+      s('ppg_watch', 'postgres'), s('ppg_watch', 'postgres', { own: false }), s('ppg_watch', DB, { own: true }), s('ppg_migrator', 'ppg'), s('stranger', 'ppg'), s('constructor', 'ppg'), s('postgres', 'ppg'), s('postgres', 'ppg', { address: '192.0.2.7' }), s('postgres', 'ppg', { kind: 'walsender' }),
       s('postgres', 'ppg', { address: null, kind: 'some extension' })]) assert.match(bad ?? '', /^session\|/);
+    // The one test database PPG uses (--inside): the watcher's own connections may be there, nobody else's of ppg_watch.
+    const own = (o: boolean) => W.sessionProblem({ account: 'ppg_watch', db: DB, address: '127.0.0.1', kind: 'client backend', superuser: false, own: o, pid: 7, started: new Date(0) }, (d) => d === DB, null, ['postgres', DB]);
+    assert.deepEqual([own(true), /^session\|/.test(own(false) ?? '')], [null, true]);
     // By attribute, not by name. What can't be determined counts as a superuser, even for PPG's own account.
     assert.match(s('ppg_app', 'ppg', { superuser: true }) ?? '', /a superuser connection/);
     for (const superuser of [null, undefined]) assert.match(s('ppg_app', 'ppg', { superuser }) ?? '', /can't be determined/);
@@ -232,10 +237,34 @@ describe('database watcher', () => {
     await new Promise<void>((done) => { G.lineTo({ service: '', watch, approver: '' }, name(KEY), done); }); // nobody there at all
   });
 
+  it("looks at the watcher's account itself and doesn't take the watcher's word for it", () => {
+    const watch = mkdtempSync(join(tmpdir(), 'ppg-look-'));
+    const p: G.Place = { service: '', watch, approver: '' };
+    const file = (lines: object) => { const text = JSON.stringify({ lines }); writeFileSync(join(watch, `baseline-${sha(text)}.json`), text); return sha(text); };
+    const lines = { 'role|ppg_watch': ['login t', '700'], 'role settings|ppg_watch': ['search_path=x', '701'], 'database settings|ppg|ppg_watch': ['search_path=x', '702'], 'role|ppg_app': ['login t', '1'], 'role settings|ppg_app': ['a=b', '2'] };
+    const good = file(lines);
+    const approved = G.approvedAccount(p, good)!;
+    assert.deepEqual([...approved], [['role|ppg_watch', '700'], ['role settings|ppg_watch', 'search_path=x 701'], ['database settings|ppg|ppg_watch', 'search_path=x 702']]);
+    const seen = (change: Record<string, string | null | undefined> = {}) => Object.entries({ ...Object.fromEntries(approved), connections: '11 12', ...change }).filter(([, v]) => v !== undefined) as [string, string | null][];
+    const says = (connections?: unknown) => JSON.stringify({ clear: true, connections });
+    assert.equal(G.accountProblem(approved, seen(), says([12, 11])), null);
+    assert.match(G.accountProblem(approved, null, says([11, 12])) ?? '', /own look .* failed/);
+    for (const change of [{ 'role|ppg_watch': '703' }, { 'role|ppg_watch': null }, { 'role settings|ppg_watch': 'search_path=x 704' }, { 'role settings|ppg_watch': undefined }, { 'database settings|template0|ppg_watch': 'a=b 705' }]) {
+      assert.match(G.accountProblem(approved, seen(change), says([11, 12])) ?? '', /isn't as approved/, JSON.stringify(change));
+    }
+    for (const [connections, named] of [['11 12 13', [11, 12]], ['11', [11, 12]], [null, [11]], [null, []], ['11 12', []], ['11 12', undefined], ['11 12', '11 12']] as const) {
+      assert.match(G.accountProblem(approved, seen({ connections }), says(named)) ?? '', /aren't those the watcher named/, String(connections));
+    }
+    assert.match(G.accountProblem(approved, seen(), null) ?? '', /aren't those/);
+    // Without the approved state there is nothing to compare with, so PPG can't serve.
+    writeFileSync(join(watch, `baseline-${good}.json`), '{}');
+    assert.deepEqual([G.approvedAccount(p, good), G.approvedAccount(p, sha('x')), G.approvedAccount(p, file({ 'role|ppg_app': ['login t', '1'] }))], [null, null, null]);
+  });
+
   it('sees whether the connection rules leave a door for a superuser', () => {
-    const rules = ['# a comment', 'host     replication   all   all   reject', 'local    replication   all   reject', 'host     ppg,/^ppg_test_[0-9a-f]+$   ppg_app   127.0.0.1/32   scram-sha-256', 'host     ppg   ppg_backup   ::1/128   scram-sha-256',
+    const rules = ['# a comment', 'host     replication   all   all   reject', 'local    replication   all   reject', 'host     ppg,/^ppg_test_[0-9a-f]+$   ppg_app   127.0.0.1/32   scram-sha-256', 'host     ppg   ppg_backup   ::1/128   scram-sha-256', 'host     ppg   ppg_login   ::1/128   scram-sha-256',
       'host     all   ppg_app,ppg_migrator,ppg_backup   all   reject', 'host     all   postgres   127.0.0.1/32   scram-sha-256', 'host     all   postgres   ::1/128   scram-sha-256', 'host     all   all   all   reject', 'local    all   all   reject'];
-    const shut = rules.toSpliced(6, 2);
+    const shut = rules.toSpliced(7, 2);
     assert.deepEqual(G.closedRules(rules.join('\n')).split('\n'), shut);
     assert.equal(W.doorProblem(shut.join('\r\n')), null);
     assert.match(W.doorProblem(rules.join('\n')) ?? '', /^door\|/);

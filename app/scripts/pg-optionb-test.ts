@@ -14,6 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
 import * as G from './pg-gate.ts';
 import * as L from './pg-lifecycle.ts';
+import type { PpgDatabase } from './pg-rights-test.ts';
 import * as W from './pg-watch.ts';
 
 const sha256 = (x: string) => createHash('sha256').update(x).digest('hex');
@@ -23,7 +24,7 @@ export const newKey = (passphrase: string) => generateKeyPairSync('ed25519', { p
 export type Context = {
   root: string; watch: string; runs: string; hba: string; port: number; superPw: string; options: W.Options; key: { publicKey: string; privateKey: string }; passphrase: string;
   result: (id: string, ok: boolean, detail: string) => void; record: (id: string, detail: string) => void; mark: () => void;
-  pgDev: (cmd: string) => void; pgCtl: (...a: string[]) => number | null; started: () => void; dataDir: string; startedAfter: () => Date;
+  ppg?: PpgDatabase; pgDev: (cmd: string) => void; pgCtl: (...a: string[]) => number | null; started: () => void; dataDir: string; startedAfter: () => Date;
 };
 
 /** What pg-failsafe-test.ts needs from here. */
@@ -52,7 +53,7 @@ export async function run(x: Context, other?: (t: Tools) => Promise<void>) {
     proc.on('exit', (code) => { p.code = code ?? -1; });
     return p;
   }
-  const watch = ['watch', ...(x.options.closedDoor ? ['--closed-door'] : []), ...(x.options.guarded ? ['--guarded'] : [])];
+  const watch = ['watch', ...(x.options.closedDoor ? ['--closed-door'] : []), ...(x.options.guarded ? ['--guarded'] : []), ...(x.options.inside ? ['--inside', x.options.inside] : [])];
   let watcher = child('pg-watch.ts', ...watch);
   const restartWatcher = async () => {
     const before = status().watcher;
@@ -118,7 +119,7 @@ export async function run(x: Context, other?: (t: Tools) => Promise<void>) {
 
   try {
     if (other) {
-      return await other({ x, place, at, status, now, recordLines, until, child, startPpg, answers, service, propose, newBaseline, approval, recover, end, superuser, sql, seen, reload, badge, openWindow, closeWindow, restartWatcher,
+      return await other({ x, place, at, status, now, recordLines, until, child, startPpg, answers, service, propose, newBaseline, approval, recover, end, superuser, sql, seen, reload, badge, openWindow, closeWindow, restartWatcher, approveAgain: async (kind: string) => G.approve(place, approval(kind)),
         killWatcher: async () => { watcher.proc.kill(); await until(() => watcher.code !== null, 5000); },
         newWatcher: async () => { watcher = child('pg-watch.ts', ...watch); await until(() => /CLEAR/.test(watcher.out), 30_000); }, watcherExit: () => new Promise<number>((done) => { watcher.proc.once('exit', () => done(Date.now())); watcher.proc.kill(); }) });
     }

@@ -1,5 +1,5 @@
-// PROPOSED, NOT APPROVED: how PPG stops and comes back (Decision 1, option B). PPG itself doesn't use this: B6 isn't started,
-// and nothing in src/ is touched. A small stand-in service plays PPG's part in the tests:
+// PROPOSED, NOT APPROVED: how PPG comes back after a stop (Decision 1, option B), and the approval. PPG's own stop is src/stop.ts, and
+// this file uses the same parts. PPG itself uses nothing from here. A small stand-in service plays PPG's part in the older tests:
 //
 //   node scripts/pg-gate.ts serve --throwaway <folder>     serves while the watcher (pg-watch.ts) gives clearance
 //
@@ -9,115 +9,37 @@
 // allowed can't begin its last step after the state has changed, and a forgotten path can't save (db/install/save_guard.sql).
 // Just before its last question PPG also gives the save one second, in case the guard was taken away since. If the guard refuses
 // everything although the watcher is clean, PPG stops too.
+// PPG doesn't rely on the watcher alone where the watcher's own account is concerned, because ppg_watch can change its own password and
+// default settings. With every question PPG looks at that account itself, as ppg_app, and compares it with the approved baseline, not
+// with what the watcher says. A difference, a connection of ppg_watch the watcher didn't name, or a look that fails ends PPG.
 // Any stop is written into the service record and stays, whatever the watcher says later. Only an approval signed by the Product
 // Owner, for this very stop, baseline and end of the watcher's record, lets it serve again, once. Nothing here can switch the
 // rule off. What still answers while PPG is stopped, without any way to the database, is pg-front.ts.
 //
 // Still to come with B6: ending all sessions in a recovery (PO-R5-01), the approval record as a file of its own, and a new
 // start of Windows (PO-R4-18).
-import { createHash, createPublicKey, randomUUID } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { connect } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
+import { accountProblem, add, approvedAccount, findingsNow, lineTo, LOOK, type Place, readSigned, runningProblem, serviceRecord, sinceClosing, startUp, statusOf } from '../src/stop.ts';
 import * as L from './pg-lifecycle.ts';
-import * as W from './pg-watch.ts';
 
-type Line = { n: number; prev: string; at: string; kind: 'started' | 'closed' | 'stopped' | 'approved'; reasons?: string[]; watcher?: string; line?: string; baseline?: string; head?: string; approval?: string };
-/** service: PPG's own record. watch: the watcher's folder. approver: the Product Owner's public key. */
-export type Place = { service: string; watch: string; approver: string };
+export { accountProblem, approvedAccount, lineTo, type Place, runningProblem, serviceRecord, startUp }; // what PPG and this stand-in share
+
 const MAX_ANSWER_MS = 1_000;
 const MAX_REFUSALS = 20;
-const MAX_FILE_MS = 5_000; // only to judge an approval and a start; before PPG serves, it asks
-const sha256 = (x: string) => createHash('sha256').update(x).digest('hex');
-const linesOf = (text: string) => text.split('\n').filter(Boolean);
-/** The watcher replaces its status several times a second, so a reader can meet a moment without one. */
-function read(file: string): string | null {
-  for (let i = 0; ; i++) {
-    try { return readFileSync(file, 'utf8'); } catch { if (i === 5) return null; }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
-  }
-}
-
-// ---------------------------------------------------------------- the service record: a chain, as the watcher's own record
-export function serviceRecord(p: Place) {
-  const text = existsSync(p.service) ? readFileSync(p.service, 'utf8') : '';
-  const problem = text && !text.endsWith('\n') ? 'its last line is cut' : W.recordProblem(text);
-  const lines = problem ? [] : linesOf(text);
-  return { problem, all: lines.map((l) => JSON.parse(l) as Line), last: lines.length ? JSON.parse(lines.at(-1)!) as Line : null, end: lines.length ? sha256(lines.at(-1)!) : 'none' };
-}
-function add(p: Place, line: Omit<Line, 'n' | 'prev' | 'at'>) {
-  const r = serviceRecord(p);
-  if (r.problem) throw new Error(r.problem); // nothing is added to a damaged record
-  const text = JSON.stringify({ n: r.all.length + 1, prev: r.last ? r.end : '', at: new Date().toISOString(), ...line });
-  const f = openSync(p.service, 'a');
-  try { writeSync(f, `${text}\n`); fsyncSync(f); } finally { closeSync(f); }
-  return sha256(text);
-}
-
-// ---------------------------------------------------------------- what the watcher says
-const parse = (text: string | null): Partial<Line> => { try { return JSON.parse(text ?? '{}') ?? {}; } catch { return {}; } }; // clearanceProblem says so
-const statusOf = (p: Place) => {
-  const text = read(join(p.watch, 'status.json'));
-  const s = parse(text);
-  return { problem: W.clearanceProblem(text, Date.now(), W.MAX_LOOK_MS, MAX_FILE_MS), watcher: s.watcher, baseline: s.baseline, head: s.head };
-};
-const findingsNow = (p: Place): string[] => {
-  try { const l = JSON.parse(linesOf(read(join(p.watch, 'record.jsonl')) ?? '').at(-1)!); return [...l.findings, ...l.maintenance, ...(l.unjudged ?? [])].slice(0, 5); } catch { return []; }
-};
-/**
- * The line to one watcher, known by its public key. ask() gives what it answered to this question, or null: no valid answer
- * within a second. An answer to another question, or signed by somebody else, counts as none. first: the first question.
- */
-export function lineTo(p: Place, watcher: string, onCut: () => void, first?: string) {
-  const key = createPublicKey({ key: Buffer.from(watcher, 'base64'), format: 'der', type: 'spki' });
-  const open = new Map<string, (answer: string | null) => void>();
-  let rest = '';
-  const s = connect(W.pipeOf(p.watch)).setEncoding('utf8');
-  s.on('error', () => {}); // "close" follows
-  s.on('close', () => { onCut(); for (const done of open.values()) done(null); });
-  s.on('data', (d) => {
-    const lines = (rest + d).split('\n');
-    rest = lines.pop()!;
-    for (const l of lines) { const a = W.readSigned(l, key); if (a) open.get(a.question)?.(JSON.stringify(a)); }
-  });
-  return {
-    ask: () => new Promise<string | null>((resolve) => {
-      const question = first ?? randomUUID();
-      first = undefined;
-      const asked = performance.now();
-      const done = (answer: string | null) => { clearTimeout(timer); open.delete(question); resolve(performance.now() - asked > MAX_ANSWER_MS ? null : answer); };
-      const timer = setTimeout(done, MAX_ANSWER_MS, null);
-      open.set(question, done);
-      s.write(`${question}\n`);
-    }),
-    close: () => s.destroy(),
-  };
-}
-/**
- * What makes the time since PPG's orderly end more than planned maintenance: a connection nobody authorized, a time in which
- * nobody looked, or tampering. Changes of the structure aren't in this list: the Product Owner reviews them with the new baseline.
- */
-export function sinceClosing(p: Place, closed: Line, watcher?: string): string[] {
-  if (closed.watcher !== watcher) return ['the watcher was started again, so nobody looked for a while'];
-  const lines = linesOf(read(join(p.watch, 'record.jsonl')) ?? '');
-  const from = lines.findIndex((l) => sha256(l) === closed.head);
-  if (from < 0) return ["the watcher's record doesn't hold the line at which PPG closed"];
-  const found = lines.slice(from + 1).flatMap((l) => (JSON.parse(l).findings as string[]).filter((f) => /^(session|record|log|clock|watch|watcher)\|/.test(f)));
-  return [...new Set(found)];
-}
-
 // ---------------------------------------------------------------- the approval
 /** null: the approval fits and stands in the service record now. Otherwise why it was refused; nothing is written then. */
 export function approve(p: Place, signed: string): string | null {
-  const a = W.readSigned(signed, p.approver);
+  const a = readSigned(signed, p.approver);
   if (a?.use !== 'approval') return 'it is not signed by the approver, or was changed since';
   if (!/^REC-\d{4}-\d\d-\d\d-\d+$/.test(a.reference ?? '') || !a.decision?.trim()) return 'the reference or the decision is missing';
   const r = serviceRecord(p);
   if (r.problem) return `the service record is damaged: ${r.problem}`;
-  if (r.all.some((l) => l.approval && W.readSigned(l.approval, p.approver)?.reference === a.reference)) return 'this reference was already used';
+  if (r.all.some((l) => l.approval && readSigned(l.approval, p.approver)?.reference === a.reference)) return 'this reference was already used';
   if (a.answers !== r.end) return "it doesn't answer the last line of the service record";
   const s = statusOf(p);
   if (s.problem) return s.problem;
@@ -129,45 +51,8 @@ export function approve(p: Place, signed: string): string | null {
   if (!fits) return `an approval of the kind ${a.kind} doesn't fit here`;
   const more = a.kind === 'window' ? sinceClosing(p, r.last!, s.watcher) : [];
   if (more.length) return `this was more than planned maintenance, so it needs a recovery approval: ${more[0]}`;
-  add(p, { kind: 'approved', baseline: s.baseline, head: s.head, watcher: s.watcher, approval: signed });
+  add(p, { kind: 'approved', baseline: s.baseline, head: s.head, log: a.log, watcher: s.watcher, approval: signed }, r.end, true);
   return null;
-}
-
-/**
- * null: "started" stands in the record, and PPG may serve as soon as the watcher answers. Otherwise why not.
- * first: PPG's first question. Its fingerprint stands in the record, so the watcher knows which line is PPG's own.
- */
-export function startUp(p: Place, first = ''): string | null {
-  const r = serviceRecord(p);
-  if (r.problem) return `the service record is damaged: ${r.problem}`;
-  if (r.last === null) return 'there is no service record, so the first start needs an approval';
-  if (r.last.kind === 'stopped') return 'PPG was stopped, and no approval answers that stop';
-  if (r.last.kind === 'started') { add(p, { kind: 'stopped', reasons: ['no orderly end'] }); return 'PPG had no orderly end'; }
-  const s = statusOf(p);
-  let problem = s.problem;
-  if (r.last.kind === 'approved') {
-    const a = W.readSigned(r.last.approval ?? null, p.approver);
-    if (a?.use !== 'approval' || a.answers !== (r.last.prev || 'none')) problem = 'the approval in the service record is not valid';
-  }
-  if (r.last.watcher !== s.watcher) problem ??= 'another watcher answers';
-  if (r.last.baseline !== s.baseline || r.last.head !== s.head) problem ??= "something was added to the watcher's record since";
-  if (problem) {
-    // After an orderly end, planned maintenance alone isn't a stop: it needs the approval of the window.
-    const reasons = r.last.kind === 'closed' ? sinceClosing(p, r.last, s.watcher) : [problem, ...findingsNow(p)];
-    if (reasons.length) add(p, { kind: 'stopped', reasons });
-    return problem;
-  }
-  add(p, { kind: 'started', watcher: s.watcher, line: sha256(first), baseline: s.baseline, head: s.head });
-  return null;
-}
-/** While PPG serves: anything but a clean answer of the same watcher, with the same baseline and an unchanged record, is a reason to stop. */
-export function runningProblem(p: Place, own: string, answer: string | null): string | null {
-  if (answer === null) return 'the watcher gave no valid answer';
-  const r = serviceRecord(p);
-  if (r.problem || r.end !== own) return "the last line of the service record isn't PPG's own";
-  const s = parse(answer);
-  return W.clearanceProblem(answer, Date.now(), W.MAX_LOOK_MS, MAX_ANSWER_MS) ?? (s.watcher !== r.last!.watcher ? 'another watcher answers'
-    : s.baseline !== r.last!.baseline || s.head !== r.last!.head ? "something was added to the watcher's record" : null);
 }
 
 // ---------------------------------------------------------------- the connection rules without a door for the superuser
@@ -190,17 +75,29 @@ if (import.meta.main) {
   const { watcher, baseline, head } = last!;
   let ending = false;
   /** Ends at once. An open transaction is then rolled back. */
-  function stop(reason: string): never {
-    try { add(p, { kind: 'stopped', reasons: [reason, ...findingsNow(p)] }); } catch (e) { console.log(`SECURITY the stop couldn't be written: ${(e as Error).message}`); }
-    console.log(`STOPPED ${reason}`);
+  function stop(...reasons: string[]): never {
+    try { add(p, { kind: 'stopped', reasons: [...reasons, ...findingsNow(p)] }); } catch (e) { console.log(`SECURITY the stop couldn't be written: ${(e as Error).message}`); }
+    console.log(`STOPPED ${reasons[0]}`);
     process.exit(3);
   }
   const line = lineTo(p, watcher!, () => stop('the line to the watcher is cut'), first);
-  /** Returns only after a clean answer to a question asked now. Otherwise PPG ends here. */
-  const allowed = async () => { const why = runningProblem(p, own, await line.ask()); if (why) stop(why); };
+  const why = runningProblem(p, own, await line.ask()); // before that, PPG doesn't even connect
+  if (why) stop(why);
+  const account = approvedAccount(p, baseline) ?? stop("the approved state of the account ppg_watch can't be read");
+  const asPpg = { host: '127.0.0.1', port: 55433, user: 'ppg_app', password: readFileSync(join(root, 'secrets', 'app.pw'), 'utf8').trim(), database: 'ppg' };
+  const eye = new pg.Client({ ...asPpg, application_name: 'ppg own look', connectionTimeoutMillis: 5000, query_timeout: MAX_ANSWER_MS });
+  eye.on('error', () => {}); // the next look fails
+  await eye.connect().catch(() => stop("PPG's own look at the account ppg_watch failed"));
+  const look = () => eye.query({ text: LOOK, rowMode: 'array' }).then((r) => r.rows as [string, string | null][], () => null);
+  /** Returns only after a clean answer to a question asked now, and a clean look of its own begun now. Otherwise PPG ends here. */
+  const allowed = async () => {
+    const [answer, seen] = await Promise.all([line.ask(), look()]);
+    const why = [runningProblem(p, own, answer), accountProblem(account, seen, answer)].filter((x) => x !== null); // both are written down
+    if (why.length) stop(...why);
+  };
   await allowed();
 
-  const pool = new pg.Pool({ host: '127.0.0.1', port: 55433, user: 'ppg_app', password: readFileSync(join(root, 'secrets', 'app.pw'), 'utf8').trim(), database: 'ppg', max: 8 });
+  const pool = new pg.Pool({ ...asPpg, max: 8 });
   pool.on('error', () => {}); // the watcher notices a lost server; the next question decides
   pool.on('connect', (c) => c.on('error', () => {})); // PostgreSQL ends the connection of a save that takes too long
   let refusals = 0; // saves that the guard refused although the watcher was clean, since the last one that went through

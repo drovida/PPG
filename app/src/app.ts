@@ -6,7 +6,7 @@ import { CODE_FORMATS } from './code-formats.ts';
 import { APPROVED_COUNTRIES } from './countries.ts';
 import { createSession, deleteSession, DUMMY_PASSWORD_HASH, resolveSession, verifyPassword } from './auth.ts';
 import { isDatabaseBusy, withTransaction } from './db.ts';
-import { HttpError, isPostgresBusy, notFound, postgresCode, unauthenticated } from './errors.ts';
+import { HttpError, isPostgresBusy, notFound, postgresCode, ServiceStopped, unauthenticated } from './errors.ts';
 import { recordLogoutFailure } from './failure-record.ts';
 import { sqliteOrganizationData } from './organization-data.ts';
 import type { DuplicateUnit, OrganizationData } from './organization-data.ts';
@@ -36,8 +36,21 @@ const DEFAULT_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 type Auth = { user: User; token: string };
 type Body = () => Promise<Record<string, unknown>>;
 type Answer = [status: number, body: unknown];
+type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 
-export function createApp(source: DatabaseSync | PostgresData, options: { publicDir: string; sessionTtlMs?: number; failureRecord: string }) {
+/** What a stopped PPG says, whatever was asked. Only a sign-out gets words of its own, and is counted. */
+function stoppedAnswer(req: IncomingMessage, refuseSignOut: () => ServiceStopped): ServiceStopped {
+  const signOut = req.method === 'POST' && requestUrl(req.url ?? '/')?.pathname === '/api/logout' && BEARER.test(String(req.headers.authorization ?? ''));
+  return signOut ? refuseSignOut() : new ServiceStopped('PPG has stopped. Nothing was read or saved.');
+}
+/** PPG without any way to the database: before it may serve, and when it may not start (stop.ts). Every request gets the same answer. */
+export const createStoppedApp = (refuseSignOut: () => ServiceStopped): Handler => async (req, res) => {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
+  sendError(res, stoppedAnswer(req, refuseSignOut));
+};
+
+export function createApp(source: DatabaseSync | PostgresData, options: { publicDir: string; sessionTtlMs?: number; failureRecord: string }): Handler {
   const postgres = 'request' in source ? source : null;
   const db = source as DatabaseSync; // used only when there is no `postgres`
   const sessionTtlMs = options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
@@ -48,8 +61,11 @@ export function createApp(source: DatabaseSync | PostgresData, options: { public
 
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
+    const url = requestUrl(req.url ?? '/');
+    const check = url?.pathname.startsWith('/api/') ? postgres?.check : undefined;
     try {
-      const url = requestUrl(req.url ?? '/');
+      // D-056: a question before every operation. A stopped PPG gives out nothing, its pages included.
+      if (postgres && (postgres.check.stopped() || (check && !(await isClear(check))))) throw stoppedAnswer(req, postgres.accounts.refuseSignOut);
       if (!url) throw notFound();
       const method = req.method ?? 'GET';
       if (url.pathname.startsWith('/api/')) {
@@ -65,9 +81,16 @@ export function createApp(source: DatabaseSync | PostgresData, options: { public
       }
       throw notFound();
     } catch (err) {
-      sendError(res, err);
+      // An error is an answer too, and can say what was read. So it needs a clean check like every other.
+      sendError(res, err instanceof ServiceStopped || !check || (await isClear(check)) ? err : new ServiceStopped());
     }
   };
+
+  /** Sends what was read or saved, but only after a clean check that was asked for now. */
+  async function answer(res: ServerResponse, status: number, body?: unknown): Promise<void> {
+    await postgres?.check.ask();
+    send(res, status, body);
+  }
 
   async function routeApi(method: string, parts: string[], req: IncomingMessage, res: ServerResponse) {
     if (parts.length === 1 && parts[0] === 'login') {
@@ -127,11 +150,11 @@ export function createApp(source: DatabaseSync | PostgresData, options: { public
       const allowed = method === (name === 'logout' ? 'POST' : 'GET');
       if (name === 'logout' && allowed) {
         await data.accounts.signOut(token);
-        return send(res, 204);
+        return answer(res, 204);
       }
       const user = await data.accounts.whoIs(token);
       if (!allowed) throw methodNotAllowed();
-      return send(res, 200, { user });
+      return answer(res, 200, { user });
     }
     // The whole request is one transaction, which must not wait for the caller. So the body is read
     // first, and an error in it is kept until the checks that come before it have passed (SD3.1 rule 1).
@@ -144,8 +167,8 @@ export function createApp(source: DatabaseSync | PostgresData, options: { public
       };
     }
     // The answer is sent only after the transaction is saved.
-    const answer = await data.request(token, name === 'organizations' ? parts[1] : undefined, (organizationData) => route(method, parts, body, organizationData));
-    return send(res, ...answer);
+    const result = await data.request(token, name === 'organizations' ? parts[1] : undefined, (organizationData) => route(method, parts, body, organizationData));
+    return answer(res, ...result);
   }
 
   /** Everything a signed-in user can do with organizations and FCPs. The same rules for both databases. */
@@ -189,8 +212,9 @@ export function createApp(source: DatabaseSync | PostgresData, options: { public
     if (postgres) {
       const signedIn = await postgres.accounts.signIn(email, password, sessionTtlMs);
       if (!signedIn) throw invalidCredentials();
-      send(res, 200, signedIn);
-      return postgres.accounts.cleanUp();
+      await answer(res, 200, signedIn);
+      if (await isClear(postgres.check)) await postgres.accounts.cleanUp(); // an operation of its own
+      return;
     }
     const found = store.findUserByEmail(db, email);
     const passwordOk = verifyPassword(password, found?.passwordHash ?? DUMMY_PASSWORD_HASH);
@@ -227,7 +251,7 @@ export function createApp(source: DatabaseSync | PostgresData, options: { public
   }
 
   function bearerToken(req: IncomingMessage): string {
-    const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(String(req.headers.authorization ?? ''));
+    const match = BEARER.exec(String(req.headers.authorization ?? ''));
     if (!match) throw unauthenticated();
     return match[1];
   }
@@ -396,6 +420,8 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+const isClear = (check: PostgresData['check']): Promise<boolean> => check.ask().then(() => true, () => false);
+
 function sendError(res: ServerResponse, err: unknown): void {
   if (res.headersSent) {
     res.destroy();
@@ -406,6 +432,7 @@ function sendError(res: ServerResponse, err: unknown): void {
     send(res, err.status, { error: { code: err.code, message: err.message } });
     return;
   }
+  if (err instanceof ServiceStopped) return send(res, 503, { error: { code: 'service_stopped', message: err.message } });
   const code = postgresCode(err);
   console.error(code ? `Database error ${code}` : err);
   if (isDatabaseBusy(err) || isPostgresBusy(err)) {

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { openPostgres } from '../../src/postgres.ts';
+import { allClear } from '../all-clear.ts';
 import { PASSWORD, removeTempDir, RWANDA, startTestServer } from '../helpers.ts';
 import type { TestServer } from '../helpers.ts';
 
@@ -73,7 +74,7 @@ describe('the one path from PPG to PostgreSQL', () => {
   });
 
   it('nothing of one request reaches the next, after a save, a refusal and a fault', async () => {
-    const postgres = await openPostgres(settings());
+    const postgres = await openPostgres(settings(), 'ppg_app', allClear);
     const state = (q: (sql: string) => Promise<any[]>) =>
       q(`SELECT (SELECT pid || ' since ' || backend_start FROM pg_stat_activity WHERE pid = pg_backend_pid()) AS pid, coalesce(current_setting('ppg.session_token', true), '') AS token, coalesce(current_setting('ppg.org_id', true), '') AS org,
            coalesce(current_setting('ppg.unit_id', true), '') AS unit, current_setting('transaction_isolation') AS isolation, current_setting('work_mem') AS mem, current_user::text AS me`).then(([r]) => r);
@@ -150,7 +151,7 @@ describe('the one path from PPG to PostgreSQL', () => {
   it('refuses every other database before it connects', async () => {
     const { port, password } = settings();
     for (const wrong of [{ port: 55432, database: settings().database }, { port, database: 'ppg' }, { port, database: 'postgres' }, { port, database: 'ppg_test_template' }]) {
-      await assert.rejects(openPostgres({ password, ...wrong }), /not a test database of a disposable installation/);
+      await assert.rejects(openPostgres({ password, ...wrong }, 'ppg_app', allClear), /not a test database of a disposable installation/);
     }
   });
 
@@ -164,7 +165,7 @@ describe('the one path from PPG to PostgreSQL', () => {
     await new Promise((done) => free.close(done));
     const env = { ...rest, PORT: String(web), PPG_PG_DATABASE: database, PPG_PG_PORT: String(port), PPG_PG_PASSWORD: password, PPG_PG_LOGIN_PASSWORD: loginPassword, PPG_FAILURE_RECORD: join(folder, 'logout-failures.jsonl') };
     const once = async (work: (url: string) => Promise<void>) => {
-      const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(src, 'server.ts')], { env });
+      const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(import.meta.dirname, '..', 'server-all-clear.ts')], { env });
       const ended = new Promise((done) => server.once('exit', done));
       try {
         let out = '';
@@ -212,7 +213,7 @@ describe('the one path from PPG to PostgreSQL', () => {
       [{ ...all, PPG_PG_DATABASE: 'ppg' }, /was refused \(this is not a test database/],
     ] as const) {
       const { PPG_TEST_PG: _omit, ...rest } = process.env;
-      const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(src, 'server.ts')], { env: { ...rest, ...env }, encoding: 'utf8', timeout: 20_000 });
+      const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(import.meta.dirname, '..', 'server-all-clear.ts')], { env: { ...rest, ...env }, encoding: 'utf8', timeout: 20_000 });
       assert.equal(r.status, 1);
       assert.match(r.stderr, told);
       assert.equal(r.stderr.includes('wrong-synthetic-password') || r.stderr.includes(password) || r.stderr.includes(loginPassword), false);

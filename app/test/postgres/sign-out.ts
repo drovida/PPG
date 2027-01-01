@@ -282,7 +282,7 @@ describe('PPG is killed in the middle of a sign-out', () => {
         import { Server } from 'node:net';
         const { listen } = Server.prototype; // it takes any free port, and says which
         Server.prototype.listen = function (...a) { this.once('listening', () => console.log('port ' + this.address().port + ';')); return listen.apply(this, a); };
-        await import(${JSON.stringify(new URL('../../src/server.ts', import.meta.url).href)});`], { env, cwd: appDir });
+        await import(${JSON.stringify(new URL('../server-all-clear.ts', import.meta.url).href)});`], { env, cwd: appDir });
       const ended = new Promise((done) => server.once('exit', done));
       const undo = c.refuse.map(db.refuse);
       try {

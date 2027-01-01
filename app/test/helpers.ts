@@ -10,6 +10,7 @@ import { publicDir } from '../src/config.ts';
 import { openDatabase } from '../src/db.ts';
 import type { PostgresData } from '../src/organization-data-pg.ts';
 import { findUserByEmail, insertUser } from '../src/store.ts';
+import { allClear } from './all-clear.ts';
 import type { Role } from './pg-test-database.ts';
 
 /** Synthetic test password; the in-memory database is discarded after each test file. */
@@ -88,7 +89,7 @@ async function onTestDatabase({ failureRecord = '', port: relay }: Options) {
   started = true;
   const { database, port, appPassword, loginPassword } = pgTest!.target;
   const { openPostgresData } = await import('../src/organization-data-pg.ts');
-  return { db: testDatabase(), postgres: await openPostgresData({ database, port: relay ?? port, password: appPassword, loginPassword }, failureRecord) };
+  return { db: testDatabase(), postgres: await openPostgresData({ database, port: relay ?? port, password: appPassword, loginPassword }, failureRecord, allClear) };
 }
 
 function onSqlite(options: Options) {
@@ -111,6 +112,7 @@ async function serve({ db, postgres }: { db: DatabaseSync; postgres: PostgresDat
 
   // Without a file, a separate record of a failed logout cannot be saved. Tests that need one name it.
   const server = createServer(createApp(postgres ?? db, { publicDir, sessionTtlMs: options.sessionTtlMs, failureRecord: options.failureRecord ?? '' }));
+  server.keepAliveTimeout = 0; // a test holds this whole program still for seconds; a connection closed meanwhile would fail its next request
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

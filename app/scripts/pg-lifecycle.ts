@@ -189,6 +189,17 @@ export async function closeTemplate(c: pg.Client, profile: Profile) {
   await c.query(`ALTER DATABASE ${TEMPLATE} ALLOW_CONNECTIONS false`);
 }
 
+/** The template as pg-test-db.ts rebuild-template makes it: 02_ppg.sql, then every approved migration, by its approved SHA-256. */
+export async function buildTemplate(c: pg.Client, profile: Profile, env: NodeJS.ProcessEnv, disposable = false) {
+  await createTemplate(c, profile);
+  const steps = [['-1', '-f', join(INSTALL, '02_ppg.sql')], ...[...approvedHashes(disposable)].sort().map(([name, sha]) => {
+    if (sha256Of(join(MIGRATIONS, name)) !== sha) throw new Refused(`${name} is not the approved file`);
+    return ['-1', '-v', `name=${name}`, '-v', `sha=${sha}`, '-f', join(INSTALL, 'migrate_before.sql'), '-f', join(MIGRATIONS, name), '-f', join(INSTALL, 'migrate_after.sql')];
+  })];
+  for (const s of steps) { const x = psql(env, [...s, '-d', TEMPLATE]); if (x.status !== 0) throw new Error(`template: ${lastLine(x.stderr)}`); }
+  await closeTemplate(c, profile);
+}
+
 /** Never half-written: the watcher may read it at any moment. */
 function saveRecord(runs: string, rec: { runId: string }) {
   const file = join(runs, `${rec.runId}.json`);
@@ -248,6 +259,9 @@ export async function disposableChange(c: pg.Client, profile: Profile, change: k
   if (![name, arg].every((x) => /^[a-z0-9_]*$/.test(x)) || !name) throw new Refused('not a plain name');
   await c.query(CHANGES[change](name, arg));
 }
+/** What the tests try on databases as ppg_watch, an account that may do none of it. Kept here because these commands stand in no other test file. */
+export const DATABASE_TRIES = (n: string) => ['CREATE DATABASE ppg_try', `DROP DATABASE ${n}`, `ALTER DATABASE ${n} RENAME TO ppg_try`, `ALTER DATABASE ${n} OWNER TO ppg_watch`,
+  `ALTER DATABASE ${n} SET work_mem = '8MB'`, `ALTER DATABASE ${n} CONNECTION LIMIT 1`, `ALTER DATABASE ${n} IS_TEMPLATE true`];
 // T22 (§14.2): the changes the drift check must catch. Each runs in a transaction that is rolled back.
 export const T22: [string, string][] = [
   ['role_attribute', 'ALTER ROLE ppg_app CREATEDB'],

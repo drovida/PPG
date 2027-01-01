@@ -5,6 +5,8 @@
 //   The same with --failsafe or --door                                            only one part of pg-failsafe-test.ts
 //   The same with --in-flight                                                     only the tests of pg-inflight-test.ts
 //   The same with --slow-disk, --damage or --stopped                              only one part of pg-limits-test.ts
+//   The same with --self                                                          only the tests of pg-self-test.ts
+//   The same with --rights or --ppg                                               M3 part 1: pg-rights-test.ts, and with PPG itself pg-stop-test.ts
 //
 // It builds the instance (pg-dev.ts --throwaway: setup, the approved migrations through a change window), adds the watcher's
 // account (db/install/watch_role.sql) and its two pg_hba lines, and then makes the changes the watcher has to notice.
@@ -24,6 +26,9 @@ import * as F from './pg-failsafe-test.ts';
 import { inFlight } from './pg-inflight-test.ts';
 import * as M from './pg-limits-test.ts';
 import * as B from './pg-optionb-test.ts';
+import * as R from './pg-rights-test.ts';
+import { self } from './pg-self-test.ts';
+import { ppg } from './pg-stop-test.ts';
 import * as W from './pg-watch.ts';
 
 const PORT = 55433;
@@ -124,11 +129,24 @@ try {
   writeFileSync(HBA, readFileSync(HBA, 'utf8').replace('# 3. Explicit', ['127.0.0.1/32', '::1/128     ']
     .map((a) => `host     ppg,postgres,template1      ppg_watch                          ${a}   scram-sha-256\n`).join('') + '# 3. Explicit'));
   await reload();
-  const part = Object.entries({ '--failsafe': F.failsafe, '--door': F.door, '--in-flight': inFlight, '--slow-disk': M.slowDisk, '--damage': M.damage, '--stopped': M.stopped }).find(([name]) => args.includes(name))?.[1];
+  const context: B.Context = { root: ROOT, watch: WATCH, runs: RUNS, hba: HBA, port: PORT, superPw, options: { ...options, service: join(ROOT, 'service', 'service.jsonl'), program: join(L.DEV_HOME, 'pgsql'), app: L.APP }, key, passphrase, result, record, mark, pgDev, pgCtl,
+    started: () => { startedAfter = new Date(); }, startedAfter: () => startedAfter, dataDir: DATA };
+  if (args.includes('--rights') || args.includes('--ppg')) {
+    pgDev('app-passwords');
+    const place = { root: ROOT, runs: RUNS, port: PORT, c, profile, superPw, watchPw, hba: HBA, reload, result, record };
+    const d = await R.ppgDatabase(place);
+    const fit = await R.rights(place, d);
+    if (args.includes('--rights')) throw DONE;
+    if (!fit) throw new Error('nothing is built on the account ppg_watch until its rights pass');
+    await down();
+    await B.run({ ...context, ppg: d, options: { ...context.options, inside: d.inside } }, ppg);
+    await up();
+    throw DONE;
+  }
+  const part = Object.entries({ '--failsafe': F.failsafe, '--door': F.door, '--in-flight': inFlight, '--slow-disk': M.slowDisk, '--damage': M.damage, '--stopped': M.stopped, '--self': self }).find(([name]) => args.includes(name))?.[1];
   if (part || args.includes('--option-b')) {
     await down();
-    await B.run({ root: ROOT, watch: WATCH, runs: RUNS, hba: HBA, port: PORT, superPw, options: { ...options, service: join(ROOT, 'service', 'service.jsonl'), program: join(L.DEV_HOME, 'pgsql'), app: L.APP, closedDoor: part === F.door, guarded: part === M.stopped }, key, passphrase, result, record, mark, pgDev, pgCtl,
-      started: () => { startedAfter = new Date(); }, startedAfter: () => startedAfter, dataDir: DATA }, part);
+    await B.run({ ...context, options: { ...context.options, closedDoor: part === F.door, guarded: part === M.stopped } }, part);
     await up();
     throw DONE;
   }
@@ -179,7 +197,9 @@ try {
   result('PRIV.no_statement_texts', !shown.includes('a-secret-in-a-statement'), "ppg_watch sees who is connected, not the text of anybody's statements");
   const after = (await c.query("SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = 'ppg_app'")).rows[0];
   const members = Number((await c.query("SELECT count(*) AS n FROM pg_auth_members WHERE member = 'ppg_app'::regrole")).rows[0].n);
-  result('PRIV.ppg_app_unchanged', JSON.stringify(before) === JSON.stringify(after) && members === 0 && await tryAs(app, 'SELECT ppg_watch.sessions()') !== 'ok', 'ppg_app has no new attribute, membership or function');
+  const given = (await p.query("SELECT string_agg(relname || ' ' || relacl::text, ', ') AS x FROM pg_class WHERE relnamespace = 'ppg_watch'::regnamespace")).rows[0].x;
+  result('PRIV.ppg_app_one_view', JSON.stringify(before) === JSON.stringify(after) && members === 0 && await tryAs(app, 'SELECT ppg_watch.sessions()') !== 'ok' && /^written \{postgres=\w+\/postgres,ppg_app=r\/postgres\}$/.test(given),
+    `ppg_app has no new attribute, membership or function, and one new right: to read ppg_watch.written (${given})`);
   // BL-18's open question: could the check run as ppg_app at all?
   await app.query('SET search_path = pg_catalog, pg_temp');
   await w2.query('SET search_path = pg_catalog, pg_temp');
@@ -563,12 +583,8 @@ try {
   await w.close();
   for (const f of (await import('node:fs')).readdirSync(RUNS).filter((x) => !x.includes('dropped'))) renameSync(join(RUNS, f), join(RUNS, f.replace('.json', '.dropped.json')));
   w = W.startWatcher(options);
-  await L.createTemplate(c, profile);
   const env = L.pgEnv(join(ROOT, 'secrets'), PORT);
-  const steps = [['-1', '-f', join(L.INSTALL, '02_ppg.sql')], ...[...L.approvedHashes()].sort().map(([name, sha]) => ['-1', '-v', `name=${name}`, '-v', `sha=${sha}`,
-    '-f', join(L.INSTALL, 'migrate_before.sql'), '-f', join(L.MIGRATIONS, name), '-f', join(L.INSTALL, 'migrate_after.sql')])];
-  for (const s of steps) { const x = L.psql(env, [...s, '-d', L.TEMPLATE]); if (x.status !== 0) throw new Error(`template: ${L.lastLine(x.stderr)}`); }
-  await L.closeTemplate(c, profile);
+  await L.buildTemplate(c, profile, env);
   await rebase();
   const made: L.RunRecord[] = [];
   const each: number[] = [];
@@ -658,7 +674,11 @@ try {
   const verify = () => L.checkLines(env, 'ppg').filter((l) => !l.startsWith('PASS|')).map((l) => l.split('|')[1]);
   record('ROLLBACK.verify_with_the_account', `verify objects to: ${verify().join(', ')}. Its lists would have to change with the ADR if the account is approved`);
   for (const text of ['DROP FUNCTION ppg_watch.sessions()', 'DROP SCHEMA ppg_watch', 'REVOKE SELECT (rolname, xmin) ON pg_catalog.pg_authid FROM ppg_watch',
-    'REVOKE CONNECT ON DATABASE ppg FROM ppg_watch', 'DROP ROLE ppg_watch']) await c.query(text);
+    'REVOKE CONNECT ON DATABASE ppg FROM ppg_watch', 'DROP ROLE ppg_watch', 'GRANT TEMPORARY ON DATABASE postgres TO PUBLIC']) await c.query(text);
+  for (const text of ['DROP VIEW ppg_watch.written', 'DROP SCHEMA ppg_watch', 'REVOKE SELECT (id) ON ppg_privileged.ddl_log FROM ppg_app', 'REVOKE USAGE ON SCHEMA ppg_privileged FROM ppg_app']) await p.query(text);
+  const t1 = await L.connect(PORT, superPw, 'template1');
+  for (const x of [c, p, t1]) await x.query('GRANT EXECUTE ON FUNCTION lo_creat(integer), lo_create(oid), lo_from_bytea(oid, bytea) TO PUBLIC');
+  await t1.end();
   writeFileSync(HBA, readFileSync(HBA, 'utf8').split('\n').filter((l) => !l.includes('ppg_watch')).join('\n'));
   await reload();
   const left = verify();

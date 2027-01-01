@@ -27,6 +27,13 @@ export class SaveUnclear extends Error {
   }
 }
 
+/** PPG has stopped (stop.ts): it has no connection to the database and gives out nothing. The message is for the user. */
+export class ServiceStopped extends Error {
+  constructor(message = 'PPG stopped before it answered. It is not known whether this was saved.') {
+    super(message);
+  }
+}
+
 /**
  * What may be logged about a PostgreSQL error: its code and the name of the broken rule. Its message and
  * details can repeat typed text or records (SD3.1 rule 2). Undefined when it is another kind of error.
@@ -49,6 +56,7 @@ const GROUPS: Record<string, string> = {
 export function causeGroup(err: unknown): string {
   if (err instanceof SaveUnclear) return err.group;
   if (err instanceof DatabaseBusy) return 'timeout';
+  if (err instanceof ServiceStopped) return 'service_stopped';
   const { code = '', severity, message = '' } = (err ?? {}) as { code?: string; severity?: string; message?: string };
   if (severity) return GROUPS[code] ?? (code.startsWith('23') ? 'refused_by_rule' : /^(08|57P)/.test(code) ? 'connection_lost' : 'other');
   // The driver's own errors: a network code, or a text of its own.

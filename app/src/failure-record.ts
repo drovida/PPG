@@ -17,7 +17,7 @@ const uuid = (value: unknown) => typeof value === 'string' && UUID.test(value);
 const time = (value: unknown) => typeof value === 'string' && TIME.test(value);
 const oneOf = (...values: unknown[]) => (value: unknown) => values.includes(value);
 /** The words for a cause on PostgreSQL (causeGroup in errors.ts). */
-const cause = oneOf('disk_full', 'read_only', 'io_error', 'refused_by_rule', 'not_permitted', 'timeout', 'connection_lost', 'other');
+const cause = oneOf('disk_full', 'read_only', 'io_error', 'refused_by_rule', 'not_permitted', 'timeout', 'connection_lost', 'service_stopped', 'other');
 /** The lines that PPG writes on PostgreSQL, and what each field may hold. Nothing typed, no token and no message fits in. */
 const KINDS: Record<string, Record<string, (value: unknown) => boolean>> = {
   logout_audit_failed: {
@@ -26,7 +26,7 @@ const KINDS: Record<string, Record<string, (value: unknown) => boolean>> = {
   },
   // Just before the last attempt to end the session, which leaves nothing in the database.
   logout_end_attempt: { incident: uuid, userId: uuid, session: oneOf('unknown') },
-  // The database never answered, so nobody knows whose logout it was: the first, and how many followed.
+  // The database never answered, or PPG had stopped, so nobody knows whose logout it was: the first, and how many followed.
   logout_unidentified: { session: oneOf('not_ended'), cause },
   logout_unidentified_total: {
     from: time, to: time,
@@ -85,7 +85,7 @@ export function recordLogout(file: string, { event, ...fields }: { event: string
 }
 
 /**
- * Logouts that the database never answered (PO-R4-02, PO-R4-03). The first gets a line at once. Those of the next ten minutes
+ * Logouts that the database never answered, or that came while PPG was stopped (PO-R4-02 to -04). The first gets a line at once. Those of the next ten minutes
  * are only counted, and flush() writes the number: after the ten minutes, and at an orderly end. Accepted: their exact
  * times are not kept, and the number is lost if PPG crashes first.
  */
@@ -96,8 +96,8 @@ export function unidentifiedLogouts(file: string) {
     timer = setTimeout(flush, 10 * 60_000);
     timer.unref();
   };
-  const warn = (recorded: string) =>
-    console.error(`SECURITY: a logout was not carried out, because the database did not answer. Separate record saved: ${recorded}.`);
+  const warn = (cause: string, recorded: string) =>
+    console.error(`SECURITY: a logout was not carried out, because ${cause === 'service_stopped' ? 'PPG has stopped' : 'the database did not answer'}. Separate record saved: ${recorded}.`);
   function flush(): void {
     clearTimeout(timer);
     timer = undefined;
@@ -111,13 +111,13 @@ export function unidentifiedLogouts(file: string) {
       if (!timer) {
         const recorded = recordLogout(file, { event: 'logout_unidentified', session: 'not_ended', cause });
         if (recorded) start(); // if not, the next one tries again
-        return warn(recorded ? 'yes' : 'NO');
+        return warn(cause, recorded ? 'yes' : 'NO');
       }
       const now = new Date().toISOString();
       counted ??= { from: now, to: now, causes: {} };
       counted.to = now;
       counted.causes[cause] = (counted.causes[cause] ?? 0) + 1;
-      warn('counted');
+      warn(cause, 'counted');
     },
   };
 }

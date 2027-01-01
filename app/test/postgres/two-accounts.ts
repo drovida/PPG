@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { appDir } from '../../src/config.ts';
 import { openPostgres } from '../../src/postgres.ts';
+import { allClear } from '../all-clear.ts';
 import { PASSWORD, RWANDA, startTestServer, testDatabase } from '../helpers.ts';
 import type { TestServer } from '../helpers.ts';
 import { COMMIT, startRelay } from './relay.ts';
@@ -75,7 +76,7 @@ describe('the two accounts of PPG', () => {
 
   it('PPG refuses to start with a wrong or a too powerful account, and each password opens one account only', async () => {
     const { port, database, appPassword, loginPassword, superuserPassword } = settings();
-    const as = (account: string, password: string) => openPostgres({ port, database, password }, account);
+    const as = (account: string, password: string) => openPostgres({ port, database, password }, account, allClear);
     await assert.rejects(as('ppg_login', appPassword), { code: '28P01' });
     await assert.rejects(as('ppg_app', loginPassword), { code: '28P01' });
     await assert.rejects(as('postgres', superuserPassword), /must connect as postgres, without special rights/);
@@ -93,7 +94,7 @@ describe('the two accounts of PPG', () => {
 
   it('nothing of one request stays behind on a connection of ppg_login', async () => {
     const { port, database, loginPassword } = settings();
-    const login = await openPostgres({ port, database, password: loginPassword }, 'ppg_login');
+    const login = await openPostgres({ port, database, password: loginPassword }, 'ppg_login', allClear);
     const token = 'made-up-token'.padEnd(43, 'x');
     try {
       const look = (q: (sql: string) => Promise<any[]>) => q("SELECT session_user::text AS me, coalesce(current_setting('ppg.session_token', true), '') AS token").then(([r]) => r);

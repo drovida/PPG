@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,6 +45,21 @@ export function requiredFailureRecordPath(): string {
     process.exit(1);
   }
   return path;
+}
+
+/**
+ * What PPG needs to know whether it may work on PostgreSQL (D-056, stop.ts). No default, and nothing here can switch it off.
+ * The watcher's folder also holds the public key with which the Product Owner's approvals are checked.
+ */
+export function requiredStopPlace(): { service: string; watch: string; approver: string } {
+  const [service, watch] = [process.env.PPG_SERVICE_RECORD?.trim(), process.env.PPG_WATCH_FOLDER?.trim()];
+  try {
+    if (service && watch) return { service, watch, approver: readFileSync(join(watch, 'approver.pub'), 'utf8') };
+  } catch {
+    // said below
+  }
+  console.error('PPG did not start: on PostgreSQL it also needs PPG_SERVICE_RECORD, a file outside the database and this repository, and PPG_WATCH_FOLDER, the folder of the running watcher.');
+  process.exit(1);
 }
 
 export const port = Number(process.env.PORT ?? 3000);

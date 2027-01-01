@@ -38,9 +38,11 @@
 | `06_EXECUTION_READINESS/OI-017_TEST_EXECUTION_HISTORY_B1-B5_2026-12-17.md` | Every recorded run up to B5 | Evidence, append only |
 | `06_EXECUTION_READINESS/M1_IMPLEMENTATION_REPORT_2026-12-30.md` | Milestone M1: what was built, the results criterion by criterion, limits | Dated record. M1 ACCEPTED by the Product Owner on 30 Dec 2026, within its authorized scope |
 | `06_EXECUTION_READINESS/M2_IMPLEMENTATION_REPORT_2026-12-30.md` | Milestone M2: what is built, the results criterion by criterion, and migration `0006` with its fingerprint | Dated record. M2 ACCEPTED by the Product Owner on 30 Dec 2026, within its authorized scope. `0006` is allowed in disposable installations only; any other use needs the Product Owner's approval of its SHA-256 |
+| `06_EXECUTION_READINESS/M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md` | Milestone M3 part 1: how PPG stops and stays stopped, the results point by point, limits | Dated record. M3 part 1 ACCEPTED by the Product Owner on 1 Jan 2027, within its authorized scope. Condition 3 for `ppg_watch` stays not met |
 | `06_EXECUTION_READINESS/PF_SLICE_1_SCOPE_2026-12-14.md` | Scope of the next feature | PROPOSED, not approved |
 | `06_EXECUTION_READINESS/OI-017_OUTSIDE_SPECIALIST_BRIEF_2026-12-16.md` | Brief for the outside review | PROPOSED, waits for A-5 |
 | `06_EXECUTION_READINESS/B6_DESIGN/README.md` | Index of the B6 design, its blockers and open decisions | Current |
+| `06_EXECUTION_READINESS/B6_DESIGN/B6_PO_DECISIONS_AND_M3_READINESS.md` | The ten questions for the Product Owner about B6 and M3, with the answers given so far word for word | Current. Questions 1 to 3 answered; the rest open. Not yet in `DECISION_LOG.md` |
 | `06_EXECUTION_READINESS/B6_DESIGN/PRODUCT_OWNER_DECISIONS_2026-12-19.md` | Twenty decisions, word for word | Given by the Product Owner; not yet in `DECISION_LOG.md` |
 | `06_EXECUTION_READINESS/B6_DESIGN/PPG_OI-017_SIGN_IN_DESIGN_REVISION_5_ISSUE_3_PROPOSED_2026-12-24.md` | Sign-in, logout, drift stop, tests | PROPOSED, not approved |
 | `06_EXECUTION_READINESS/B6_DESIGN/PPG_DECISION_1_CONSOLIDATED_2026-12-27.md` | The words of Decisions 1, 7 and 9, with throwaway tests | PROPOSED, not approved |

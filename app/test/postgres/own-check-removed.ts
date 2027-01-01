@@ -21,7 +21,7 @@ const BROKEN: Record<string, [from: string, to: string][]> = {
     ["      return findCodeFormat(row?.fcp_code_format ?? null);", "      return findCodeFormat(row?.fcp_code_format ?? 'compassion-rw-v1');"],
   ],
   // The one path itself stays as it is. The test only gets to use it directly, for the FCP boundary.
-  'postgres.ts': [['  return { transaction, close: () => pool.end() };', '  globalThis.__transaction ??= transaction;\n  return { transaction, close: () => pool.end() };']],
+  'postgres.ts': [['  return { transaction, close };', '  globalThis.__transaction ??= transaction;\n  return { transaction, close };']],
 };
 
 describe('without the checks of PPG itself', () => {

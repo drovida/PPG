@@ -5,6 +5,7 @@ import type { DuplicateUnit, OrganizationData } from './organization-data.ts';
 import { openPostgres } from './postgres.ts';
 import type { Query } from './postgres.ts';
 import { postgresAccounts, profile } from './sign-in-pg.ts';
+import type { Check } from './stop.ts';
 import type { Organization, Unit } from './store.ts';
 import type { Role } from './tenancy.ts';
 import { isUuid, nameKey } from './validation.ts';
@@ -14,14 +15,16 @@ import { isUuid, nameKey } from './validation.ts';
 
 export type PostgresData = Awaited<ReturnType<typeof openPostgresData>>;
 
-export async function openPostgresData(settings: PostgresSettings, failureRecord: string) {
-  const postgres = await openPostgres(settings);
-  const login = await openPostgres({ ...settings, password: settings.loginPassword }, 'ppg_login').catch(async (err) => {
+export async function openPostgresData(settings: PostgresSettings, failureRecord: string, check: Check) {
+  const postgres = await openPostgres(settings, 'ppg_app', check);
+  const login = await openPostgres({ ...settings, password: settings.loginPassword }, 'ppg_login', check).catch(async (err) => {
     await postgres.close();
     throw err;
   });
   const { close: closeAccounts, ...accounts } = postgresAccounts(postgres, login, failureRecord);
   return {
+    /** Whether PPG may work at all (D-056). */
+    check,
     /** Signing in, signing out and "who am I?". */
     accounts,
     async close(): Promise<void> {

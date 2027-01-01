@@ -30,7 +30,7 @@ describe('PostgreSQL is busy or breaks', () => {
     try {
       other.exec('BEGIN');
       other.exec('LOCK TABLE ppg.units IN EXCLUSIVE MODE');
-      // Five requests use all connections and wait for the lock. The sixth gets no connection.
+      // Four requests use all connections (the fifth of ppg_app is for PPG's own look) and wait for the lock. The others get none.
       const answers = await Promise.all(['RW9401', 'RW9402', 'RW9403', 'RW9404', 'RW9405', 'RW9406'].map((code) => add(`FCP ${code}`, code)));
       assert.deepEqual(answers.map((r) => [r.status, r.json.error.code]), Array(6).fill([503, 'busy']));
     } finally {

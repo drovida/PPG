@@ -26,10 +26,11 @@ This document does not authorize software implementation.
 |---|---|---|
 | **M1** | Organizations and FCPs work on PostgreSQL, and every group of tests gets its own fresh database | **ACCEPTED** on 30 Dec 2026, within its authorized scope: disposable test installations only. Results and limits: `06_EXECUTION_READINESS/M1_IMPLEMENTATION_REPORT_2026-12-30.md` |
 | **M2** | Sign-in, sign-out and accounts work on PostgreSQL (below) | **ACCEPTED** on 30 Dec 2026, within its authorized scope: disposable test installations only, migration `0006` included (your decision C). Results and limits: `06_EXECUTION_READINESS/M2_IMPLEMENTATION_REPORT_2026-12-30.md` |
-| **M3** | PPG stops when somebody changes the database's protection (D-056), and can come back | Waits for the decisions in `06_EXECUTION_READINESS/B6_DESIGN/README.md` |
+| **M3 part 1** | PPG stops when somebody changes the database's protection (D-056), and stays stopped | **ACCEPTED** on 1 Jan 2027, within its authorized scope: disposable test installations only. Condition 3 for the watcher's account stays not met. Results and limits: `06_EXECUTION_READINESS/M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md` |
+| **M3 part 2** | PPG can come back after a stop | Not authorized. Waits for questions 4 to 8 in `06_EXECUTION_READINESS/B6_DESIGN/B6_PO_DECISIONS_AND_M3_READINESS.md` |
 | **M4** | PPG runs on the development installation | Waits for M3, the acceptance of B6, and the review and approval of `0006` for that installation (PO-R4-07) |
 
-M1 changes no status of B6 (BLOCKED), D-056 (OPEN) or `OI-017` (OPEN), and neither does M2.
+M1 changes no status of B6 (BLOCKED), D-056 (OPEN) or `OI-017` (OPEN), and neither do M2 and M3 part 1.
 
 ### M2 (accepted 30 Dec 2026): sign-in, sign-out and accounts on PostgreSQL
 
@@ -290,3 +291,7 @@ No phase is considered complete because code exists. It is complete only when it
 
 - Added the status update below the table and the section "Next implementation milestone". No phase, stage or exit criterion was changed, and no scope was approved.
 - That section is now "Implementation milestones": M1 recorded as accepted, and the build task M2 prepared, then authorized the same day for disposable installations. No phase, stage or exit criterion was changed.
+
+## Notes added 1 January 2027
+
+- Milestone M3 split into its two parts: part 1 recorded as accepted, part 2 not authorized. No phase, stage or exit criterion was changed.

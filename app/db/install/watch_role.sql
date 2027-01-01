@@ -1,4 +1,5 @@
--- PROPOSED, NOT APPROVED: the account of the database watcher (scripts/pg-watch.ts). Run as the superuser in "postgres".
+-- The account of the database watcher (scripts/pg-watch.ts). Run as the superuser in "postgres"; its last parts change to "template1" and "ppg".
+-- For disposable installations only, under the Product Owner's seven conditions of 30 December 2026 (B6_PO_DECISIONS_AND_M3_READINESS.md).
 -- It refuses the development instance: a new account, a new right on ppg and two new pg_hba lines change ADR-001 §3.1,
 -- §3.2a and §3.2c, and need the Product Owner's approval first. pg-watch-test.ts runs it on a throwaway instance.
 DO $do$
@@ -12,14 +13,17 @@ END $do$;
 
 BEGIN;
 -- Not a superuser, no BYPASSRLS, no table of ppg, no write right. Its password is set separately, as a SCRAM hash.
-CREATE ROLE ppg_watch LOGIN INHERIT CONNECTION LIMIT 13; -- 5 for the watcher, 3 for a proposed baseline beside it, 5 for a watcher that was just ended
+CREATE ROLE ppg_watch LOGIN INHERIT CONNECTION LIMIT 10; -- 5 for the watcher, 6 if PPG uses a test database; the rest for a watcher that was just ended
+-- PostgreSQL lets every account change its own password and default settings. One setting of its own in every place where it may sign in,
+-- so that a change that is put back leaves a trace: without a row there would be nothing to compare.
+ALTER ROLE ppg_watch SET search_path = pg_catalog, pg_temp;
+ALTER ROLE ppg_watch IN DATABASE postgres SET search_path = pg_catalog, pg_temp;
+ALTER ROLE ppg_watch IN DATABASE template1 SET search_path = pg_catalog, pg_temp;
 -- 1. The 24 settings PostgreSQL hides from an ordinary account. Settings only, no data.
 GRANT pg_read_all_settings TO ppg_watch WITH INHERIT TRUE, SET FALSE;
--- 2. The system catalogs of ppg. Any account that may connect can read them; the tables stay closed.
-GRANT CONNECT ON DATABASE ppg TO ppg_watch;
--- 3. That a role or its password was written again, never the password hash.
+-- 2. That a role or its password was written again, never the password hash.
 GRANT SELECT (rolname, xmin) ON pg_catalog.pg_authid TO ppg_watch;
--- 4. Who is connected, without pg_read_all_stats: that role would also show the text of everybody's statements.
+-- 3. Who is connected, without pg_read_all_stats: that role would also show the text of everybody's statements.
 CREATE SCHEMA ppg_watch;
 -- superuser: is one, or may become one (SET ROLE); null if the account can't be determined, for example because it was dropped.
 -- badge: a fingerprint of the application name, never the name itself.
@@ -35,4 +39,11 @@ $fn$;
 REVOKE ALL ON FUNCTION ppg_watch.sessions() FROM PUBLIC;
 GRANT USAGE ON SCHEMA ppg_watch TO ppg_watch;
 GRANT EXECUTE ON FUNCTION ppg_watch.sessions() TO ppg_watch;
+-- 4. What PostgreSQL gives to everybody, and ppg_watch must not have: temporary tables, and "large objects" in every database.
+REVOKE TEMPORARY ON DATABASE postgres, template1 FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION pg_catalog.lo_creat(integer), pg_catalog.lo_create(oid), pg_catalog.lo_from_bytea(oid, bytea) FROM PUBLIC;
 COMMIT;
+\connect template1
+REVOKE EXECUTE ON FUNCTION pg_catalog.lo_creat(integer), pg_catalog.lo_create(oid), pg_catalog.lo_from_bytea(oid, bytea) FROM PUBLIC;
+\connect ppg
+\ir watch_database.sql

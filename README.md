@@ -4,12 +4,12 @@ This is the start page. It says where PPG stands, what to read and where things 
 
 **PPG is a development build with synthetic data only.** Nothing here authorizes a pilot, a deployment or real records, and nothing here is formal Compassion/FCP policy or legal advice. Rules marked `OPEN`, `PROPOSED`, `INITIAL PROFILE` or `VALIDATION REQUIRED` must not be built as if they were decided.
 
-## Where PPG stands (30 December 2026)
+## Where PPG stands (1 January 2027)
 
 - **Works today:** Feature 01, Organizations and FCPs, with sign-in and an audit trail. It runs on SQLite. It isn't merged into `main`.
-- **Works in disposable test installations only:** Organizations and FCPs on PostgreSQL, the database that enforces their separation itself (build steps B1 to B5), with sign-in, sign-out and made-up accounts (milestones M1 and M2). All of these are accepted within their authorized scope.
+- **Works in disposable test installations only:** Organizations and FCPs on PostgreSQL, the database that enforces their separation itself (build steps B1 to B5), with sign-in, sign-out and made-up accounts (milestones M1 and M2). PPG stops there when somebody changes the database's protection, and it stays stopped (M3 part 1). All of these are accepted within their authorized scope.
 - **BLOCKED:** build step B6, PPG's full move to that database.
-- **Next:** milestone M3 in `IMPLEMENTATION_ROADMAP.md`: PPG stops when somebody changes the database's protection, and can come back. It isn't authorized, and waits for the Product Owner's decisions in `06_EXECUTION_READINESS/B6_DESIGN/README.md`.
+- **Next:** milestone M3 part 2 in `IMPLEMENTATION_ROADMAP.md`: PPG can come back after a stop. It isn't authorized, and waits for the Product Owner's answers to questions 4 to 8 in `06_EXECUTION_READINESS/B6_DESIGN/B6_PO_DECISIONS_AND_M3_READINESS.md`.
 
 The full picture is in `PPG_DOCUMENT_GOVERNANCE_RESET_AND_DEVELOPMENT_BASELINE.md`, sections 11 to 14.
 

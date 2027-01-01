@@ -15,6 +15,7 @@ import pg from 'pg';
 import * as G from './pg-gate.ts';
 import * as L from './pg-lifecycle.ts';
 import type { Tools } from './pg-optionb-test.ts';
+import * as W from './pg-watch.ts';
 
 /**
  * People who save without a pause, in a table that exists only here, with PostgreSQL's own time of every COMMIT (when it enters its
@@ -243,6 +244,11 @@ export async function door(t: Tools) {
     "CREATE FUNCTION pg_temp.f() RETURNS int LANGUAGE c AS 'x', 'y'", "SELECT set_config('session_authorization', 'postgres', false)", "SELECT pg_terminate_backend(pid) FROM ppg_watch.sessions() WHERE account = 'ppg_app'"];
   const worked: string[] = [];
   for (const [user, password, db] of [['ppg_app', appPw, 'ppg'], ['ppg_backup', pw, 'ppg'], ['ppg_watch', t.x.options.password, 'postgres']]) {
+    if (user === 'ppg_watch') {
+      await sleep(1000);
+      result('DR.from_inside', worked.length === 0 && ppg.code === null, worked.length ? `WORKED: ${worked.join('; ')}` : `ppg_app and ppg_backup each tried ${tricks.length + 2} ways to become a superuser, to change the rules or to end PPG's connections: all refused. PPG goes on`);
+      if (ppg.code !== null) ppg = await t.recover();
+    }
     await t.answers(ppg); // so that a connection of ppg_app is there to be ended
     const c = await t.superuser(db, {}, user, password);
     for (const trick of tricks) await c.query(trick).then(() => worked.push(`${user}: ${trick}`), () => {});
@@ -250,8 +256,10 @@ export async function door(t: Tools) {
     await c.end();
     for (const options of ['-c role=postgres', '-c session_authorization=postgres']) if (await enter('127.0.0.1', user, password, { database: db, options }) === 'SIGNED IN') worked.push(`${user} with ${options}`);
   }
-  await sleep(1000);
-  result('DR.from_inside', worked.length === 0 && ppg.code === null, worked.length ? `WORKED: ${worked.join('; ')}` : `ppg_app, ppg_backup and ppg_watch each tried ${tricks.length + 2} ways to become a superuser, to change the rules or to end PPG's connections: all refused. PPG goes on`);
+  await t.until(() => ppg.code !== null, 3000);
+  result('DR.from_inside_as_ppg_watch', worked.length === 0, worked.length ? `WORKED: ${worked.join('; ')}` : `ppg_watch tried the same ${tricks.length + 2} ways: all refused`);
+  // Somebody else who stays as ppg_watch stops PPG (C5 in pg-self-test.ts). A visit this short can fall between two looks: a limit, no pass.
+  record('DR.short_visit_as_ppg_watch', `these visits took a few hundredths of a second each: ${ppg.code === null ? 'NOT noticed, PPG went on' : `noticed, PPG stopped: ${t.service().last.reasons.slice(0, 2).join(' / ')}`}`);
   if (ppg.code !== null) ppg = await t.recover();
 
   // ---------------------------------------------------------------- past the running server

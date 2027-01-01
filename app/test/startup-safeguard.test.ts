@@ -16,7 +16,7 @@ describe('database startup safeguard', () => {
   let copy: string;
   before(() => {
     copy = mkdtempSync(join(tmpdir(), 'ppg-startup-'));
-    for (const part of ['src', 'scripts', 'public', 'package.json', ...words([], ['node_modules'])]) cpSync(join(appDir, part), join(copy, part), { recursive: true });
+    for (const part of ['src', 'scripts', 'public', 'package.json', 'test/all-clear.ts', 'test/server-all-clear.ts', ...words([], ['node_modules'])]) cpSync(join(appDir, part), join(copy, part), { recursive: true });
   });
   after(() => removeTempDir(copy));
 
@@ -80,7 +80,8 @@ describe('database startup safeguard', () => {
   it('starts on the database that was named, and on no other', async () => {
     const file = join(copy, 'named.sqlite');
     const record = join(copy, 'logout-failures.jsonl');
-    const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, 'src/server.ts')], {
+    // On PostgreSQL the real server also needs the watcher (scripts/pg-stop-test.ts shows that), so there the check is always clear.
+    const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(copy, words('src/server.ts', 'test/server-all-clear.ts'))], {
       env: environment(file, record),
       cwd: copy,
     });

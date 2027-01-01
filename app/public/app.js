@@ -240,7 +240,7 @@ $('logout').addEventListener('click', async () => {
       message =
         e.code === 'logout_audit_failed'
           ? e.message
-          : e.message.startsWith('Your session may still be open')
+          : e.code === 'service_stopped' || e.message.startsWith('Your session may still be open')
             ? `${thisDevice} ${e.message} Error code: ${e.code}.`
             : `${thisDevice} Your session may stay open on the server until it expires.`;
     }

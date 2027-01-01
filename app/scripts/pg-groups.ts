@@ -80,6 +80,7 @@ export const PLAN: Record<string, Plan> = {
 export const OUTSIDE: Record<string, string> = {
   'pg-one-path.test.ts': 'from commit ee97471; needs no database, and runs in node --run check',
   'pg-watch.test.ts': 'the D-056 prototypes, not part of M1',
+  'stop.test.ts': 'how PPG stops, without a database; with one: scripts/pg-stop-test.ts',
   'sign-in-pg.test.ts': 'M2; needs no database, and runs in node --run check',
 };
 /** The numbers of SD8.7 (its 347 cases are the 324 in groups and the 23 without a database). They change only with an agreed change of the table there. */
