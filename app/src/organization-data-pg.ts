@@ -37,6 +37,7 @@ export async function openPostgresData(settings: PostgresSettings, failureRecord
       const organizationId = organization === undefined || isUuid(organization) ? organization : 'malformed';
       const state = { denied: false, refused: false };
       const outcome = await postgres.transaction({ token, organizationId }, async (ask) => {
+        state.denied = state.refused = false; // this can run a second time
         const query: Query = (sql, values) => ask(sql, values).catch((err) => {
           state.refused = postgresCode(err) !== undefined && !isPostgresBusy(err);
           throw err;

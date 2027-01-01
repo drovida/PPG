@@ -2,6 +2,7 @@
 //
 //   node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg [--repeat <number, default 10>] [--only <first letters of the cases>]
 //
+// The guard at the end of every save is on in all of this (save_guard.sql). Its own tests begin with G: pg-guard-test.ts. Those of PPG's test databases begin with K: pg-testdb-test.ts.
 // pg-watch-test.ts builds the installation, runs the tests of pg-rights-test.ts and comes here only if all of them pass. T22 and T14 are the
 // rows of the test plan. The 11 cases of the ruling on condition 3 follow, with the same code as for the stand-in (pg-self-test.ts).
 //
@@ -15,16 +16,17 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type pg from 'pg';
-import { hashPassword } from '../src/auth.ts';
 import * as G from './pg-gate.ts';
 import * as L from './pg-lifecycle.ts';
 import type { Tools } from './pg-optionb-test.ts';
-import type { PpgDatabase } from './pg-rights-test.ts';
+import { guard, speed } from './pg-guard-test.ts';
+import { PASSWORD, type PpgDatabase } from './pg-rights-test.ts';
 import { falseWatcher, ONLY, self, wanted } from './pg-self-test.ts';
+import { testDatabases } from './pg-testdb-test.ts';
 
-type Ppg = { proc: ChildProcess; gone: Promise<void>; out: string; port: number; readonly code: number | null; readonly why: string };
-const SIGNAL = 'data:text/javascript,process.on("message", () => process.emit("SIGINT"))';
-const PASSWORD = 'synthetic-test-password-123';
+export type Ppg = { proc: ChildProcess; gone: Promise<void>; out: string; port: number; readonly code: number | null; readonly why: string };
+/** A message is the Ctrl+C of these tests. With a number in it, it moves the clock of the program instead. */
+const SIGNAL = 'data:text/javascript,const now = Date.now; process.on("message", (m) => { if (typeof m === "number") Date.now = () => now() + m; else process.emit("SIGINT"); })';
 const EVERY = [['GET', '/'], ['GET', '/app.js'], ['GET', '/nothing'], ['GET', '/api/me'], ['GET', '/api/organizations'], ['POST', '/api/organizations'], ['POST', '/api/login'], ['GET', '/api/code-formats']];
 const sha256 = (x: string) => createHash('sha256').update(x).digest('hex');
 const NOT_OUT = 'You were not signed out on the server, because PPG has stopped. Your session stays open there until it expires.';
@@ -33,8 +35,11 @@ let last: Ppg | null = null;
 const kill = async (p: Ppg | null) => { if (p && p.proc.exitCode === null && !p.proc.signalCode) { p.proc.kill(); await p.gone; } };
 /** PPG is ended also when a case breaks off. Otherwise this program would never end. */
 export const ppg = (t: Tools) => cases(t).finally(() => kill(last));
+export const ppgSpeed = (t: Tools) => cases(t, true).finally(() => kill(last));
+/** What pg-guard-test.ts needs from here. */
+export type Service = Record<string, any>;
 
-async function cases(t: Tools) {
+async function cases(t: Tools, onlySpeed = false) {
   const { result, record } = t.x;
   const { inside, other, appPw, loginPw }: PpgDatabase = t.x.ppg;
   const RECORD: string = t.place.service;
@@ -130,8 +135,6 @@ async function cases(t: Tools) {
   }
   Object.assign(t, { startPpg: start, approveAgain, answers: read, ppg: { inside, appPw, save, read, later, stoppedProblem } });
 
-  await over(...(['admin', 'alice', 'bob'].map((n) => `INSERT INTO ppg_identity.users (email, display_name, password_hash, is_platform_admin) VALUES ('${n}@example.test', '${n} (synthetic)', '${hashPassword(PASSWORD)}', ${n === 'admin'})`)));
-
   // ---------------------------------------------------------------- T22.1: every difference stops PPG, and nothing brings it back
   const up = (options?: string) => { t.x.pgCtl('stop', '-m', 'fast'); t.x.started(); if (options) t.x.pgCtl('start', '-l', t.x.options.log, '-o', options); else t.x.pgDev('start'); };
   /**
@@ -161,6 +164,12 @@ async function cases(t: Tools) {
         + `PPG's reason: ${reasons[0]}. Named: ${name ?? 'NEVER'}. ${left ?? 'No connection to the database is left, and every request gets "service stopped"'}. ${more ? `${more}. ` : ''}A new start: ${once === 4 ? 'refused' : 'NOT REFUSED'}; and after the difference is repaired (T22.7): ${p.code === 4 ? 'refused' : 'NOT REFUSED'}`);
     } catch (e) { result(id, false, `the test itself failed: ${(e as Error).message}`); await undo(); }
   }
+  const failures = () => (existsSync(FAILURES) ? readFileSync(FAILURES, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const service: Service = { inside, appPw, loginPw, ask, signIn, save, read, start, fresh, end, kill, stops, stoppedProblem, refused, asApp, asAdmin, over, up, failures, failureFile: FAILURES, token: () => token };
+  if (onlySpeed) return speed(t, service);
+  if (ONLY.some((x) => !x || x.startsWith('G'))) await guard(t, service);
+  if (ONLY.some((x) => !x || x.startsWith('K'))) await testDatabases(t, service);
+  t.x.mark();
   {
     let guest: pg.Client;
     const leave = () => guest.end();
@@ -375,6 +384,16 @@ async function cases(t: Tools) {
     served += r.served;
     result('T22.first_start_only', served === 0 && no === null && /does not know|no way back/.test(r.why), `a first start is refused ${why.join('; ')}. After a stop, even a recovery approval with the right signature brings nothing back: ${r.why}`);
   }
+  if (wanted('T22.29')) {
+    // The clock of PPG alone is moved, to just after the end of the exception. So the watcher's answers look old as well; the end is named first.
+    const p = await fresh('T22.29', true);
+    const before = await save(p, 'before');
+    p.proc.send(Date.UTC(2027, 2, 31) - Date.now());
+    const ms = await t.until(() => p.code === 3, 4000);
+    const [after, left] = [await save(p, 'after'), await stoppedProblem()];
+    const r = await refused();
+    result('T22.29', before && ms !== null && !after && !left && /exception .* has ended/.test(t.service().last.reasons[0]) && r.served === 0, `the exception for this PC ends on 31 March 2027 at 00:00 UTC (PO-R4-19). PPG's clock is moved there while it serves: it stopped after ${ms} ms, and says: ${t.service().last.reasons[0]}. The next save: ${after ? 'ACCEPTED' : 'refused'}. A start after that: ${r.served ? 'SERVES' : 'refused'}`);
+  }
   if (wanted('T22.second')) {
     const p = await fresh('second', true);
     const was = text();
@@ -386,7 +405,6 @@ async function cases(t: Tools) {
 
   // ---------------------------------------------------------------- what a stopped PPG says, and a sign-out during the stop
   t.x.mark();
-  const failures = () => (existsSync(FAILURES) ? readFileSync(FAILURES, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
   if (wanted('T14.L12a')) {
     const p = await fresh('T14.L12a', true);
     const bob = await signIn('bob@example.test');
@@ -417,11 +435,11 @@ async function cases(t: Tools) {
     for (const [id, what, table, busy, expect, message, really] of [
       ['a', 'while PPG asks who it is', 'ppg_identity.sessions', "wait_event_type = 'Lock'", { event: 'logout_unidentified', session: 'not_ended', cause: 'service_stopped' }, /^You were not signed out on the server, because PPG has stopped/, 1],
       ['b', 'while the first step waits, before anything is saved', 'ppg_audit.audit_events', "wait_event_type = 'Lock'", { event: 'logout_unconfirmed', session: 'not_ended', auditEvent: 'missing', cause: 'service_stopped' }, /^PPG has stopped\. Your session may still be open on the server/, 1],
-      ['c', 'after PPG asked PostgreSQL to save the first step', '', "wait_event = 'PgSleep'", { event: 'logout_unconfirmed', session: 'unknown', auditEvent: 'unknown', cause: 'service_stopped' }, /^PPG has stopped\. Your session may still be open on the server/, 0],
+      ['c', 'after PPG asked PostgreSQL to save the first step', '', "wait_event = 'PgSleep'", { event: 'logout_unconfirmed', session: 'unknown', auditEvent: 'unknown', cause: 'service_stopped' }, /^PPG has stopped\. Your session may still be open on the server/, 1],
     ] as const) {
       const sha = await t.propose('a false watcher');
-      const own = await t.superuser('postgres', { application_name: 'ppg_watch' }, 'ppg_watch', t.x.options.password);
-      const w = falseWatcher(t.x.watch, sha, () => [own.processID]);
+      const own = await t.superuser(inside, { application_name: 'ppg_watch' }, 'ppg_watch', t.x.options.password);
+      const w = falseWatcher(t.x.watch, sha, () => [own.processID], own);
       await sleep(300);
       const no = await approveAgain();
       const p = await start();
@@ -440,7 +458,7 @@ async function cases(t: Tools) {
       await Promise.all([guest.end(), own.end()]);
       const line = failures()[from] ?? {};
       result(`T14.L12b.${id}`, no === null && bob !== '' && there !== null && p.code === 3 && r.status === 503 && r.error === 'service_stopped' && message.test(r.message ?? '') && failures().length === from + 1 && Object.entries(expect).every(([k, v]) => line[k] === v) && ('userId' in line) === (id !== 'a') && left === really,
-        `the stop comes ${what}. The answer: ${r.status} ${r.error}: "${r.message}" In the file: ${JSON.stringify(line)}. Really: the session is ${left ? 'still open' : 'ended, because PostgreSQL finished what it had begun'}`);
+        `the stop comes ${what}. The answer: ${r.status} ${r.error}: "${r.message}" In the file: ${JSON.stringify(line)}. Really: the session is ${left ? `still open${id === 'c' ? ', because the guard gives a save half a second, and this one would have taken two' : ''}` : 'ended'}`);
     }
     await over('DROP TRIGGER slow_end ON ppg_audit.audit_events', 'DROP FUNCTION public.slow_end()');
     await t.newWatcher();
@@ -448,6 +466,6 @@ async function cases(t: Tools) {
 
   // ---------------------------------------------------------------- the 11 cases
   t.x.mark();
-  if (ONLY.some((x) => !/^T/.test(x))) await self(t);
+  if (ONLY.some((x) => !/^[TGK]/.test(x))) await self(t);
   record('T22.service_records', `${records + 1} service records were used in this run, one for each made-up first start. All of them are kept`);
 }

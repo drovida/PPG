@@ -189,7 +189,7 @@ export async function door(t: Tools) {
   const finding = (re: RegExp) => t.now().findings.find((f: string) => re.test(f));
   const pw = randomBytes(18).toString('base64url');
   await t.sql("SET log_statement = 'none'", `CREATE ROLE other_admin LOGIN SUPERUSER PASSWORD '${L.scram(pw)}'`, `CREATE ROLE climber LOGIN PASSWORD '${L.scram(pw)}'`, 'GRANT postgres TO climber',
-    `ALTER ROLE ppg_backup PASSWORD '${L.scram(pw)}'`);
+    `ALTER ROLE ppg_backup PASSWORD '${L.scram(pw)}'`, 'ALTER ROLE ppg_watch CONNECTION LIMIT 10'); // as approved, nobody but the watcher could sign in with that account (C13 in pg-self-test.ts)
   const enter = async (host: string, user: string, password: string, extra: object) => {
     const c = new pg.Client({ host, port: t.x.port, user, password, connectionTimeoutMillis: 10_000, ...extra } as pg.ClientConfig);
     c.on('error', () => {});

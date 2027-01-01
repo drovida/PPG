@@ -62,7 +62,7 @@ ppg.stdout.on('data', (d) => { process.stdout.write(d); said += d; serving = Num
 ppg.stdin.on('error', () => {});
 ppg.on('exit', () => { serving = 0; said = ''; });
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const say = (status: number, error: string, message: string) => { res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error, message })); };
   const logout = req.method === 'POST' && /^\/logout(\?|$)/.test(req.url ?? '');
   if (logout && !/^Bearer [A-Za-z0-9_-]{20,200}$/.test(req.headers.authorization ?? '')) { say(401, 'unauthenticated', 'Please sign in.'); return; }
@@ -76,7 +76,7 @@ createServer(async (req, res) => {
   }
   if (logout) notSignedOut('not_ended', 'service_stopped');
   say(503, 'service_stopped', logout ? 'You were not signed out on the server, because PPG has stopped. This device has forgotten your sign-in.' : 'PPG has stopped. Nothing was read or saved.');
-}).listen(0, '127.0.0.1', function () { console.log(`OPEN ${(this.address() as { port: number }).port}`); });
+}).listen(0, '127.0.0.1', () => { console.log(`OPEN ${(server.address() as { port: number }).port}`); });
 
 process.stdin.on('data', () => { // an orderly end
   settle();

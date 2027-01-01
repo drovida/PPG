@@ -74,6 +74,72 @@ They do not override explicit Product Owner restrictions, approved governance de
 - Rule 7: a plan isn't a new approval round when the change is already authorized.
 - Rule 8: a necessary correction inside the authorized scope belongs to the same task.
 
+## Uninterrupted implementation and controlled execution (Product Owner, 1 January 2027)
+
+A permanent principle, in the Product Owner's words. The objective is to keep authorized PPG implementation moving continuously, with timely feedback, minimal unnecessary waiting, and strict security boundaries. This is its only home; other files point here.
+
+### 1. Short-Batch Execution
+
+- Divide lengthy operations and test suites into small, independently reportable batches, preferably completing each within 5–10 minutes.
+- Run targeted tests before larger suites whenever appropriate.
+- Avoid unnecessarily long-running background commands.
+- Set reasonable timeouts where supported.
+- If a command exceeds its expected duration, investigate the cause rather than silently waiting indefinitely.
+- Never terminate a running command merely to meet a time target.
+- Do not weaken test coverage or security controls to shorten execution time.
+
+### 2. Continuous Independent Progress
+
+- While a command is running, continue independent implementation, code reading, preparation and documentation work where safe.
+- Do not modify files or dependencies currently being exercised by a running test.
+- Avoid concurrent PostgreSQL workloads on memory-constrained machines.
+- Do not let one lengthy test unnecessarily block unrelated authorized implementation work.
+- Report meaningful progress after each batch, including completed work, test results, failures and remaining tasks.
+
+### 3. Controlled Permission Management
+
+- Identify recurring permission prompts that interrupt authorized work.
+- Configure narrowly scoped, persistent permissions for routine, non-destructive operations within the PPG repository.
+- Allow ordinary project file reading, authorized code editing, and specifically identified safe development checks.
+- Use the narrowest practical repository-scoped permission rules.
+- Preserve all existing deny rules and security restrictions.
+- Do not use unrestricted command execution, `bypassPermissions`, or broad permissions such as allowing every Bash or PowerShell command.
+- Do not assume that instructions in AGENTS.md or CLAUDE.md override Claude Code's actual permission controls.
+- Obtain Product Owner approval before applying permission-setting changes.
+
+### 4. Explicit Approval Boundaries
+
+Continue requesting Product Owner approval for:
+
+- Development or production database changes.
+- Migrations and database restructuring.
+- Destructive file operations.
+- Git commit, push, reset, revert or other history-changing operations.
+- Administrator-level operations.
+- Changes to protected files, decisions or security controls.
+- Any work outside the currently authorized scope.
+- New product, business-rule or security decisions.
+
+Never bypass an approval requirement merely to keep execution moving.
+
+### 5. Resource and Background Process Management
+
+- Do not launch unnecessary concurrent commands.
+- Keep PostgreSQL test workloads sequential where memory constraints require it.
+- Investigate long-running or stuck commands.
+- Do not start duplicate tests while an equivalent test is still running.
+- Preserve existing work and running processes unless there is evidence that stopping them is safe and authorized.
+
+### 6. Implementation and Evidence
+
+- Build first and fix defects while implementing.
+- Use tests as part of implementation, not as an endless separate review cycle.
+- Provide short, useful progress updates after meaningful batches.
+- Report actual test results, failures, limitations and untested areas honestly.
+- Never report a test as passed if it was not executed successfully.
+
+**Read together with the six principles above:** section 4 doesn't take back an approval that was already given for a named scope (principle 3).
+
 ## Alignment with baseline v0.3 (28 November 2026; pointers updated 30 December 2026)
 
 This root file is the only copy (A-18).

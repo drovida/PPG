@@ -1,12 +1,13 @@
 // Tests of the proposed database watcher (pg-watch.ts) on a disposable instance. Never the development instance.
 //
-//   node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> [--databases <number, default 109>]
+//   node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> [--databases <number, default 109>]   "--throwaway new" makes up the name
 //   node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --option-b     only the tests of pg-optionb-test.ts
 //   The same with --failsafe or --door                                            only one part of pg-failsafe-test.ts
 //   The same with --in-flight                                                     only the tests of pg-inflight-test.ts
 //   The same with --slow-disk, --damage or --stopped                              only one part of pg-limits-test.ts
 //   The same with --self                                                          only the tests of pg-self-test.ts
 //   The same with --rights or --ppg                                               M3 part 1: pg-rights-test.ts, and with PPG itself pg-stop-test.ts
+//   The same with --ppg --speed                                                   PPG itself: what the guard costs, without it and then with it
 //
 // It builds the instance (pg-dev.ts --throwaway: setup, the approved migrations through a change window), adds the watcher's
 // account (db/install/watch_role.sql) and its two pg_hba lines, and then makes the changes the watcher has to notice.
@@ -28,17 +29,18 @@ import * as M from './pg-limits-test.ts';
 import * as B from './pg-optionb-test.ts';
 import * as R from './pg-rights-test.ts';
 import { self } from './pg-self-test.ts';
-import { ppg } from './pg-stop-test.ts';
+import { ppg, ppgSpeed } from './pg-stop-test.ts';
 import * as W from './pg-watch.ts';
 
 const PORT = 55433;
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const ROOT = resolve(flag('--throwaway') ?? '.');
+// "new" makes up the name, so the command is the same text every time and Claude Code asks for it only once.
+const ROOT = flag('--throwaway') === 'new' ? join(L.TIERC_ROOT, `run-${new Date().toISOString().replaceAll(/[:.]/g, '-')}`) : resolve(flag('--throwaway') ?? '.');
 const MANY = Number(flag('--databases') ?? 109);
 const [DATA, WATCH, RUNS, LOG] = ['data', 'watch', 'test-runs', 'log/server.log'].map((d) => join(ROOT, d));
 if (!L.isInside(ROOT, L.TIERC_ROOT) || existsSync(ROOT)) {
-  console.error(`STOPPED: give a new folder in ${L.TIERC_ROOT} with --throwaway.`);
+  console.error(`STOPPED: give a new folder in ${L.TIERC_ROOT} with --throwaway, or "--throwaway new".`);
   process.exit(1);
 }
 
@@ -54,6 +56,12 @@ function pgDev(cmd: string) {
   if (r.status !== 0) throw new Error(`pg-dev.ts ${cmd}: ${L.lastLine(`${r.stdout}${r.stderr}`)}`);
 }
 const mark = () => console.log(`# ${Math.round((Date.now() - t0) / 1000)} s`);
+/** PPG stops after a second without an answer, so a FAIL on a PC that loses its charger or sleeps may be the PC's. This says it; it excuses nothing. */
+function pcEvents() {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `@(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-Power'; Id=42,105; StartTime=[datetime]'${new Date(t0).toISOString()}'} -ErrorAction SilentlyContinue).Id -join ' '; exit 0`], { encoding: 'utf8', windowsHide: true });
+  const ids = (r.stdout ?? '').trim().split(' ');
+  return r.status === 0 ? `the charger came or went ${ids.filter((i) => i === '105').length} times, and the PC went to sleep ${ids.filter((i) => i === '42').length} times` : 'not known what it did';
+}
 const pgCtl = (...a: string[]) => spawnSync(join(L.BIN, 'pg_ctl.exe'), [...a, '-w', '-t', '60', '-D', DATA], { stdio: 'ignore', windowsHide: true }).status;
 
 let startedAfter = new Date();
@@ -134,12 +142,13 @@ try {
   if (args.includes('--rights') || args.includes('--ppg')) {
     pgDev('app-passwords');
     const place = { root: ROOT, runs: RUNS, port: PORT, c, profile, superPw, watchPw, hba: HBA, reload, result, record };
-    const d = await R.ppgDatabase(place);
+    const speed = args.includes('--speed');
+    const d = await R.ppgDatabase(place, !speed);
     const fit = await R.rights(place, d);
     if (args.includes('--rights')) throw DONE;
     if (!fit) throw new Error('nothing is built on the account ppg_watch until its rights pass');
     await down();
-    await B.run({ ...context, ppg: d, options: { ...context.options, inside: d.inside } }, ppg);
+    await B.run({ ...context, ppg: d, options: { ...context.options, inside: d.inside, guarded: d.guarded } }, speed ? ppgSpeed : ppg);
     await up();
     throw DONE;
   }
@@ -336,9 +345,9 @@ try {
   ];
   await rebase();
   for (const [, cl, change] of rights) await cl().query(change);
-  r = await w.glance();
+  const glanced = await w.glance();
   const written = ['accounts', 'memberships', 'databases', 'settings of accounts', 'rights on settings', 'pg_class in ppg', 'pg_namespace in ppg', 'pg_proc in postgres'];
-  result('BL03.a_quick_look_sees_that_something_was_written', !r.clear && written.every((k) => r.unjudged.some((u) => u.startsWith(`written|${k}:`))), `before any complete comparison: ${r.unjudged.map((u) => u.split(':')[0]).join(', ') || 'nothing'}`);
+  result('BL03.a_quick_look_sees_that_something_was_written', !glanced.clear && written.every((k) => glanced.unjudged.some((u) => u.startsWith(`written|${k}:`))), `before any complete comparison: ${glanced.unjudged.map((u) => u.split(':')[0]).join(', ') || 'nothing'}`);
   r = await w.check();
   for (const [id, , , , expect] of rights) { const hit = r.findings.find((f) => expect.test(f)); result(`BL03.${id}`, !!hit, hit ?? 'not noticed'); }
   for (const [, cl, , undo] of rights) await cl().query(undo);
@@ -692,5 +701,6 @@ try {
   const s = pgCtl('stop', '-m', 'fast');
   console.log(`# server stopped (${s}); folder left for the operator: ${ROOT}; ${Math.round((Date.now() - t0) / 1000)} s`);
 }
+console.log(`# this PC during the run: ${pcEvents()}`);
 console.log(`# ${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')}`);
 process.exitCode = failures ? 1 : 0;

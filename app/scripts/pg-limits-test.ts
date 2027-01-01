@@ -16,7 +16,6 @@ import * as G from './pg-gate.ts';
 import * as L from './pg-lifecycle.ts';
 import type { Tools } from './pg-optionb-test.ts';
 
-const ASKED = "SELECT set_config('ppg.asked', clock_timestamp()::text, true)";
 /** Works with a superuser's rights over PPG's own connection. So what is noticed is the change, not a superuser who signs in. */
 const LEVER = async (c: pg.Client) => {
   for (const s of ['CREATE FUNCTION probe.as_superuser(text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN EXECUTE $1; END $$',
@@ -65,7 +64,7 @@ export async function slowDisk(t: Tools) {
     if (!next) throw new Error('PostgreSQL has no file ready for its next saves');
     const file = openSync(join(WAL, next), constants.O_RDWR | 0x10000000); // for this program alone, as a virus scanner or a backup might hold it
     await c.query("SELECT probe.as_superuser('SELECT pg_switch_wal()')");
-    await Promise.all(savers.map((s) => s.query(ASKED)));
+    await Promise.all(savers.map((s) => s.query(G.asked(ppg.out))));
     const from = Date.now();
     const how = Promise.all(savers.map((s) => s.query('COMMIT').then(() => 'saved', (e: Error) => e.message)));
     await sleep(150);
@@ -397,7 +396,7 @@ export async function stopped(t: Tools) {
     const other = await t.superuser('ppg');
     const say = (c: pg.Client, ...texts: string[]) => texts.reduce((p, x) => p.then(() => c.query(x)), Promise.resolve() as Promise<unknown>).then(() => 'saved', async (e: Error) => { await c.query('ROLLBACK').catch(() => {}); return e.message; });
     const DELETE = 'DELETE FROM ppg_identity.sessions';
-    const plain = [await say(guest, DELETE), await say(guest, 'BEGIN', DELETE, ASKED, 'COMMIT')];
+    const plain = [await say(guest, DELETE), await say(guest, 'BEGIN', DELETE, G.asked(f.out), 'COMMIT')];
     await guest.query('BEGIN');
     await guest.query('ALTER TABLE ppg_identity.sessions DISABLE TRIGGER save_guard');
     const gone = (await guest.query(DELETE)).rowCount;
@@ -406,7 +405,7 @@ export async function stopped(t: Tools) {
     const meanwhile = await say(other, NEW);
     await guest.query('ALTER TABLE ppg_identity.sessions ENABLE ALWAYS TRIGGER save_guard');
     await guest.query('COMMIT');
-    const then = [await say(other, NEW), await say(other, 'BEGIN', NEW, ASKED, 'COMMIT')];
+    const then = [await say(other, NEW), await say(other, 'BEGIN', NEW, G.asked(f.out), 'COMMIT')];
     const left = (await other.query('SELECT count(*)::int AS n FROM ppg_identity.sessions')).rows[0].n;
     const missing = (await other.query('SELECT count(*)::int AS n FROM ppg_guard.ways_around')).rows[0].n;
     await other.end();
@@ -433,8 +432,8 @@ export async function stopped(t: Tools) {
       ['the setting that switches triggers off', ['GRANT SET ON PARAMETER session_replication_role TO ppg_app']], ['the guard switched off', ['ALTER TABLE ppg.units DISABLE TRIGGER save_guard']],
       ['the guard switched on in the weaker way', ['ALTER TABLE ppg.units ENABLE TRIGGER save_guard']], ['the guard removed', ['DROP TRIGGER save_guard ON ppg.units']],
     ];
-    const around = async () => (await guest.query('SELECT account, way FROM ppg_guard.ways_around')).rows.map((r) => `${r.account}: ${r.way}`);
-    const unnamed: string[] = (await around()).map((x) => `without any change: ${x}`);
+    const around = async () => (await guest.query('SELECT account, way FROM ppg_guard.ways_around')).rows.map((r: { account: string; way: string }) => `${r.account}: ${r.way}`);
+    const unnamed: string[] = (await around()).map((x: string) => `without any change: ${x}`);
     for (const [what, texts] of ways) {
       await guest.query('BEGIN');
       for (const x of texts) await guest.query(x);
@@ -473,10 +472,11 @@ export async function stopped(t: Tools) {
     const c = await t.superuser('ppg', {}, 'ppg_app', appPw);
     const row = 'INSERT INTO ppg.new_table VALUES (1)';
     const forgot = await c.query(row).then(() => 'saved', (e: Error) => e.message);
-    /** A program with PPG's account and password that only says it asked. */
-    const says = async () => { for (const x of ['BEGIN', row, ASKED]) await c.query(x); return c.query('COMMIT').then(() => 'saved', (e: Error) => e.message); };
-    const asks = await says();
-    result('ST.a_new_table_with_the_guard', (await f.ask('/')).status === 200 && forgot === 'save_not_checked' && asks === 'saved', `after a recovery approval PPG serves with the new table. A save that forgets to ask: ${forgot}. One that says it asked: ${asks}`);
+    /** A program with PPG's account and password that says it asked. out: of the PPG whose ticket it shows; no such program can really know it. */
+    const says = async (out = '') => { for (const x of ['BEGIN', row, G.asked(out)]) await c.query(x); return c.query('COMMIT').then(() => 'saved', (e: Error) => e.message); };
+    const claims = await says();
+    const asks = await says(f.out);
+    result('ST.a_new_table_with_the_guard', (await f.ask('/')).status === 200 && forgot === 'save_not_checked' && claims === 'save_not_from_ppg' && asks === 'saved', `after a recovery approval PPG serves with the new table. A save that forgets to ask: ${forgot}. One that says it asked, without PPG's ticket: ${claims}; with the ticket: ${asks}`);
     f.proc.stdin.write('end\n');
     await t.until(() => f.code !== null, 10_000);
     result('ST.orderly_end', f.code === 0 && t.service().last.kind === 'closed', `${f.out.trim().split('\n').at(-1)}; the service record's chain: ${t.service().problem ?? 'intact'}`);
@@ -485,17 +485,17 @@ export async function stopped(t: Tools) {
     const other = G.lineTo(t.place, t.status().watcher!, () => {});
     await other.ask();
     await sleep(600);
-    const ended = [await says(), t.status().clear];
+    const ended = [await says(f.out), t.status().clear];
     const p = await t.startPpg(); // an ordinary restart
-    const serves = [await t.answers(p), await says()];
+    const serves = [await t.answers(p), await says(p.out)];
     p.proc.kill();
     await t.until(() => p.code !== null, 5000);
     await sleep(600);
-    const killed = [await says(), t.status().clear, await other.ask() !== null];
+    const killed = [await says(p.out), t.status().clear, await other.ask() !== null];
     other.close();
     const n = (await c.query('SELECT count(*)::int AS n FROM ppg.new_table')).rows[0].n;
     await c.end();
-    result('ST.no_save_while_ppg_does_not_serve', ended.join() === 'watcher_not_clear,true' && serves.join() === 'true,saved' && killed.join() === 'watcher_not_clear,true,true' && n === 2, `the watcher has no finding and answers another program all the time, and a program with PPG's account and password says that it asked. `
+    result('ST.no_save_while_ppg_does_not_serve', ended.join() === 'watcher_not_clear,true' && serves.join() === 'true,saved' && killed.join() === 'watcher_not_clear,true,true' && n === 2, `the watcher has no finding and answers another program all the time, and a program with PPG's account, password and ticket says that it asked. `
       + `0.6 s after PPG's orderly end: ${ended[0]}. While PPG serves again: ${serves[1]}. 0.6 s after PPG was ended by force: ${killed[0]}. Rows: ${n}, both saved while PPG served`);
   }
   record('ST.files_written_while_stopped', `service.jsonl (why PPG stopped): ${t.service().all.length} lines; failures.jsonl (refused sign-outs): ${failures().length} lines. The program that answers while PPG is stopped names no database driver, port or password: ${!/from 'pg'|5543|\.pw/.test(readFileSync(join(import.meta.dirname, 'pg-front.ts'), 'utf8'))}`);

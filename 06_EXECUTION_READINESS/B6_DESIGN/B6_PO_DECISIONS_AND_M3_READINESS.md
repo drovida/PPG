@@ -1,16 +1,18 @@
 # B6: the decisions only you can make, and how ready M3 is
 
-**30 December 2026, updated on 31 December with the proof run for `ppg_watch`, and on 1 January 2027 with the results of M3 part 1. Written by Claude for the Product Owner. By itself this paper approves nothing.** Every recommendation is mine and is marked as such. Nobody independent has checked it. State of the code: commit `ffa1549`, and after it the commit of 1 January 2027 that holds the proof run, M3 part 1 and this paper.
+**30 December 2026, updated on 31 December with the proof run for `ppg_watch`, and on 1 January 2027 with the results of M3 part 1 and of the guard. Written by Claude for the Product Owner. By itself this paper approves nothing.** Every recommendation is mine and is marked as such. Nobody independent has checked it. State of the code: commit `ffa1549`, and after it `cf92804` of 1 January 2027, which holds the proof run, M3 part 1 and this paper. The guard with PPG came after that and isn't committed.
 
-**Three answers of the Product Owner are recorded here. Everything else is still open.**
+**Five answers of the Product Owner are recorded here. Everything else is still open.**
 
 - **Decision 1** (30 December 2026), with the four changes of question 1. The full approved words are in the annex at the end.
-- **Question 2** (30 December 2026), a separate watcher with its own account, in disposable installations only and under seven conditions. By your later ruling condition 3 is **not met**.
+- **Question 2** (30 December 2026), a separate watcher with its own account, in disposable installations only and under seven conditions.
+- **Condition 3 of question 2** (1 January 2027): **declared met,** for disposable installations with made-up data only. By your ruling of 30 December it had been not met until then.
 - **Question 3** (31 December 2026), M3 part 1, in disposable installations only.
+- **The guard with PPG itself** (1 January 2027): authorized, built, tested and **accepted**, in disposable installations with made-up data only. Your words stand under question 5. Question 5 itself (the guard as a migration) is still open.
 
 **You also authorized one proof run for `ppg_watch`** (30 December). It is done, and the results are under question 2.
 
-**M3 part 1 is built, tested and accepted** (1 January 2027), for disposable installations. PPG itself now stops and stays stopped, and the 11 cases have run with PPG itself. What passed, what failed and what can't be guaranteed is in the [M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md). **Condition 3 stays not met until you decide otherwise.**
+**M3 part 1 is built, tested and accepted** (1 January 2027), for disposable installations. PPG itself now stops and stays stopped, and the 11 cases have run with PPG itself. What passed, what failed and what can't be guaranteed is in the [M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md).
 
 **Words used**
 
@@ -26,10 +28,10 @@
 
 ## 1. The short answer
 
-1. **B6 is BLOCKED for three different reasons.** Some decisions are missing. PPG can stop since 1 January 2027, but it has no way back, and the database itself doesn't refuse yet. And one part can't be solved by any program on this PC, because a PostgreSQL superuser or a Windows administrator stands above every program here.
-2. **The three decisions for M3 part 1 are made** (section 5.1), and it is built, tested and accepted in disposable installations. **Open and yours alone:** whether condition 3 is met now. The way back needs questions 4 to 8.
+1. **B6 is BLOCKED for three different reasons.** Some decisions are missing. PPG can stop since 1 January 2027, and the database itself refuses too, but there is no way back, and both exist in disposable installations only. And one part can't be solved by any program on this PC, because a PostgreSQL superuser or a Windows administrator stands above every program here.
+2. **The three decisions for M3 part 1 are made** (section 5.1), and it is built, tested and accepted in disposable installations. You declared condition 3 met on 1 January 2027, for the same installations. The way back needs questions 4 to 8.
 3. **Five more are needed before PPG can come back after a stop** (section 5.2).
-4. **Two are needed before B6 can be accepted** (section 5.3). More code won't replace them.
+4. **Three are needed before B6 can be accepted** (section 5.3). More code won't replace them.
 5. **My recommendation:** build M3 in two parts, first the stop (built), then the way back. B6 stays BLOCKED meanwhile, as it did during M1 and M2.
 
 ---
@@ -40,17 +42,18 @@
 |---|---|---|
 | M1 and M2 | ACCEPTED within their scope: disposable installations, made-up data | M1 and M2 reports |
 | M3 part 1 (PPG stops and stays stopped) | **ACCEPTED** on 1 Jan 2027, within its authorized scope: disposable installations with made-up data only. Committed on 1 Jan 2027 with this paper | Question 3; [M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md) |
+| The guard, connected to PPG (rules 5 and 7 of Decision 1) | **ACCEPTED** on 1 Jan 2027, disposable installations with made-up data only. Includes the right of `ppg_watch` to read the guard's list of gaps there. Not committed | Question 5; [M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md), sections 12 and 13 |
 | M3 part 2 (the way back) | **NOT AUTHORIZED** | Questions 4 to 8 |
 | B6 | **BLOCKED,** for its start and its acceptance | Your words of 24 and 25 Dec 2026; gates document, section 4 |
-| D-056 | **OPEN.** The rule is confirmed ("fails closed"), and since 30 Dec 2026 also what it watches and when PPG stops (Decision 1). A part is built, in disposable installations only. Missing: the refusal inside the database, the way back, a new start of Windows, and everything on the development installation | `DECISION_LOG.md`, D-056 |
+| D-056 | **OPEN.** The rule is confirmed ("fails closed"), and since 30 Dec 2026 also what it watches and when PPG stops (Decision 1). A part is built, in disposable installations only. Missing: the way back, a new start of Windows, and everything on the development installation | `DECISION_LOG.md`, D-056 |
 | `OI-017` | **OPEN** | D-101 lists what its closure needs |
 | Sign-in design (Issue 3) | **NOT APPROVED** (PO-R4-26) | Sign-in design, SD11 |
-| Decision 1 (what D-056 watches, and when PPG stops) | **APPROVED with four changes,** 30 Dec 2026, for development only. Built for PPG's start and its web requests. Not built: rule 5 (the database refuses too), rule 7 (time limits), the way back, and rule 3 for command-line tools such as `seed-dev.ts` (RVD-06) | Question 1 and the annex |
-| Question 2 (separate watcher, account `ppg_watch`) | **APPROVED with seven conditions,** 30 Dec 2026, for disposable installations only. **Condition 3 is NOT MET:** a controlled limitation, open. All 11 cases have passed, on 31 Dec with the stand-in and on 1 Jan 2027 with PPG itself. Only you end the limitation | Question 2 |
+| Decision 1 (what D-056 watches, and when PPG stops) | **APPROVED with four changes,** 30 Dec 2026, for development only. Built for PPG's start and its web requests, and since 1 Jan 2027 also rule 5 (the database refuses too) and rule 7 (time limits), in disposable installations. Not built: the way back, and rule 3 for command-line tools such as `seed-dev.ts` (RVD-06) | Question 1 and the annex |
+| Question 2 (separate watcher, account `ppg_watch`) | **APPROVED with seven conditions,** 30 Dec 2026, for disposable installations only. **Condition 3: DECLARED MET by you on 1 Jan 2027,** for the same installations. All 11 cases have passed, on 31 Dec with the stand-in and on 1 Jan 2027 with PPG itself, and nobody but the watcher can sign in with that account while PPG serves | Question 2, "The solution of 1 January 2027" |
 | Decisions 2 to 9 | Not approved. Decision 5 is answered for one folder only | `README.md` of this folder |
 | RVD-01 to RVD-08, RVD-10 to RVD-12 | OPEN. "PPG itself signs everybody out" was REJECTED | Recovery addendum |
 | Risks R1 to R4 | OPEN, accepted by nobody | Sign-in design, SD7.13 |
-| Test 7c / DP-10 / DP-2 | FAIL / PROPOSED, NOT APPROVED / DEFERRED | Sign-in design, SD7.12 |
+| Test 7c / DP-10 / DP-2 | FAIL / PROPOSED, NOT APPROVED / DEFERRED. The same step with the real watcher and PPG itself, on 1 Jan 2027: no false alarm, 0 of 2. That is a new result with a name of its own, and the old one stays a FAIL | Sign-in design, SD7.12; section 5.3, question 11 |
 | Migration `0006` | Disposable installations only. SHA-256 `9e8a3d58cf9af174b14e775c211e5b2e89e6dd24ba2600a8ad7bba6e8ccd1009`, unchanged | M2 report; PO-R4-07 |
 
 ---
@@ -62,7 +65,7 @@
 | Blocker | What is missing, exactly | Kind | Question |
 |---|---|---|---|
 | **What D-056 watches, and when PPG stops** (BL-01) | The words are approved since 30 Dec 2026. BL-01 itself closes only when you say so | Your word on closing it | 1 |
-| **Unexpected databases** (BL-02), **unauthorized permissions** (BL-03), **24 hidden settings** (BL-05) | The watcher finds them. Its account is approved since 30 Dec 2026, for disposable installations only. Condition 3 isn't met until you say so. Since 1 January 2027 the watcher has run with PPG itself, in disposable installations. It has never run on the development installation | Proof; for development also Decision 2 | 2 |
+| **Unexpected databases** (BL-02), **unauthorized permissions** (BL-03), **24 hidden settings** (BL-05) | The watcher finds them. Its account is approved since 30 Dec 2026, for disposable installations only. You declared its condition 3 met on 1 January 2027, for the same installations. Since that day the watcher has run with PPG itself, in disposable installations. It has never run on the development installation. **Technically solved and tested in disposable installations** | Your word on closing them; for development also Decision 2 | 2 |
 | **Unauthorized connections** (BL-04) | Refused attempts and very short connections aren't seen. Nobody has decided who reviews what | Decision, and partly a LIMIT | 9 |
 | **Approval of the sign-in design** (BL-10, BL-11) | An independent check (D-097), then your approval (PO-R4-26). Codex isn't authorized | Decision, later | Section 5.4 |
 | **Your permission** (BL-12) | Not given for B6. You allowed M1, M2 and M3 part 1 as separate pieces, and they closed no blocker | Decision | – |
@@ -73,9 +76,9 @@ All of 3.1, and also:
 
 | Blocker | What is missing, exactly | Kind |
 |---|---|---|
-| **PPG has no way back, and the database doesn't refuse by itself** (BL-19) | The stop is built and accepted since 1 January 2027, for disposable installations only ([M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md)). The T22 tests of the recovery and of a new start of Windows haven't run | Questions 4 to 8, then building and proof |
+| **PPG has no way back** (BL-19) | The stop and the guard are built and accepted since 1 January 2027, for disposable installations only ([M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md)). The T22 tests of the recovery and of a new start of Windows haven't run | Questions 4 to 8, then building and proof |
 | **The way back contradicts itself** | The approved way deletes all sessions "as superuser". A superuser connection is itself a reason to stop, and the guard refuses that deletion | Decision (questions 4 to 8) |
-| **False alarm of test databases** (BL-06) | Test 7c is FAIL. The watcher solves it in disposable installations. The runs on the development installation (K4, K5) haven't happened | Proof, then decision |
+| **False alarm of test databases** (BL-06) | Test 7c is FAIL. **Technically solved in disposable installations:** on 1 January 2027 the runs K4 and K5 and the repeated step of 7c passed with PPG itself. They haven't run on the development installation | Your decision (question 11); for development also Decision 2 |
 | **R1 to R4** (BL-13 to BL-16) | Nobody has accepted them, and nothing on this PC removes R2 to R4 | LIMIT, then decision (question 10) |
 | **B7's tests** (PO-R4-14) | 403 of 404 tests pass on PostgreSQL. One has no equivalent there: NOT TESTED. Again with the stop built in: 404 of 405 passed on 1 January 2027, and the same one is missing (one test was added at the end of M2) | Proof |
 
@@ -103,6 +106,7 @@ All of 3.1, and also:
 | PPG refuses the development installation and every database without the disposable mark | PASS |
 | `sessions_exist`, the question whether anybody is still signed in | In `0006` and tested. PPG doesn't use it yet |
 | **PPG stops and stays stopped** (M3 part 1, new) | Every stop test passed with PPG itself. Numbers, limits and failures: [M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md) |
+| **Nobody but the watcher can sign in as `ppg_watch` while PPG serves; PPG's password alone can't save; PPG ends by itself when your exception for this PC ends** (new, 1 January 2027; your declaration on condition 3 rests on the first, the other two aren't accepted yet) | PASS with PPG itself, same report, section 13 |
 | **Everything of M1 and M2 again, with the stop built in** | 404 of 405 passed on 1 January 2027, and the same one is missing (one test was added at the end of M2) |
 
 **(b) Prototypes with a stand-in. This is not evidence about PPG**
@@ -123,15 +127,15 @@ Except for the last row these are the runs of December, with the programs of 27 
 - The guard as an approved migration.
 - The separate recovery account and the end of all sessions.
 - Your signed approvals, and the program that checks them.
-- A stop at a new start of Windows (PO-R4-18), and at the end of the exception (PO-R4-19).
+- A stop at a new start of Windows (PO-R4-18). (The stop at the end of the exception, PO-R4-19, is built since 1 January 2027.)
 
 ### 4.4 Not tested
 
-- The guard, the closed door and a slow disk with PPG itself.
+- The closed door and a slow disk with PPG itself. (The guard was tested with PPG itself on 1 January 2027; see question 5.)
 - The T22 tests that need a way back or a new start of Windows.
 - The end of all sessions through a recovery account.
 - Which signal tells a real start of Windows (T22.6).
-- A power cut, sleep while PPG serves, hours of use, or more than 8 people at once.
+- A power cut, sleep while PPG serves, more than 30 minutes of use, or more than 24 people at once. (30 minutes with 8 people, and 24 people at once, passed on 1 January 2027.)
 - Isolation of real records that belong to one FCP only: no such records exist.
 
 ### 4.5 What a superuser or a Windows administrator can still do: LIMIT
@@ -210,7 +214,7 @@ Three records on one PC are not independent evidence of each other. Real protect
 |---|---|---|---|
 | **1** Least privilege | **Shown** | The whole list of rights was compared in each database the account can open: exactly the approved ones. One right more on one column makes the test fail | – |
 | **2** No tables, passwords, credentials or secrets | **Shown** | Reading PPG's tables, functions, passwords and secrets was tried in each of those databases and refused. The text of other people's commands isn't visible. The six settings that could hold a password or a command are not set | In another installation the six settings must be looked at again |
-| **3** No change of data, roles, permissions or settings | **NOT MET. Controlled limitation, open** (your ruling below) | Every change of data, objects, accounts, rights and settings that was tried was refused. Temporary tables and large objects are closed too. What can't be refused, its own password and default settings, stopped PPG itself every time (cases 1 to 10) | **Your decision.** A visit that changes nothing and is very short stays unseen: LIMIT |
+| **3** No change of data, roles, permissions or settings | **MET, declared by you on 1 January 2027** (below) | Every change of data, objects, accounts, rights and settings that was tried was refused. Temporary tables and large objects are closed too. What can't be refused, its own password and default settings, stopped PPG itself every time (cases 1 to 10). **Since 1 January 2027 nobody but the watcher gets in at all while PPG serves** | Whoever controls this Windows account, and a superuser: LIMIT |
 | **4** Actual permissions tested | **Shown** | Up to 224 forbidden commands in each of four databases, PPG's own test database included: all refused. Nothing in the databases had changed afterwards | – |
 | **5** Credentials outside the source code | **Shown** | The password is random and lies in the installation's own `secrets` folder, outside the project. Only this Windows user has a right on the file and its folder. PostgreSQL holds only a hash, and the server's log doesn't show the password | Whoever controls this Windows account can read it: LIMIT (R4) |
 | **6** Not in development or production | **In force** | `watch_role.sql` refuses every installation without the disposable mark, and port 55432 | Nothing. Development stays Decision 2 |
@@ -238,7 +242,15 @@ Both rest on PostgreSQL's own manual, read on 30 December 2026: [rights that eve
 >
 > This is not approval to use ppg_watch yet, and it does not authorize M3 implementation."
 
-**Condition 3 is NOT MET. It is recorded as a controlled limitation, open.** That is neither a PASS nor an accepted risk. `ppg_watch` may be used only as your words of question 3 say: in disposable installations, for M3 part 1.
+> **CONDITION 3 DECLARED MET. Product Owner, 1 January 2027.** I asked: "Do you declare condition 3 for `ppg_watch` met, for disposable test installations with made-up data only?" The answer: "Declare it met".
+
+**Condition 3 is MET since 1 January 2027, for disposable test installations with made-up data only.** From 30 December until then it was a controlled limitation, open.
+
+- **What the declaration rests on:** the solution and the tests with PPG itself below ("The solution of 1 January 2027"). If that solution is changed, its tests must pass again.
+- **What it doesn't do:** it doesn't allow `ppg_watch` on the development installation or in production, or with real data. It closes none of BL-01 to BL-06, B6 stays BLOCKED, and D-056 stays OPEN. It accepts nothing else that was built on the same day, and no risk.
+- **What stays a LIMIT, never a PASS:** a superuser, and whoever controls this Windows account (R4).
+
+`ppg_watch` may still be used only in disposable installations, for what you authorized there.
 
 **What the prototype did before the proof run** (line numbers of commit `ffa1549`):
 
@@ -306,7 +318,7 @@ The first two of these looks need no new right: every account may read them. **T
 **What didn't work on 31 December. Both points are older than the proof run:** the committed prototype fails the complete watcher run and "Saves under way" in the same places.
 
 1. **The watcher doesn't know `ppg_login`,** the account that came with M2. A test database that lets `ppg_login` in counts as wrong, so no approved state can be made while one exists. For the same reason the closed door never counts as closed; the closed-door test leaves the lines of `ppg_login` out and says so in every run. Question 3 allows the correction; the proof run didn't. **Corrected in M3 part 1.**
-2. **The guard's tests don't know what M1 and M2 added:** the functions `current_user_profile`, `logout`, `remove_unit_assignment_fallback` and `revoke_session`, and the table `audit_failures`. The tests are there to notice exactly that. They belong to the guard (question 5). **Still so.**
+2. **The guard's tests don't know what M1 and M2 added:** the functions `current_user_profile`, `logout`, `remove_unit_assignment_fallback` and `revoke_session`, and the table `audit_failures`. The tests are there to notice exactly that. They belong to the guard (question 5). **Corrected with the guard on 1 January 2027.**
 
 **What went wrong on the way**
 
@@ -317,14 +329,30 @@ The first two of these looks need no new right: every account may read them. **T
 
 **What stays a LIMIT:**
 
-- **A short visit isn't seen.** Somebody signs in as `ppg_watch`, changes nothing and leaves at once: noticed 0 of 10 times. In the closed-door test such a visitor tried 16 forbidden commands in 31 thousandths of a second, and then two forbidden ways to sign in. All were refused, and nobody noticed the visit. A visit that changes the password or a default setting leaves a trace, and that is noticed.
+- **A short visit isn't seen.** *(Since 1 January 2027 such a visitor doesn't get in while PPG serves; see below. This point describes the state before.)* Somebody signs in as `ppg_watch`, changes nothing and leaves at once: noticed 0 of 10 times. In the closed-door test such a visitor tried 16 forbidden commands in 31 thousandths of a second, and then two forbidden ways to sign in. All were refused, and nobody noticed the visit. A visit that changes the password or a default setting leaves a trace, and that is noticed.
 - A default setting for `template0`, set and put back, leaves no trace. `ppg_watch` can't sign in there, so it has no effect.
-- A watcher that lies could also name the stranger's connection as its own. PPG would then not notice that connection. It would still notice a new password or default setting. By the design; NOT TESTED.
+- A watcher that lies could also name the stranger's connection as its own. PPG would then not notice that connection. It would still notice a new password or default setting. *(Closed on 1 January 2027, tested; see below.)*
 - A superuser can deceive both looks.
 - Whoever controls this Windows account can change the watcher and PPG alike (R4).
 - A change can fall between the last look and the save (rule 7 of Decision 1).
 
-**When the limitation can end.** The proof with the stand-in is done, and so are the same cases with PPG itself. The stand-in's results never count for PPG. **The limitation ends only when you say so. Until then condition 3 is NOT MET.**
+**The solution of 1 January 2027: nobody else gets in.** Until then a stranger with the watcher's password could sign in, and PPG stopped when it noticed. A very short visit stayed unseen. Now:
+
+1. **The account may have six connections, and the watcher holds all six all the time.** PostgreSQL refuses a seventh, whoever asks and however short the visit.
+2. **If the watcher loses one, or doesn't get all six, it isn't clean.** PPG stops, or doesn't start.
+3. **PPG remembers the six connections from the watcher's first answer.** A watcher that lies can't name a stranger's connection as its own later.
+
+| Case, with PPG itself | Result |
+|---|---|
+| Somebody with the right password tries 200 times while PPG serves, in four databases | **PASS:** refused 200 of 200; PPG went on and saved |
+| Each of the six connections is ended once, while somebody tries to sign in all the time | **PASS:** they got the free place 6 of 6 times, and PPG stopped 6 of 6 times, in two runs, within half a second. Nothing was accepted afterwards |
+| Somebody signs in before the watcher starts | **PASS:** the watcher never becomes clean, an approval is refused, and so is a start |
+| The watcher lies and names the stranger's connection later | **PASS:** stopped 5 of 5 |
+| The older cases, with room made for a stranger on purpose | See [section 13 of the M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md) |
+
+**What is left:** the watcher itself, whoever controls this Windows account (R4), and a superuser, whose connection stops PPG when the watcher sees it (one shorter than half a second can escape it). If PostgreSQL or the watcher restarts, somebody could come first; then PPG doesn't start. This answers points 1 to 3 of your ruling by prevention and by detection together.
+
+**The limitation ended on 1 January 2027, with your declaration above.** The cases had run with PPG itself by then. The stand-in's results never count for PPG.
 
 **What I changed for the proof run.** M3 part 1 changed these files again.
 
@@ -451,6 +479,9 @@ You rejected that PPG itself does it, so it isn't offered. A new installation fo
 | **C.** No guard | Rules 5 and 7 of Decision 1 can't be met | Fastest |
 
 - **My recommendation: A.** Not an approved decision.
+- **Done on 1 January 2027, for disposable installations only.** The Product Owner authorized connecting the guard to PPG and testing it, with made-up data. Results and limits: [M3 part 1 report, section 12](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md). The choice above, the two changes of words and the migration are still open.
+- **ACCEPTED on 1 January 2027.** Your words: "I accept the Database Guard integration for disposable test installations using synthetic data only. I also explicitly approve the additional `ppg_watch` permission to read the guard's gap list, strictly within those disposable test installations. This approval does not extend to development or production databases, real data, or real FCP environments." You named its limits with it: a superuser may still disable the guard, and it isn't complete protection.
+- **Added after your acceptance, as you asked (not accepted yet):** a program that has PPG's password and falsely claims that it asked can't save any more. Every save must show a secret text that only the running PPG and the watcher know. And when PPG stops, its record names the saves whose user may have got no answer. Results: [section 13 of the M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md).
 - **After a yes:** the guard gets a migration of its own, and you approve its exact SHA-256 separately. Two questions then follow: how made-up users are created (RVD-06), and how PPG's own tests run with the guard (RVD-07).
 
 #### Question 6. Are your approvals signed with your own key? (Decision 7)
@@ -495,7 +526,7 @@ You rejected that PPG itself does it, so it isn't offered. A new installation fo
 - **My recommendation: A,** for development. Not an approved decision. For a pilot this must be asked again, because a tender deadline can't wait for one person.
 - **After a yes:** the outage can be tested in M3 part 2.
 
-### 5.3 Needed before B6 can be accepted: two decisions
+### 5.3 Needed before B6 can be accepted: three decisions
 
 #### Question 9. What is enough for "unauthorized connections"? (BL-04, Decision 6)
 
@@ -513,6 +544,17 @@ Reading the log automatically is Mitigation 3. You refused it, so it isn't offer
 - **My recommendation: A,** asked after M3 part 2. Not an approved decision.
 - **After a yes:** the door can be built in a disposable installation. BL-04 closes only when you say so.
 
+**What is left of the scope of D-056, exactly** (1 January 2027). The rule itself is approved (Decision 1). What is built and tested watches databases, permissions, accounts, all 24 hidden settings, connection rules, program files and open connections. Undecided is only this:
+
+| | Undecided | What follows from it | Evidence there is |
+|---|---|---|---|
+| 1 | **Refused and very short sign-ins** (this question) | Until you decide, BL-04 blocks B6. Nothing in PostgreSQL shows them afterwards except its own log | 20 wrong passwords: none noticed by the watcher, all in the log. For `ppg_watch` a short visit is impossible now |
+| 2 | **The approved values of the 24 settings** (Decision 3) | The watcher compares with values that I chose for the test installation. Nobody has approved them | A change to each of the 24 stopped PPG itself: [section 13 of the M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md) |
+| 3 | **R1 to R4** (question 10) | LIMIT; no program on this PC removes them | Section 4.5 |
+| 4 | **Whether BL-01, BL-02, BL-03 and BL-05 are closed** | They close only on your word, each by itself | Sections 3.1 and 4 |
+
+**One more part of D-056 needs something only this PC can give:** PPG must wait for your approval after every new start of Windows (PO-R4-18), and the way it notices that must be tested first. That test needs this PC restarted, shut down and switched on again, and sent to sleep for long (hibernation). I can't do that while I work on it, and after such a stop PPG has no way back yet. So it belongs to M3 part 2.
+
 #### Question 10. How are R1 to R4 handled? (BL-13 to BL-16)
 
 - **The issue.** B6 can't be accepted while they are open, and no program on this PC can close R2, R3 or R4.
@@ -528,16 +570,40 @@ Reading the log automatically is Mitigation 3. You refused it, so it isn't offer
 - **My recommendation: A for now, and B before any pilot.** Not an approved decision. I don't recommend D, and I don't assume it.
 - **After a decision:** with A, M3 goes on. With B, the control can be designed for the host (`OI-124`).
 
+#### Question 11. May DP-10 be closed as not needed? (DP-10, BL-06, Test 7c)
+
+- **The issue.** DP-10 proposed that PPG's check ignores all other databases, so that test databases set off no false alarm. You didn't adopt it, because an unauthorized database would then go unseen. It has stood as PROPOSED, NOT APPROVED since.
+- **What has changed.** The watcher ignores no database. It tells an approved test database from any other by its line in the register of test databases, not by its name. Tested with PPG itself on 1 January 2027, in a disposable installation:
+
+| Your conditions of 25 December for BL-06 | Result |
+|---|---|
+| 1. An approved test database gives no false alarm | **PASS:** the step of Test 7c, twice: 0 alarms. Made and dropped again, twice (K4): 0 alarms. 109 made and dropped while the watcher looked (without PPG): 0 alarms. Details: [section 13 of the M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md) |
+| 2. An unexpected database is detected | **PASS:** 4 of 4 (K5), after about 5 to 6 seconds; 15 are allowed. It stays found after the database is gone |
+| 3. and 4. A real unauthorized change is detected, also while a test database is being made | **PASS:** 4 kinds of change, 4 of 4, and only the real change was named |
+| 5. Detection doesn't depend on names alone | **PASS:** it goes by the register |
+| 6. Monitoring stays reliable when databases come and go during operation | **PASS for the watcher.** PPG itself can't serve meanwhile, because only a superuser makes databases, and a superuser's connection stops PPG (Decision 1) |
+| 7. PPG gets no excessive rights | **PASS:** none for this |
+
+- **One part of DP-10 can't be met at all now.** It demands that PPG goes on while a test database is made. Decision 1, which you approved later, demands that PPG stops then. Tested: it stops, because of the superuser and not because of the database.
+
+| Choice | Security | Daily work |
+|---|---|---|
+| **A.** DP-10 is closed as not needed. The result of 1 January settles the false alarm for disposable installations. The recorded Test 7c stays a FAIL for good, because it measured a mechanism you refused | Every other database is still noticed | Test databases are made while PPG is ended, as today |
+| **B.** DP-10 stays open | The same | The same, and BL-06 goes on blocking the acceptance |
+| **C.** DP-10 is adopted | Weaker: an unauthorized database goes unseen. Point (a) contradicts Decision 1 | – |
+
+- **My recommendation: A.** Not an approved decision.
+
 ### 5.4 Not needed now
 
 | Item | Needed when |
 |---|---|
-| **Decision 2,** the watcher on the development installation | Before M4. Not ready: PPG can hold 7 connections, its own look included, and the watcher's limit is 10. Together that is 17, all the places PostgreSQL leaves free by default, so none is left for anything else |
+| **Decision 2,** the watcher on the development installation | Before M4. Not ready: PPG can hold 7 connections, its own look included, and the watcher 6. Together that is 13 of the 17 places that PostgreSQL leaves free by default. That question (U11) is answered; the review of the final programs isn't |
 | **Decision 3,** the approved values of the 24 settings | With Decision 2. The tests use values made for the test installation |
 | **Decision 8,** the very first start | Before M4. In tests, the set-up supplies a made-up first approval |
 | **RVD-06, RVD-07** | After question 5 |
 | **RVD-08,** PostgreSQL refuses structure commands outside a window | Before a pilot. I recommend "not now" |
-| **BL-06,** runs K4 and K5 | With a test day on the development installation |
+| **BL-06,** runs K4 and K5 on the development installation | With a test day there. In a disposable installation both passed on 1 January 2027 |
 | **Independent check, then approval of the sign-in design** (D-097, PO-R4-26) | Before the acceptance of B6. Codex isn't authorized |
 | **Migration `0006`** for development or production | Before M4, with your approval of its exact SHA-256 |
 | **D-104:** does it mean that a takeover is suspected? | Before anybody relies on your F-02 acceptance. Only you can say; I make no recommendation |
@@ -556,7 +622,7 @@ PPG itself signs everybody out (30 December). Mitigation 2, PostgreSQL's change 
 | | M3 part 1: stop and stay stopped | M3 part 2: come back |
 |---|---|---|
 | **Needs** | Nothing more. Questions 1 to 3 are answered, and it is built and tested | Questions 4 to 8, and your permission to build |
-| **Contains** | The questions to the watcher, the service record, the stop, the refusal to start | The guard, your signed approval, the end of all sessions, the way back after an outage |
+| **Contains** | The questions to the watcher, the service record, the stop, the refusal to start. The guard came after it, by your separate authorization | Your signed approval, the end of all sessions, the way back after an outage |
 | **New migration** | None | Yes, each with your approval of its SHA-256 |
 | **Where** | Disposable installations only | Disposable installations only |
 
@@ -573,7 +639,7 @@ PPG itself signs everybody out (30 December). Mitigation 2, PostgreSQL's change 
 9. Each LIMIT of section 4.5 stands in its own list and is never counted as a PASS.
 10. **Before anything else is built on it,** `ppg_watch` has exactly its approved rights, compared as a whole. Everything conditions 2 and 3 forbid is tried and refused, in every database it can open. What can't be refused, its own password and default settings, stops PPG in every case of the table under question 2, also when the watcher is silent or wrong.
 
-**What part 1 would not show:** a way back, the refusal inside the database (rule 5), an enforced time limit for a save already under way (rule 7), a new start of Windows, or anything about the development installation. **D-056 would stay OPEN.**
+**What part 1 would not show:** a way back, a new start of Windows, or anything about the development installation. (Rules 5 and 7 came with the guard.) **D-056 would stay OPEN.**
 
 ---
 
@@ -583,11 +649,11 @@ PPG itself signs everybody out (30 December). Mitigation 2, PostgreSQL's change 
 |---|---|
 | **One place for the question before each save** | Used in M3 part 1. Before it: every transaction of PPG passes through `app/src/postgres.ts:40-48`. The question fits just before the save (line 46), so `app/src/pg.ts` stays unchanged |
 | **One place for the question before each request** | Used in M3 part 1. Before it: every request under `/api/` passes through `app/src/app.ts:55` |
-| **Prototypes to build on** | `pg-watch.ts` (858 lines), `pg-gate.ts` (284), `save_guard.sql` (108). They are proposals. 7 older type errors are in the D-056 prototypes |
+| **Prototypes to build on** | `pg-watch.ts` (858 lines), `pg-gate.ts` (284), `save_guard.sql` (108). They are proposals. The 7 older type errors in the D-056 prototypes are corrected since 1 January 2027 |
 | **Gap: the watcher doesn't know `ppg_login`** | **Closed in M3 part 1.** Before it: known (RVG-09), and since 31 December also shown by two tests that fail or have to leave it out (question 2). The places are `pg-watch.ts:251`, `:258` and `:339` |
 | **Gap, new: PPG and the watcher look at different databases** | PPG accepts only databases named `ppg_test_…` (`postgres.ts:17`). The watcher looks inside `postgres`, `template1` and `ppg` only (`pg-watch.ts:59`). Together they would miss structure changes in the very database PPG uses. **My way out:** the watcher also looks into that one test database (questions 2 and 3). The other way, letting PPG use `ppg`, would loosen a refusal that an accepted M1 test requires (`one-path.ts:150-155`), so I don't propose it. **Closed in M3 part 1:** the watcher looks into that one test database, tested |
 | **Gap, new: PPG's existing tests work as superuser** | **Solved in M3 part 1** as described here. The test runner holds a superuser connection (`pg-groups.ts:296`). With the stop in place, that alone would stop PPG in all 403 tests. PPG must have no off switch. So only the test program may supply an "all clean" answer, never a setting. ADR-001 (T19b) uses the same idea |
-| **Risk: time** | Your exception for this PC ends when B9 is finished or on 31 March 2027 at 02:00 Rwanda time, whichever comes first (PO-R4-19). After that PPG on PostgreSQL serves nobody until you decide anew |
+| **Risk: time** | Your exception for this PC ends when B9 is finished or on 31 March 2027 at 02:00 Rwanda time, whichever comes first (PO-R4-19). After that PPG on PostgreSQL serves nobody until you decide anew. Since 1 January 2027 PPG does this by itself, and its tests with the real watcher fail from then on too |
 
 **In one line:** M3 part 1 is built, tested and accepted. M3 part 2 isn't ready: it needs questions 4 to 8.
 
@@ -604,7 +670,7 @@ All of it is paper. None of it touches application code, a database or a protect
 | **A review package for `0006`** | What it does, its SHA-256 and its test evidence, ready for your later review |
 | **A list of the 24 settings** | Proposed value and the value measured in a disposable installation, side by side. It prepares Decision 3 |
 
-**No code can go on in parallel today.** M1, M2 and M3 part 1 are finished, M3 part 2 isn't authorized, and every other feature needs its own gate.
+**Since 1 January 2027 code goes on too:** you asked for the technical work on the blockers of B6, in disposable installations. What came of it is in section 13 of the [M3 part 1 report](../M3_PART_1_IMPLEMENTATION_REPORT_2027-01-01.md). M3 part 2 isn't authorized, and every other feature needs its own gate.
 
 ---
 
@@ -614,7 +680,7 @@ All of it is paper. None of it touches application code, a database or a protect
 |---|---|---|
 | The paper work of section 8 | Any use of the account `ppg_watch` beyond your words of question 3 | PPG itself signs everybody out |
 | M3 part 1, in the words of question 3 | M3 part 2 (questions 4 to 8) | Mitigations 2 and 3 |
-| | The watcher on the development installation | Changing `app/src/pg.ts` or the other two files of commit `ee97471` |
+| The guard, and the technical work on the blockers of B6, in disposable installations with made-up data (1 January 2027) | The watcher on the development installation | Changing `app/src/pg.ts` or the other two files of commit `ee97471` |
 | | `0006` outside disposable installations | Real people, real FCP codes or real records in PostgreSQL |
 | | Codex or any other outside review | Starting or changing the development installation |
 | | Commit, push, pull request | Changing rights on `PPG_TierC` or `PPG_Dev` |
@@ -630,7 +696,8 @@ I changed none of them, because this task allows only this one new file.
 |---|---|
 | `06_EXECUTION_READINESS/EXECUTION_READINESS_GATES.md`, section 1 (line 12) and the rows B6 and B7 (lines 173 and 174) | They describe the state after M1 ("without signing in", 282 of 324 tests), not after M2 (403 of 404) |
 | `README.md` of this folder | Says that Decision 1 is waiting and that its rule 8 needs new words, and that Decision 4 is ready to ask (see 5.1 and 5.5). It doesn't list this paper |
-| `DECISION_LOG.md` | Your approvals of Decision 1 and question 2, your ruling on condition 3, and your authorizations of the proof run and of M3 part 1, and your acceptance of M3 part 1 aren't recorded there. You told me not to change that file, so they have no Decision ID |
+| `DECISION_LOG.md` | Your approvals of Decision 1 and question 2, your ruling on condition 3 and your declaration that it is met, your authorizations of the proof run and of M3 part 1, and your acceptances of M3 part 1 and of the guard aren't recorded there. You told me not to change that file, so they have no Decision ID |
+| `DOCUMENT_REGISTER.md`, the line of the M3 part 1 report | Says that condition 3 for `ppg_watch` stays not met. You declared it met on 1 January 2027 |
 | M2 report | Says "Nothing is committed". Since then: `ffa1549` |
 | `BACKUP_PROCEDURE.md` | The backup of 30 December isn't recorded yet |
 

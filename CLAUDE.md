@@ -10,6 +10,7 @@ The shared agent rules, including the baseline v0.3 alignment rules, are importe
 
 - Start with `AGENTS.md` (imported above) and `PROJECT_CONSTITUTION.md`.
 - The Product Owner's six permanent working principles are in `AGENTS.md`, "Permanent working principles". They govern every PPG task and aren't repeated here. The approval rule below still holds for changes that aren't authorized yet; don't ask again for work that is.
+- The Product Owner's permanent principle on short batches, permissions and approval boundaries (1 January 2027) is also in `AGENTS.md`, "Uninterrupted implementation and controlled execution". For Claude Code it means: read and search with Read, Grep and Glob, not with PowerShell. Run one plain command per call, in exactly the form that the permission rules name, because a changed or combined command asks the Product Owner again. Never change permission settings without the Product Owner's approval.
 - Use `DOCUMENT_REGISTER.md` and the source hierarchy to locate authoritative material.
 - For each task, state objective, acceptance criteria, relevant rules, affected files, risks and tests before editing.
 - Ask for approval before broad architecture, schema, security, permission, workflow, migration, paid-service, deployment or production changes.

@@ -1,25 +1,27 @@
 // Tests of the Product Owner's question about saves that are already under way (26 December 2026):
 //
-//   node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --in-flight
+//   node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --in-flight [--quick]     --quick: only large saves and a watcher that hangs
 //
 // Can a save be kept after a superuser was detected, after the watcher is gone, or after PPG was told to stop? And can any way of
-// saving get past the check? The guard is db/install/save_guard.sql. PPG is played by the stand-in of pg-gate.ts, but the eight
-// ways of saving at the end are PPG's own database functions of the approved migrations. Synthetic data only.
+// saving get past the check? The guard is db/install/save_guard.sql. PPG is played by the stand-in of pg-gate.ts, but the
+// ways of saving at the end are all that PPG's two accounts have in the migrations, 0006 included. Synthetic data only.
 import { createHash, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
 import { hangingWatcher, people } from './pg-failsafe-test.ts';
+import { asked } from './pg-gate.ts';
 import * as L from './pg-lifecycle.ts';
 import type { Tools } from './pg-optionb-test.ts';
 
-const ASKED = "SELECT set_config('ppg.asked', clock_timestamp()::text, true)";
+const CLAIM = "SELECT set_config('ppg.asked', clock_timestamp()::text, true)"; // without the ticket
 
 export async function inFlight(t: Tools) {
   const { result, record } = t.x;
   const who = Object.fromEntries(['admin', 'boss', 'person'].map((k) => [k, { id: '', token: randomBytes(32).toString('base64url') }]));
   const org: Record<string, string> = {};
+  const loginPw = randomBytes(24).toString('base64url');
   const { post, saved, round, appPw } = await people(t, async (c) => {
     const one = async (text: string, values: unknown[]) => (await c.query(text, values)).rows[0].id as string;
     for (const [k, w] of Object.entries(who)) {
@@ -28,7 +30,12 @@ export async function inFlight(t: Tools) {
     }
     for (const name of ['one', 'two']) org[name] = await one("INSERT INTO ppg.organizations (name, name_key, country, created_by) VALUES ($1, $1, 'RW', $2) RETURNING id", [`in flight ${name}`, who.admin.id]);
     for (const [k, role] of [['boss', 'org_admin'], ['person', 'member']]) await c.query('INSERT INTO ppg_identity.memberships (user_id, organization_id, role, created_by) VALUES ($1, $2, $3, $4)', [who[k].id, org.one, role, who.admin.id]);
+    await c.query("INSERT INTO ppg_identity.sessions (token_hash, user_id, created_at, expires_at) VALUES (repeat('0', 64), $1, now() - interval '2 hours', now() - interval '1 hour')", [who.person.id]); // has ended by itself
+    await c.query("SET log_statement = 'none'");
+    await c.query(`ALTER ROLE ppg_login PASSWORD '${L.scram(loginPw)}'`);
   });
+  who.again = { id: '', token: randomBytes(32).toString('base64url') }; // the new session of a sign-in
+  who.nobody = { id: '', token: '' };
   let ppg = await t.recover('first');
   let guest: any;
   const superuser = async () => { guest = await t.superuser('postgres'); return Date.now(); };
@@ -57,6 +64,62 @@ export async function inFlight(t: Tools) {
     const s = await saved(id, moment, unguarded ? 'probe.unguarded' : 'probe.rows');
     return { ok, rows: s.rows, last: s.last, afterStop: s.last === null ? null : moment + s.last - stop };
   }
+
+  const open = async (account = 'ppg_app') => t.superuser('ppg', {}, account, account === 'ppg_login' ? loginPw : appPw) as Promise<pg.Client>;
+  /** 'saved', or why not. Every way uses a connection of its own. */
+  async function way(...texts: string[]) {
+    const c = await open();
+    try { for (const x of texts) await c.query(x); return 'saved'; } catch (e) { return `${(e as pg.DatabaseError).code} ${(e as Error).message}`; } finally { await c.end().catch(() => {}); }
+  }
+  const INS = "INSERT INTO probe.rows (round) VALUES ('around')";
+  const says = (ins = INS) => way('BEGIN', ins, asked(ppg.out), 'COMMIT');
+
+  /** The guard runs once for every row, and it has half a second for all of them. Only a record: PPG's largest save is tested with PPG itself (G9.large). */
+  async function rowsInOneSave() {
+    const TRIES = 5;
+    const lines: string[] = [];
+    for (const n of [1, 1000, 2000, 4000, 10_000]) {
+      const took: number[] = [];
+      const why = new Set<string>();
+      for (let i = 0; i < TRIES; i++) {
+        const c = await open();
+        try {
+          for (const x of ['BEGIN', `INSERT INTO probe.rows (round) SELECT 'many' FROM generate_series(1, ${n})`, asked(ppg.out)]) await c.query(x);
+          const from = performance.now();
+          await c.query('COMMIT');
+          took.push(Math.round(performance.now() - from));
+        } catch (e) { why.add((e as Error).message); } finally { await c.end().catch(() => {}); }
+      }
+      lines.push(`${n} rows: ${took.length} of ${TRIES} saved${took.length ? `, the COMMIT took ${Math.min(...took)} to ${Math.max(...took)} ms` : ''}${why.size ? ` (${[...why].join(', ')})` : ''}`);
+    }
+    record('IF.rows_in_one_save', `another program that only says it asked, and doesn't wait for a fresh look or try again as PPG does: ${lines.join('; ')}. Times only of those that were saved`);
+  }
+
+  /** The watcher hangs, and a program that never asks says that it did. PostgreSQL itself sees how old the last look is. */
+  async function whileItHangs() {
+    const own = await hangingWatcher(t);
+    const all: { tries: { at: number; how: string }[]; slow: string[]; last: number | null }[] = [];
+    // Where the hang begins is chance. In the middle of a look the watcher holds lock 1, and then no save gets through at all: again, until some did.
+    for (let i = 0; i < 8 && !(all.some((r) => r.tries.some((x) => x.how === 'saved')) && all.some((r) => r.slow.includes('saved'))); i++) {
+      ppg = await t.recover();
+      const moment = await own.hang(3000);
+      const slow = Promise.all([0, 100, 200, 300, 400, 500].map(async (ms) => { await sleep(ms); return says(`INSERT INTO probe.rows (round) VALUES ('end:0.4:hangs${i}')`); }));
+      const tries: { at: number; how: string }[] = [];
+      while (Date.now() - moment < 2500) { const at = Date.now() - moment; tries.push({ at, how: await says("INSERT INTO probe.rows (round) VALUES ('hangs')") }); }
+      all.push({ tries, slow: await slow, last: (await saved(`end:0.4:hangs${i}`, moment)).last });
+      await t.until(() => ppg.code !== null, 12_000);
+    }
+    await own.close();
+    const tries = all.flatMap((r) => r.tries);
+    const kept = tries.filter((x) => x.how === 'saved');
+    const others = [...new Set(tries.filter((x) => x.how !== 'saved').map((x) => x.how))];
+    const { rows } = await saved('hangs', 0);
+    result('IF.refused_while_the_watcher_hangs', kept.length > 0 && rows === kept.length && kept.every((x) => x.at <= 500) && others.length > 0 && others.every((x) => /watcher_not_clear|transaction timeout/.test(x)),
+      `the watcher hangs, ${all.length} times, and a program with PPG's account only says that it asked, ${tries.length} times: ${kept.length} saved (${rows} rows in the database), the last one begun ${Math.max(0, ...kept.map((x) => x.at))} ms after it began to hang; all others: ${others.join(', ')}`);
+    const [went, last] = [all.flatMap((r) => r.slow).filter((x) => x === 'saved').length, Math.max(...all.map((r) => r.last ?? 0))];
+    result('IF.the_whole_second', went > 0 && last <= 1000, `the same with 6 saves whose COMMIT takes 0.4 s, sent during the first 0.6 s of each: ${went} saved, the last COMMIT ${last} ms after the watcher began to hang. The limit is 1000 ms after its last look`);
+  }
+  if (process.argv.includes('--quick')) { await rowsInOneSave(); await t.killWatcher(); await whileItHangs(); await t.newWatcher(); return; }
 
   // ---------------------------------------------------------------- without the guard: is 35 ms a limit?
   for (const [event, what, happen] of events) {
@@ -144,14 +207,8 @@ export async function inFlight(t: Tools) {
 
   t.x.mark();
   // ---------------------------------------------------------------- ways around the check, with PPG's own account and password
-  const open = async () => t.superuser('ppg', {}, 'ppg_app', appPw) as Promise<pg.Client>;
-  /** 'saved', or why not. Every way uses a connection of its own. */
-  async function way(...texts: string[]) {
-    const c = await open();
-    try { for (const x of texts) await c.query(x); return 'saved'; } catch (e) { return `${(e as pg.DatabaseError).code} ${(e as Error).message}`; } finally { await c.end().catch(() => {}); }
-  }
-  const INS = "INSERT INTO probe.rows (round) VALUES ('around')";
   const count = async (what: string) => { const c = await open(); const n = (await c.query(`SELECT count(*)::int AS n FROM probe.rows WHERE round = '${what}'`)).rows[0].n; await c.end(); return n as number; };
+  const ASKED = asked(ppg.out); // this PPG goes on until all of these ways were tried
   const right = await way('BEGIN', "INSERT INTO probe.rows (round) VALUES ('asked')", ASKED, 'COMMIT');
   const ways: [string, string[], RegExp][] = [
     ['one command without a transaction', [INS], /save_not_checked/],
@@ -163,6 +220,10 @@ export async function inFlight(t: Tools) {
     ['a COMMIT inside a code block', [`DO $$ BEGIN ${INS}; PERFORM set_config('ppg.asked', clock_timestamp()::text, true); COMMIT; END $$`], /save_not_checked/],
     ['a savepoint', ['BEGIN', 'SAVEPOINT a', INS, 'RELEASE a', 'COMMIT'], /save_not_checked/],
     ['an answer from the transaction before', ['BEGIN', ASKED, 'COMMIT', INS], /save_not_checked/],
+    ["a claim to have asked, without PPG's ticket", ['BEGIN', INS, CLAIM, 'COMMIT'], /save_not_from_ppg/],
+    ['the same with a made-up ticket', ['BEGIN', INS, CLAIM, "SELECT set_config('ppg.ticket', gen_random_uuid()::text, true)", 'COMMIT'], /save_not_from_ppg/],
+    ["the same with the lock's number, which everybody may read", ['BEGIN', INS, CLAIM, "SELECT set_config('ppg.ticket', ((classid::bigint << 32) | objid::bigint)::text, true) FROM pg_locks WHERE locktype = 'advisory' AND objsubid = 1", 'COMMIT'], /save_not_from_ppg/],
+    ["the same, and the program takes the third lock itself", ['BEGIN', INS, CLAIM, "SELECT set_config('ppg.ticket', 'x', true), pg_advisory_xact_lock(('x' || left(encode(sha256('x'), 'hex'), 16))::bit(64)::bigint)", 'COMMIT'], /save_not_from_ppg/],
     ['an answer that is 0.7 s old', ['BEGIN', INS, ASKED, 'SELECT pg_sleep(0.7)', 'COMMIT'], /save_not_checked/],
     ['a time in the future', ['BEGIN', INS, "SELECT set_config('ppg.asked', (clock_timestamp() + interval '1 hour')::text, true)", 'COMMIT'], /save_not_checked/],
     ['the check brought forward', ['BEGIN', 'SET CONSTRAINTS ALL IMMEDIATE', ASKED, INS, 'COMMIT'], /save_not_checked/],
@@ -184,12 +245,9 @@ export async function inFlight(t: Tools) {
   if (!/save_not_checked/.test(bulk.stderr)) wrong.push(`a bulk load (COPY): ${L.lastLine(bulk.stderr) || 'saved'}`);
   const left = [await count('around'), await count('end:1:around'), await count('asked')];
   result('IF.ways_around_the_check', right === 'saved' && wrong.length === 0 && left.join() === '0,0,1', wrong.length ? wrong.join('; ') : `the right way: ${right}. ${ways.length + 1} other ways with PPG's own account, while the watcher is clear: all refused, ${left[0] + left[1]} rows kept. ${ways.map(([what]) => what).join(', ')}, a bulk load (COPY)`);
-  const many: string[] = [];
-  for (const n of [1000, 4000, 10_000]) { const from = performance.now(); const how = await way('BEGIN', `INSERT INTO probe.rows (round) SELECT 'many' FROM generate_series(1, ${n})`, ASKED, 'COMMIT'); many.push(`${n} rows: ${how} after ${Math.round(performance.now() - from)} ms`); }
-  record('IF.rows_in_one_save', `the guard runs once for every row, and it has half a second for all of them: ${many.join('; ')}`);
+  await rowsInOneSave();
 
   // Not clear, or no watcher at all: even a program that says it asked can't save.
-  const says = (ins = INS) => way('BEGIN', ins, ASKED, 'COMMIT');
   await superuser();
   await t.until(() => ppg.code !== null, 12_000);
   const during = await says();
@@ -204,23 +262,7 @@ export async function inFlight(t: Tools) {
   await forger.end();
   result('IF.refused_while_not_clear', [during, afterwards, gone, forged].every((x) => /watcher_not_clear/.test(x)) && await count('around') === 0,
     `a program that says it asked: while a superuser is connected: ${during}; after the superuser left, before any approval: ${afterwards}; without a watcher: ${gone}; with the watcher's lock taken by PPG's own account: ${forged}`);
-  {
-    // The watcher hangs, and a program that never asks says that it did. PostgreSQL itself sees how old the last look is.
-    const own = await hangingWatcher(t);
-    ppg = await t.recover();
-    const moment = await own.hang(3000);
-    const slow = Promise.all([0, 100, 200, 300, 400, 500].map(async (ms) => { await sleep(ms); return says("INSERT INTO probe.rows (round) VALUES ('end:0.4:hangs')"); }));
-    const tries: { at: number; how: string }[] = [];
-    while (Date.now() - moment < 2500) { const at = Date.now() - moment; tries.push({ at, how: await says("INSERT INTO probe.rows (round) VALUES ('hangs')") }); }
-    const kept = tries.filter((x) => x.how === 'saved');
-    result('IF.refused_while_the_watcher_hangs', tries.length > 10 && tries.every((x) => (x.how === 'saved' ? x.at <= 500 : /watcher_not_clear/.test(x.how))),
-      `the watcher hangs, and a program with PPG's account only says that it asked, ${tries.length} times in 2.5 s: ${kept.length} saved, the last one begun ${kept.at(-1)?.at ?? 0} ms after it began to hang; all others: ${[...new Set(tries.filter((x) => x.how !== 'saved').map((x) => x.how))].join(', ')}`);
-    const went = (await slow).filter((x) => x === 'saved').length;
-    const { last } = await saved('end:0.4:hangs', moment);
-    result('IF.the_whole_second', went > 0 && last !== null && last <= 1000, `the same with 6 saves whose COMMIT takes 0.4 s, sent during the first 0.6 s: ${went} saved, the last COMMIT ${last} ms after the watcher began to hang. The limit is 1000 ms after its last look`);
-    await t.until(() => ppg.code !== null, 12_000);
-    await own.close();
-  }
+  await whileItHangs();
   {
     // The connections are still looked at, but the next comparison of the whole server comes only after 20 s.
     const own = await hangingWatcher(t, 20_000);
@@ -242,7 +284,7 @@ export async function inFlight(t: Tools) {
     await t.sql("ALTER SYSTEM SET synchronous_commit = 'local'", "ALTER SYSTEM SET synchronous_standby_names = 'nobody'", 'SELECT pg_reload_conf()');
     ppg = await t.recover();
     const c = await open();
-    for (const x of ['BEGIN', "INSERT INTO probe.rows (round) VALUES ('last step')", "SET LOCAL synchronous_commit = 'on'", ASKED]) await c.query(x);
+    for (const x of ['BEGIN', "INSERT INTO probe.rows (round) VALUES ('last step')", "SET LOCAL synchronous_commit = 'on'", asked(ppg.out)]) await c.query(x);
     const save = c.query('COMMIT').then(() => 'saved', (e) => (e as Error).message);
     await sleep(700); // the limit of half a second is over
     const from = t.recordLines().length;
@@ -278,12 +320,12 @@ export async function inFlight(t: Tools) {
   }
 
   t.x.mark();
-  // ---------------------------------------------------------------- the eight ways of saving that PPG's approved migrations hold, and the tables
+  // ---------------------------------------------------------------- every way of saving that PPG's two accounts have, and the tables
   {
-    const c = await open();
-    const events = async () => { const s = await t.superuser('ppg'); const n = (await s.query('SELECT (SELECT count(*) FROM ppg_audit.audit_events)::int AS a, (SELECT count(*) FROM ppg.units)::int AS u, (SELECT count(*) FROM ppg.organizations)::int AS o, (SELECT count(*) FROM ppg_identity.unit_memberships)::int AS m')).rows[0]; await s.end(); return JSON.stringify(n); };
+    const events = async () => { const s = await t.superuser('ppg'); const n = (await s.query('SELECT (SELECT count(*) FROM ppg_audit.audit_events)::int AS a, (SELECT count(*) FROM ppg.units)::int AS u, (SELECT count(*) FROM ppg.organizations)::int AS o, (SELECT count(*) FROM ppg_identity.unit_memberships)::int AS m, (SELECT count(*) FROM ppg_audit.audit_failures)::int AS f, (SELECT count(*) FROM ppg_identity.sessions)::int AS s')).rows[0]; await s.end(); return JSON.stringify(n); };
     let unit = '';
-    const calls: [string, string, string, string, () => unknown[]][] = [
+    type Call = [string, string, string, string, () => unknown[]]; // the way, whose session, in which Organization
+    const calls: Record<string, Call[]> = { ppg_app: [
       ['create_organization', 'admin', '', 'SELECT * FROM ppg_api.create_organization($1, $2, $3, $4, $5)', () => ['In flight new', 'in flight new', 'RW', null, 'inflight-person@example.test']],
       ['set_organization_country_and_format', 'admin', '', 'SELECT * FROM ppg_api.set_organization_country_and_format($1, $2, $3, $4, $5)', () => [org.two, 'RW', 'synthetic-v1', '[A-Z]{2}[0-9]{4}', 'test']],
       ['INSERT INTO ppg.units', 'boss', 'one', 'INSERT INTO ppg.units (organization_id, name, code) VALUES ($1, $2, $3) RETURNING id', () => [org.one, 'Synthetic unit', 'ZZ0001']],
@@ -291,46 +333,63 @@ export async function inFlight(t: Tools) {
       ['request_unit_assignment', 'boss', 'one', 'SELECT ppg_api.request_unit_assignment($1, $2, $3) AS r', () => [who.person.id, unit, 'tester']],
       ['approve_unit_assignment', 'boss', 'one', 'SELECT ppg_api.approve_unit_assignment($1, $2, $3) AS r', () => [who.person.id, unit, 'tester']],
       ['remove_unit_assignment', 'boss', 'one', 'SELECT ppg_api.remove_unit_assignment($1, $2, $3) AS r', () => [who.person.id, unit, 'tester']],
+      ['request_unit_assignment', 'boss', 'one', 'SELECT ppg_api.request_unit_assignment($1, $2, $3) AS r', () => [who.person.id, unit, 'tester']],
+      ['approve_unit_assignment', 'boss', 'one', 'SELECT ppg_api.approve_unit_assignment($1, $2, $3) AS r', () => [who.person.id, unit, 'tester']],
       ['record_denial', 'person', '', "SELECT ppg_api.record_denial('permission.denied', 'organization.create')", () => []],
-    ];
+      ['remove_unit_assignment_fallback', 'boss', 'one', 'SELECT ppg_api.remove_unit_assignment_fallback($1, $2, $3) AS r', () => [who.person.id, unit, 'tester']],
+      ['logout', 'person', '', 'SELECT ppg_api.logout()', () => []],
+      ['revoke_session', 'boss', '', 'SELECT ppg_api.revoke_session()', () => []],
+    ], ppg_login: [
+      ['login_succeed', 'again', '', 'SELECT * FROM ppg_api.login_succeed($1, 3600000)', () => [who.person.id]],
+      ['login_fail', 'nobody', '', 'SELECT ppg_api.login_fail($1)', () => [who.person.id]],
+      ['purge_expired_sessions', 'nobody', '', 'SELECT ppg_api.purge_expired_sessions()', () => []],
+      ['end_session', 'admin', '', 'SELECT ppg_api.end_session()', () => []],
+    ] };
+    const tested = [...new Set(Object.entries(calls).flatMap(([account, list]) => list.map(([name]) => `${account} ${name.startsWith('INSERT') ? name : `ppg_api.${name}`}`)))];
     const lines: string[] = [];
     let good = true;
-    for (const [name, k, o, text, values] of calls) {
-      const got: string[] = [];
-      for (const asks of [false, true]) {
-        try {
-          await c.query('BEGIN');
-          await c.query("SELECT set_config('ppg.session_token', $1, true), set_config('ppg.org_id', $2, true)", [who[k].token, o ? org[o] : '']);
-          const { rows } = await c.query(text, values());
-          if (asks) await c.query(ASKED);
-          await c.query('COMMIT');
-          if (name.startsWith('INSERT')) unit = rows[0].id;
-          got.push('saved');
-        } catch (e) { got.push((e as Error).message); await c.query('ROLLBACK').catch(() => {}); }
+    for (const [account, list] of Object.entries(calls)) {
+      const c = await open(account);
+      for (const [name, k, o, text, values] of list) {
+        const got: string[] = [];
+        for (const asks of [false, true]) {
+          try {
+            await c.query('BEGIN');
+            await c.query("SELECT set_config('ppg.session_token', $1, true), set_config('ppg.org_id', $2, true)", [who[k].token, o ? org[o] : '']);
+            const { rows } = await c.query(text, values());
+            if (asks) await c.query(asked(ppg.out));
+            await c.query('COMMIT');
+            if (name.startsWith('INSERT')) unit = rows[0].id;
+            got.push('saved');
+          } catch (e) { got.push((e as Error).message); await c.query('ROLLBACK').catch(() => {}); }
+        }
+        if (got.join() !== 'save_not_checked,saved') good = false;
+        lines.push(`${name}: ${got.join(' / ')}`);
       }
-      if (got.join() !== 'save_not_checked,saved') good = false;
-      lines.push(`${name}: ${got.join(' / ')}`);
+      await c.end();
     }
-    await c.end();
     ppg.proc.kill(); // counting needs a superuser
     await t.until(() => ppg.code !== null, 5000);
     await t.startPpg(); // refused; it writes down that there was no orderly end
     const counted = await events();
-    if (counted !== '{"a":9,"u":1,"o":3,"m":0}') good = false; // 9 audit events of the 8 saves, 1 new unit, 2 + 1 organizations, and the assignment is gone again
+    // 14 audit events of the 17 saves (making an Organization gives two, four ways give none), 1 unit, 2 + 1 organizations, both
+    // assignments gone again, a failure row from each of the two fallbacks, and of 4 + 1 sessions only the new one is left.
+    if (counted !== '{"a":14,"u":1,"o":3,"m":0,"f":2,"s":1}') good = false;
     result('IF.every_way_of_saving_in_the_migrations', good, `counted afterwards: ${counted}. Each once without asking and once after asking: ${lines.join('; ')}`);
-    const s = await t.superuser('ppg');
+    const s: pg.Client = await t.superuser('ppg');
     {
       // Which ways there are comes from PostgreSQL's own lists, not from the list above. One that is added later stands in neither of the two here, and fails.
-      const reads = ['ppg_api.list_organizations_for_admin', ...['current_org', 'current_org_role', 'current_unit', 'current_unit_roles', 'my_memberships', 'my_units', 'session_user_id'].map((f) => `ppg_auth.${f}`)];
-      const all = async () => (await s.query(`SELECT p.oid::regproc::text AS way FROM pg_proc p WHERE p.pronamespace::regnamespace::text ~ '^ppg' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege('ppg_app', p.oid, 'EXECUTE')
-        UNION SELECT 'INSERT INTO ' || c.oid::regclass FROM pg_class c WHERE c.relnamespace::regnamespace::text ~ '^ppg' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-          AND (has_any_column_privilege('ppg_app', c.oid, 'INSERT, UPDATE') OR has_table_privilege('ppg_app', c.oid, 'DELETE'))`)).rows.map((x) => x.way as string);
-      const untested = (x: string[]) => x.filter((way) => !reads.includes(way) && !calls.some(([name]) => way === name || way === `ppg_api.${name}`));
+      const reads = [...['ppg_api.list_organizations_for_admin', 'ppg_api.current_user_profile', ...['current_org', 'current_org_role', 'current_unit', 'current_unit_roles', 'my_memberships', 'my_units', 'session_user_id'].map((f) => `ppg_auth.${f}`)].map((f) => `ppg_app ${f}`),
+        'ppg_login ppg_api.login_lookup', 'ppg_login ppg_api.sessions_exist'];
+      const all = async () => (await s.query(`SELECT a || ' ' || p.oid::regproc AS way FROM unnest(ARRAY['ppg_app', 'ppg_login']) a, pg_proc p WHERE p.pronamespace::regnamespace::text ~ '^ppg' AND p.prorettype <> 'trigger'::regtype AND has_function_privilege(a, p.oid, 'EXECUTE')
+        UNION SELECT a || ' INSERT INTO ' || c.oid::regclass FROM unnest(ARRAY['ppg_app', 'ppg_login']) a, pg_class c WHERE c.relnamespace::regnamespace::text ~ '^ppg' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+          AND (has_any_column_privilege(a, c.oid, 'INSERT, UPDATE') OR has_table_privilege(a, c.oid, 'DELETE'))`)).rows.map((x) => x.way as string);
+      const untested = (x: string[]) => x.filter((way) => !reads.includes(way) && !tested.includes(way));
       const now = await all();
-      await s.query('BEGIN; CREATE FUNCTION ppg_api.new_way() RETURNS void LANGUAGE sql AS $$ SELECT $$; GRANT EXECUTE ON FUNCTION ppg_api.new_way() TO ppg_app; CREATE TABLE ppg.new_table (a int); GRANT DELETE ON ppg.new_table TO ppg_app');
+      await s.query('BEGIN; CREATE FUNCTION ppg_api.new_way() RETURNS void LANGUAGE sql AS $$ SELECT $$; GRANT EXECUTE ON FUNCTION ppg_api.new_way() TO ppg_app, ppg_login; CREATE TABLE ppg.new_table (a int); GRANT DELETE ON ppg.new_table TO ppg_app');
       const planted = untested(await all());
       await s.query('ROLLBACK');
-      result('IF.no_way_is_untested', untested(now).length === 0 && now.length === calls.length + reads.length && planted.length === 2, `PostgreSQL lists ${now.length} things that PPG's account may run or write: the ${calls.length} tested ways of saving and ${reads.length} functions that only read. Not tested: ${untested(now).join(', ') || 'none'}. With a new function and a new table this test would fail and name them: ${planted.join(', ')}`);
+      result('IF.no_way_is_untested', untested(now).length === 0 && now.length === tested.length + reads.length && planted.length === 3, `PostgreSQL lists ${now.length} things that PPG's two accounts may run or write: the ${tested.length} tested ways of saving and ${reads.length} functions that only read. Not tested: ${untested(now).join(', ') || 'none'}. With a new function and a new table this test would fail and name them: ${planted.join(', ')}`);
     }
     const bare = (await s.query('SELECT relation::text AS r, writers FROM ppg_guard.unguarded_tables ORDER BY 1')).rows as { r: string; writers: string | null }[];
     const guarded = (await s.query("SELECT tgrelid::regclass::text AS r FROM pg_trigger WHERE tgname = 'save_guard' ORDER BY 1")).rows.map((x) => x.r);
@@ -338,7 +397,7 @@ export async function inFlight(t: Tools) {
     const tryIt = async (...texts: string[]) => { try { for (const x of texts) await s.query(x); return 'saved'; } catch (e) { await s.query('ROLLBACK').catch(() => {}); return (e as Error).message; } };
     const row = "INSERT INTO probe.rows (round) VALUES ('maintenance')";
     await t.until(() => t.now().findings.some((x: string) => x.startsWith('session|')), 5000); // until then a superuser who says they asked can still save
-    const on = [await tryIt(row), await tryIt('BEGIN', row, ASKED, 'COMMIT')];
+    const on = [await tryIt(row), await tryIt('BEGIN', row, asked(ppg.out), 'COMMIT')];
     const off = await tryIt('BEGIN', 'ALTER TABLE probe.rows DISABLE TRIGGER save_guard', row, 'COMMIT');
     const missing = (await s.query("SELECT count(*)::int AS n FROM ppg_guard.unguarded_tables WHERE relation = 'probe.rows'::regclass")).rows[0].n;
     await tryIt('ALTER TABLE probe.rows ENABLE ALWAYS TRIGGER save_guard');
@@ -346,7 +405,7 @@ export async function inFlight(t: Tools) {
     result('IF.maintenance_that_changes_rows', on.join() === 'save_not_checked,watcher_not_clear' && off === 'saved' && missing === 1 && noticed !== null,
       `a superuser changes a row while PPG is off: ${on.join(', then ')}. With the guard switched off first: ${off}; the list of tables without a guard showed it: ${missing === 1}. After it was switched on again the watcher reports: ${t.now().findings.find((x: string) => x.includes('pg_trigger')) ?? 'nothing'}`);
     await s.end();
-    result('IF.every_table_has_the_guard', bare.filter((x) => x.writers).map((x) => x.r).join() === 'probe.unguarded' && guarded.length === 8,
+    result('IF.every_table_has_the_guard', bare.filter((x) => x.writers).map((x) => x.r).join() === 'probe.unguarded' && guarded.length === 9,
       `with the guard: ${guarded.join(', ')}. Writable by PPG without it: ${bare.filter((x) => x.writers).map((x) => `${x.r} (${x.writers})`).join(', ') || 'none'}, the table left out on purpose. No account of PPG's may write: ${bare.filter((x) => !x.writers).map((x) => x.r).join(', ')}`);
   }
   {

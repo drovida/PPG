@@ -35,18 +35,27 @@ export class ServiceStopped extends Error {
 }
 
 /**
+ * The guard at the end of every save refused this one (db/install/save_guard.sql): nothing was saved. While the watcher is clear, the
+ * only reason is that half a second was over, so it may be tried again.
+ */
+export function refusedByGuard(err: unknown): boolean {
+  const { code, severity, message = '' } = (err ?? {}) as { code?: string; severity?: string; message?: string };
+  return severity === 'ERROR' && code === '42501' && /^(save_not_checked|watcher_not_clear|save_not_from_ppg)$/.test(message);
+}
+
+/**
  * What may be logged about a PostgreSQL error: its code and the name of the broken rule. Its message and
  * details can repeat typed text or records (SD3.1 rule 2). Undefined when it is another kind of error.
  */
 export function postgresCode(err: unknown): string | undefined {
-  const { code, severity, constraint } = (err ?? {}) as { code?: string; severity?: string; constraint?: string };
-  return severity && code ? [code, constraint].filter(Boolean).join(' ') : undefined;
+  const { code, severity, constraint, message } = (err ?? {}) as { code?: string; severity?: string; constraint?: string; message?: string };
+  return severity && code ? [code, refusedByGuard(err) ? message : constraint].filter(Boolean).join(' ') : undefined;
 }
 
 // A lock or a statement that took too long, a deadlock, or no connection left: PostgreSQL undid everything.
 const BUSY = ['55P03', '57014', '40P01', '53300', '25P04'];
 export const isPostgresBusy = (err: unknown): boolean =>
-  err instanceof DatabaseBusy || (postgresCode(err) !== undefined && BUSY.includes((err as { code: string }).code));
+  err instanceof DatabaseBusy || refusedByGuard(err) || (postgresCode(err) !== undefined && BUSY.includes((err as { code: string }).code));
 
 const GROUPS: Record<string, string> = {
   '53100': 'disk_full', '25006': 'read_only', '58030': 'io_error', P0001: 'refused_by_rule', '42501': 'not_permitted',
@@ -55,7 +64,7 @@ const GROUPS: Record<string, string> = {
 /** Why something failed on PostgreSQL, as one word of a fixed list. Never the message: it can repeat typed text or records. */
 export function causeGroup(err: unknown): string {
   if (err instanceof SaveUnclear) return err.group;
-  if (err instanceof DatabaseBusy) return 'timeout';
+  if (err instanceof DatabaseBusy || refusedByGuard(err)) return 'timeout';
   if (err instanceof ServiceStopped) return 'service_stopped';
   const { code = '', severity, message = '' } = (err ?? {}) as { code?: string; severity?: string; message?: string };
   if (severity) return GROUPS[code] ?? (code.startsWith('23') ? 'refused_by_rule' : /^(08|57P)/.test(code) ? 'connection_lost' : 'other');

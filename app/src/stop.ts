@@ -21,6 +21,13 @@ export type Check = {
   stopped(): boolean;
   /** What a stop does at once, before it is even written down: end every connection to the database. */
   onStop(end: () => void): void;
+  /** PPG's first question to the watcher, a random text. A save shows it to the guard in the database: another program that has PPG's password can't (save_guard.sql). */
+  ticket: string;
+  /**
+   * A save with this transaction number is being sent now. What it gives back is called when the save is over. A stop writes down the
+   * numbers of the saves whose user may have got no answer, so that PostgreSQL can be asked later what became of each.
+   */
+  saving(id: string): () => void;
   /** A reason of PPG's own. */
   stop(reason: string): void;
   /** An orderly end. */
@@ -31,7 +38,7 @@ export type Seen = [key: string, seen: string | null][] | string;
 /** PPG's own way to look, on a connection of its own. lost: that connection ended. */
 export type OpenLook = (lost: () => void) => Promise<{ look: (text: string) => Promise<Seen>; end: () => void }>;
 
-type Line = { n: number; prev: string; at: string; kind: 'started' | 'closed' | 'stopped' | 'approved'; reasons?: string[]; watcher?: string; line?: string; baseline?: string; head?: string; log?: string; approval?: string; sum?: string };
+type Line = { n: number; prev: string; at: string; kind: 'started' | 'closed' | 'stopped' | 'approved'; reasons?: string[]; saves?: string[]; watcher?: string; line?: string; baseline?: string; head?: string; log?: string; approval?: string; sum?: string };
 /** service: PPG's own record. watch: the watcher's folder. approver: the Product Owner's public key. */
 export type Place = { service: string; watch: string; approver: string };
 
@@ -39,6 +46,14 @@ const MAX_ANSWER_MS = 1_000;
 const MAX_FILE_MS = 5_000; // only to judge an approval and a start; before PPG serves, it asks
 const BETWEEN_MS = 250; // PPG also asks when nobody uses it
 const RETRY_MS = 10_000; // a stop that couldn't be written is tried again
+const UNANSWERED_MS = 2_000; // after a save PPG asks once more before it answers the user, and that takes a second at most
+/**
+ * The Product Owner's exception to D-056 for development on this one PC ends by itself (PO-R4-19): on 31 March 2027 at 00:00 UTC, or when
+ * B9 is finished. After that PPG on PostgreSQL serves nobody. If the Product Owner confirms B9 earlier, that moment goes in here. It is
+ * in the code, so nobody moves it without a commit, and it isn't moved to a later one without the Product Owner.
+ */
+const EXCEPTION_ENDS = Date.UTC(2027, 2, 31);
+const exceptionProblem = () => (Date.now() < EXCEPTION_ENDS ? null : 'the exception for development on this one PC has ended (PO-R4-19), and only a new decision of the Product Owner lets PPG serve again');
 const sha256 = (x: string) => createHash('sha256').update(x).digest('hex');
 const linesOf = (text: string) => text.split('\n').filter(Boolean);
 
@@ -238,7 +253,8 @@ export function approvedAccount(p: Place, baseline = ''): Map<string, string> | 
   return account.has('role|ppg_watch') ? account : null;
 }
 /**
- * seen: what PPG saw itself; null or a word: its look failed. answer: the watcher's, only for the connections it names as its own.
+ * seen: what PPG saw itself; null or a word: its look failed. answer: the watcher's first clean one, for the connections it names as its
+ * own: it holds all that its account may have, always the same ones, so it can't name another one later.
  * log: how many structure changes the log held when PPG was approved, and the number of the last.
  */
 export function accountProblem(approved: Map<string, string>, seen: Seen | null, answer: string | null, log?: string): string | null {
@@ -258,18 +274,23 @@ export async function openStop(p: Place, openLook: OpenLook): Promise<Check> {
   let over = false; // an orderly end
   let own = ''; // the fingerprint of PPG's own line, the last of the record
   const ends: (() => void)[] = [];
+  const saves = new Map<string, number>(); // by transaction number: when it was over
+  const unanswered = () => [...saves].filter(([, at]) => performance.now() - at < UNANSWERED_MS).map(([id]) => id);
+  let left: string[] = []; // those at the moment of the stop
+  const first = randomUUID();
   let look = async (): Promise<Seen> => 'other';
 
   function stop(...why: string[]): void {
     if (reasons || over) return;
     reasons = why;
+    left = unanswered();
     for (const end of ends) end();
     reasons = [...why, ...findingsNow(p)];
     console.error(`SECURITY: PPG has stopped: ${why.join('; ')}.`);
     write();
   }
   function write(): void {
-    try { add(p, { kind: 'stopped', reasons: reasons! }, own); } catch (err) {
+    try { add(p, { kind: 'stopped', reasons: reasons!, ...(left.length ? { saves: left } : {}) }, own); } catch (err) {
       console.error(`SECURITY: the stop couldn't be written into the service record: ${(err as Error).message}. PPG stays stopped and tries again.`);
       setTimeout(write, RETRY_MS).unref();
     }
@@ -279,6 +300,12 @@ export async function openStop(p: Place, openLook: OpenLook): Promise<Check> {
     ask: () => ask(),
     stopped: () => reasons !== null,
     onStop: (end) => { ends.push(end); if (reasons) end(); },
+    ticket: first,
+    saving(id) {
+      for (const [old, at] of saves) if (performance.now() - at >= UNANSWERED_MS) saves.delete(old);
+      saves.set(id, Infinity);
+      return () => { saves.set(id, performance.now()); };
+    },
     stop,
     async close() {
       await ask().catch(() => {}); // a difference at the last moment is a stop, not an orderly end
@@ -290,9 +317,8 @@ export async function openStop(p: Place, openLook: OpenLook): Promise<Check> {
     },
   };
 
-  const first = randomUUID();
   let refused: string | null;
-  try { refused = startUp(p, first, true); } catch (err) { refused = `the service record can't be written: ${(err as Error).message}`; }
+  try { refused = exceptionProblem() ?? startUp(p, first, true); } catch (err) { refused = `the service record can't be written: ${(err as Error).message}`; }
   if (refused) {
     reasons = [refused];
     console.error(`PPG did not start: ${refused}.`);
@@ -303,7 +329,8 @@ export async function openStop(p: Place, openLook: OpenLook): Promise<Check> {
   const line = lineTo(p, last!.watcher!, () => stop('the line to the watcher is cut'), first);
   ends.push(line.close);
   // Before the first clean answer, PPG doesn't even connect to the database.
-  const problem = runningProblem(p, own, await line.ask());
+  const named = await line.ask();
+  const problem = runningProblem(p, own, named);
   if (problem) { stop(problem); return check; }
   const account = approvedAccount(p, last!.baseline);
   if (!account) { stop("the approved state of the account ppg_watch can't be read"); return check; }
@@ -327,7 +354,7 @@ export async function openStop(p: Place, openLook: OpenLook): Promise<Check> {
   ask = async () => {
     if (reasons || over) throw new ServiceStopped();
     const [answer, seen] = await Promise.all([line.ask(), inTime(lookNow())]);
-    const why = [runningProblem(p, own, answer), accountProblem(account, seen, answer, last!.log)].filter((x) => x !== null); // both are written down
+    const why = [exceptionProblem(), runningProblem(p, own, answer), accountProblem(account, seen, named, last!.log)].filter((x) => x !== null); // both are written down
     if (why.length) stop(...why);
     if (why.length || reasons || over) throw new ServiceStopped();
   };

@@ -261,6 +261,11 @@ describe('database watcher', () => {
     assert.deepEqual([G.approvedAccount(p, good), G.approvedAccount(p, sha('x')), G.approvedAccount(p, file({ 'role|ppg_app': ['login t', '1'] }))], [null, null, null]);
   });
 
+  it("turns PPG's ticket into the number of a lock as PostgreSQL does in save_guard.sql", () => {
+    const rest = 'a'.repeat(48);
+    assert.deepEqual(['0000000000000001', '7fffffffffffffff', '8000000000000000', 'ffffffffffffffff'].map((x) => W.ticketLock(x + rest)), ['1', '9223372036854775807', '-9223372036854775808', '-1']);
+  });
+
   it('sees whether the connection rules leave a door for a superuser', () => {
     const rules = ['# a comment', 'host     replication   all   all   reject', 'local    replication   all   reject', 'host     ppg,/^ppg_test_[0-9a-f]+$   ppg_app   127.0.0.1/32   scram-sha-256', 'host     ppg   ppg_backup   ::1/128   scram-sha-256', 'host     ppg   ppg_login   ::1/128   scram-sha-256',
       'host     all   ppg_app,ppg_migrator,ppg_backup   all   reject', 'host     all   postgres   127.0.0.1/32   scram-sha-256', 'host     all   postgres   ::1/128   scram-sha-256', 'host     all   all   all   reject', 'local    all   all   reject'];

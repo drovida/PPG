@@ -1,5 +1,6 @@
-// PROPOSED, NOT APPROVED: the database watcher. A separate process beside PPG that compares the whole PostgreSQL server with
-// an approved baseline: every database, account, right, setting, connection rule, open connection and catalog row.
+// The database watcher, for disposable test installations with made-up data only (question 2, 30 December 2026; its condition 3 was declared met on 1 January 2027). A separate
+// process beside PPG that compares the whole PostgreSQL server with an approved baseline: every database, account, right, setting,
+// connection rule, open connection and catalog row.
 //
 //   node scripts/pg-watch.ts baseline --throwaway <folder> --reason <text>   write a proposed baseline; it approves nothing
 //   node scripts/pg-watch.ts check    --throwaway <folder>                   look once; exits 1 if anything is found
@@ -11,8 +12,8 @@
 // It uses neither PostgreSQL's change counters nor the reload time (mitigation 2), and it never looks for commands in the
 // server's log (mitigation 3): of the log it only checks that the part already seen is still the same.
 //
-// A superuser connection is always a reason to stop (Decision 1, option B, PROPOSED). A signed maintenance window only tells
-// the expected ones from the others; it never lets PPG go on. How PPG stops and comes back is in pg-gate.ts.
+// A superuser connection is always a reason to stop (Decision 1). A signed maintenance window only tells the expected ones from the
+// others; it never lets PPG go on. How PPG stops is in src/stop.ts; how it could come back is in pg-gate.ts (not authorized for PPG).
 // While it runs, PPG can ask it at any time. It looks anew for every question and signs the answer.
 //
 // There are two kinds of looks. The quick one, several times a second and for every question, sees who is connected, whether a
@@ -20,23 +21,24 @@
 // and postgres, the guard included. The complete comparison, every few seconds, says WHAT it was, and reads everything else.
 // Until it has judged what was written, nothing is clear.
 //
-// While it looks, no save can end, and once it isn't clear, hangs or is gone, none can: it holds two locks in ppg that the
-// proposed guard at the end of every save asks about (db/install/save_guard.sql). It isn't clear either when its last complete
+// While it looks, no save can end, and once it isn't clear, hangs or is gone, none can: it holds locks in PPG's database that the
+// guard at the end of every save asks about (db/install/save_guard.sql). It isn't clear either when its last complete
 // comparison is too old, although it still looks. The guard lets a save through only while PPG serves, too: its own record says so
 // and its own line to the watcher is open. A save that PostgreSQL can't be kept from finishing is listed by its number.
 //
 // --inside: the one registered test database that PPG itself uses instead of ppg (M3 part 1). The watcher then looks into it as into ppg,
-// and the quick looks and the two locks are there. It belongs to the baseline, like ppg.
+// and the quick looks and the locks are there. It belongs to the baseline, like ppg.
 // --closed-door (Decision 6, PROPOSED): it is never clear while the connection rules would let a superuser in.
-// --guarded (Decision 9, PROPOSED): it is never clear while one of PPG's accounts could save something without the guard.
+// --guarded: it is never clear while one of PPG's accounts could save something without the guard (Decision 9, authorized with PPG
+//   itself on 1 January 2027, in disposable installations only). --inside always means this too: PPG doesn't serve without the guard.
 // The two switches exist only because those decisions are open; the older tests need an open door and a table without the guard.
 //
-// PostgreSQL lets its account change its own password and its own default settings, and nobody can forbid that. So it knows its own
-// connections by number: any other one of ppg_watch is a finding. And its answer names them, because PPG looks at this account
-// itself, too (src/stop.ts).
+// PostgreSQL lets its account change its own password and its own default settings, and nobody can forbid that. So nobody else gets in:
+// the account may have six connections, and the watcher holds all six. Without all of them it isn't clear. It also knows them by number:
+// any other one of ppg_watch is a finding. And its answer names them, because PPG looks at this account itself, too (src/stop.ts).
 //
 // What it can't do: whoever controls this Windows account controls the watcher too. It doesn't see refused connections, data that is
-// only read, or a connection, account, right or object that comes and goes between two quick looks.
+// only read, or a connection of another account, an account, a right or an object that comes and goes between two quick looks.
 import { execFile, spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, type KeyObject, sign as signBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -62,7 +64,10 @@ export type Options = { port: number; password: string; data: string; log: strin
 type Rec = { runId: string; database: string; oid: number | null; version?: string; createdAt: string; dropping?: string };
 
 const INSIDE = ['postgres', 'template1', 'ppg'];
-const [LOOKING, CLEAR] = ['7300118, 1', '7300119']; // the two locks of save_guard.sql; the second number of CLEAR is the time of the look
+const SLOTS = 6; // the connections it holds: all that its account may have (watch_role.sql)
+const [LOOKING, CLEAR] = ['7300118, 1', '7300119']; // two of the three locks of save_guard.sql; the second number of CLEAR is the time of the look
+/** The number of the third lock, from the fingerprint of PPG's first question. Only PPG knows the question itself. */
+export const ticketLock = (fingerprint: string) => String(BigInt.asIntN(64, BigInt(`0x${fingerprint.slice(0, 16)}`)));
 /** The saves that keep the first lock: past the guard, and not over. The lock table holds short transaction numbers, the rest wants the full ones. */
 const ENDING = `SELECT (n - mod(n - min(x.transactionid::text::bigint), 4294967296))::text AS id
   FROM pg_locks l JOIN pg_locks x ON x.pid = l.pid AND x.locktype = 'transactionid' AND x.mode = 'ExclusiveLock' AND x.granted, (SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS n) s
@@ -455,6 +460,8 @@ export function startWatcher(o: Options) {
   const moved: Prints = new Map(); // what was written since. Never clear until a complete comparison has judged it
   const ending = new Map<string, string>(); // saves that were in PostgreSQL's last step when a look couldn't wait for them any longer, by transaction number
   let clearAt = 0; // the second number of the lock CLEAR it holds; 0: it holds none
+  let ticket = ''; // the number of the third lock it holds; '': it holds none
+  let full = false; // it has held all its connections at once
   let [doorFile, doorServer]: string[][] = [[], []];
   let knockedAt = -Infinity;
   let state = {}; // what the last look said
@@ -479,21 +486,26 @@ export function startWatcher(o: Options) {
   }
   async function client(db: string, purpose = db) {
     let c = clients.get(purpose);
-    if (!c) {
+    for (const begun = performance.now(); !c;) {
       // A superuser can hold up the glance by locking the list of accounts. After a second without an answer it counts as failed.
       c = new pg.Client({ host: '127.0.0.1', port: o.port, user: 'ppg_watch', password: o.password, database: db, application_name: 'ppg_watch', connectionTimeoutMillis: 10_000,
         statement_timeout: ['glance', 'saves'].includes(purpose) ? 1000 : 10_000 });
       c.on('error', () => {
         clients.delete(purpose);
         // A server that restarts between two glances may come back with other rules, so this stays a finding and the door is tried again.
-        if (purpose === 'saves') clearAt = 0;
+        if (purpose === 'saves') [clearAt, ticket] = [0, ''];
         if (running && ['glance', 'saves'].includes(purpose)) latched.add('watch|the connection to the server was lost, so nobody looked for a moment');
         knockedAt = -Infinity;
       });
       const opened = open(c);
       opening.add(opened);
-      try { await opened; } catch (e) { await c.end().catch(() => {}); throw e; } finally { opening.delete(opened); }
-      clients.set(purpose, c);
+      try { await opened; clients.set(purpose, c); } catch (e) {
+        await c.end().catch(() => {});
+        // At its start, the connections of a watcher that has just ended can still be there. Later, a place that is taken is a stranger's.
+        if (full || (e as { code?: string }).code !== '53300' || performance.now() - begun > 5000) throw e;
+        c = undefined;
+        await sleep(100);
+      } finally { opening.delete(opened); }
     }
     return c;
   }
@@ -509,6 +521,7 @@ export function startWatcher(o: Options) {
     for (const [k, v] of await windowsLines(o)) lines.set(k, v);
     const prints: Prints = new Map();
     const ways: string[] = [];
+    if (!o.inside) await client('postgres', 'spare'); // it does nothing: without it, one place would be free
     await Promise.all(inside.map(async (db) => {
       const c = await client(db);
       await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -539,7 +552,8 @@ export function startWatcher(o: Options) {
       head = sha256(line);
     }
     const findings = seen();
-    const clear = findings.length === 0 && maintenance.size === 0 && moved.size === 0 && judged.size > 0 && window === null && lookedAt !== '';
+    full ||= clients.size === SLOTS;
+    const clear = findings.length === 0 && maintenance.size === 0 && moved.size === 0 && judged.size > 0 && window === null && lookedAt !== '' && clients.size === SLOTS;
     state = { at: lookedAt, glance: glancedAt, watcher: id, baseline: current, clear, findings: findings.length, maintenance: maintenance.size, unjudged: moved.size, head, log, connections: [...clients.values()].map((c) => numbers.get(c)) };
     writeFileSync(at('status.json.new'), JSON.stringify(state));
     // Never half-written: PPG would take that for a stop. If it can't be replaced, the old answer grows too old, and PPG stops.
@@ -550,10 +564,10 @@ export function startWatcher(o: Options) {
   /**
    * PPG serves: the last line of its own record is a start with this very watcher, and PPG's own line to it is open. If not, the
    * database lets no save through, however clear everything is: not after a crash, an orderly end or a stop for PPG's own reasons either.
+   * Gives the number of the third lock, or '' if PPG doesn't serve.
    */
   function serving() {
-    if (!o.service) return true; // only in tests without PPG
-    try { const l = JSON.parse(readFileSync(o.service, 'utf8').trimEnd().split('\n').at(-1)!); return l.kind === 'started' && l.watcher === id && [...lines.values()].includes(l.line); } catch { return false; }
+    try { const l = JSON.parse(readFileSync(o.service!, 'utf8').trimEnd().split('\n').at(-1)!); return l.kind === 'started' && l.watcher === id && [...lines.values()].includes(l.line) ? ticketLock(l.line) : ''; } catch { return ''; }
   }
 
   /** A quick look, several times a second: who is connected, what was written in the catalogs, and the settings and rules files. One at a time. */
@@ -561,7 +575,7 @@ export function startWatcher(o: Options) {
   const glance = () => (busy ??= glanceOnce().finally(() => { busy = undefined; }));
   async function glanceOnce() {
     const now = performance.now();
-    const gap = running && lastGlance ? gapProblem(now - lastGlance) : null;
+    const gap = running && full && lastGlance ? gapProblem(now - lastGlance) : null; // before it has all its connections, it was never clear
     if (gap) latched.add(gap);
     lastGlance = now;
     judging?.forEach((v, k) => judged.set(k, v));
@@ -624,13 +638,15 @@ export function startWatcher(o: Options) {
     if (!running) return said;
     try {
       // First what was seen, then the way for the saves that wait: they must meet the new state.
-      const now = said.clear && serving() ? looked : 0;
-      const steps = [now !== clearAt && now && `lock(${CLEAR}, ${now})`, now !== clearAt && clearAt && `unlock(${CLEAR}, ${clearAt})`, holding && `unlock(${LOOKING})`].filter(Boolean);
+      const ours = said.clear ? serving() : '';
+      const now = ours ? looked : 0;
+      const steps = [now !== clearAt && now && `lock(${CLEAR}, ${now})`, now !== clearAt && clearAt && `unlock(${CLEAR}, ${clearAt})`,
+        ours !== ticket && ours && `lock(${ours})`, ours !== ticket && ticket && `unlock(${ticket})`, holding && `unlock(${LOOKING})`].filter(Boolean);
       await (await client(main, 'saves')).query(steps.map((x) => `SELECT pg_advisory_${x}`).join('; '));
-      clearAt = now;
+      [clearAt, ticket] = [now, ours];
     } catch (e) {
       cantHold = [`watcher|can't tell the saves what it saw: ${(e as Error).message}`];
-      clearAt = 0;
+      [clearAt, ticket] = [0, ''];
       await hangUp(['saves']); // both locks end with the connection, so nothing is saved
     }
     return cantHold.length && said.clear ? publish() : said;
@@ -812,7 +828,7 @@ if (import.meta.main) {
   const w = startWatcher({ port: 55433, password: readFileSync(join(root, 'secrets', 'watch.pw'), 'utf8').trim(), data: join(root, 'data'),
     log: join(root, 'log', 'server.log'), register: join(root, 'test-runs'), folder: join(root, 'watch'), service: join(root, 'service', 'service.jsonl'), app: L.APP,
     program: join(L.DEV_HOME, 'pgsql'), approver: existsSync(join(root, 'watch', 'approver.pub')) ? readFileSync(join(root, 'watch', 'approver.pub'), 'utf8') : undefined,
-    inside: flag('--inside'), closedDoor: args.includes('--closed-door'), guarded: args.includes('--guarded') });
+    inside: flag('--inside'), closedDoor: args.includes('--closed-door'), guarded: args.includes('--guarded') || args.includes('--inside') });
   let last = '';
   const show = (r: { clear: boolean; findings: string[]; maintenance: string[]; unjudged: string[]; saves: string[] }) => {
     const text = [r.clear ? 'CLEAR' : `NOT CLEAR: ${r.findings.length} findings`, ...r.findings, ...r.maintenance, ...r.unjudged, ...r.saves].join('\n  ');

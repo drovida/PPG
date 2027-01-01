@@ -201,7 +201,7 @@ export async function buildTemplate(c: pg.Client, profile: Profile, env: NodeJS.
 }
 
 /** Never half-written: the watcher may read it at any moment. */
-function saveRecord(runs: string, rec: { runId: string }) {
+function saveRecord(runs: string, rec: { runId: string; dropping?: string }) {
   const file = join(runs, `${rec.runId}.json`);
   writeFileSync(`${file}.new`, JSON.stringify(rec, null, 2));
   renameSync(`${file}.new`, file);

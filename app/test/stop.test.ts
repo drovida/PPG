@@ -165,6 +165,7 @@ describe('when PPG stops', () => {
     ['ppg_watch lost or got a right, and the watcher is clear', (t) => { t.seen['rights|ppg_watch'] = '1:2:3 1:2:4 73 74'; }, /seen by PPG itself: rights\|ppg_watch/],
     ['there is a new number in the log of structure changes, and the watcher is clear', (t) => { t.seen.log = '21 202'; }, /structure of the database was changed/],
     ['somebody else is connected as ppg_watch, and the watcher is clear', (t) => { t.seen.connections = '11 12 13'; }, /connections of ppg_watch/],
+    ['the same, and from now on the watcher names that connection as its own', (t) => { t.watcher.connections = [11, 12, 13]; t.seen.connections = '11 12 13'; }, /connections of ppg_watch/],
     ["PPG's own look fails", (t) => { t.eye.fails = 'not_permitted'; }, /own look .* failed \(not_permitted\)/],
     ["the database can't be reached: the record doesn't call that a difference", (t) => { t.eye.fails = 'connection_lost'; }, /no difference was seen/],
     ["the connection of PPG's own look ends", (t) => t.eye.lost(), /no difference was seen/],
@@ -187,6 +188,7 @@ describe('when PPG stops', () => {
       if (written) {
         assert.equal(t.kinds().at(-1), 'stopped');
         assert.match(serviceRecord(t.p).last!.reasons!.join(), reason);
+        assert.equal('saves' in serviceRecord(t.p).last!, false, 'no save was on its way');
       } else assert.match(String(said.mock.calls[1].arguments[0]), /couldn't be written/);
       const text = existsSync(t.p.service) ? t.text() : null;
       // Everything is as approved again. PPG stays stopped, an orderly end changes nothing, and no start is possible.
@@ -223,6 +225,50 @@ describe('when PPG stops', () => {
     assert.deepEqual(t.kinds(), ['approved', 'started']);
     await refuses(t); // the next start finds no orderly end
     assert.equal(t.kinds().at(-1), 'stopped');
+  });
+
+  it('T22.29: PPG stops by itself when the exception for this PC ends, and does not start after that (PO-R4-19)', async (c) => {
+    const said = quiet(c);
+    const end = Date.UTC(2027, 2, 31);
+    c.mock.timers.enable({ apis: ['Date'], now: end - 1000 });
+    const t = await place();
+    t.first();
+    const check = await t.start();
+    await check.ask();
+    c.mock.timers.setTime(end);
+    await assert.rejects(check.ask(), ServiceStopped);
+    assert.deepEqual([t.kinds().at(-1), serviceRecord(t.p).last!.reasons!.length], ['stopped', 1]);
+    assert.match(serviceRecord(t.p).last!.reasons![0], /exception .* has ended/);
+    // After an orderly end too, and then nothing is written.
+    const other = await place();
+    c.mock.timers.setTime(end - 1000);
+    other.first();
+    await (await other.start()).close();
+    const text = other.text();
+    c.mock.timers.setTime(end);
+    await refuses(other);
+    assert.match(String(said.mock.calls.at(-1)!.arguments[0]), /^PPG did not start: the exception/);
+    assert.equal(other.text(), text);
+  });
+
+  it('a stop names the saves whose user may have got no answer; the record holds the ticket only as a fingerprint', async (c) => {
+    quiet(c);
+    const now = performance.now.bind(performance);
+    let later = 0;
+    c.mock.method(performance, 'now', () => now() + later);
+    const t = await place();
+    t.first();
+    const check = await t.start();
+    check.saving('100')(); // over, and answered long ago
+    later = 2_500;
+    check.saving('101')(); // over just now: perhaps not answered yet
+    const over = check.saving('102'); // still on its way
+    check.stop('a test');
+    over();
+    const { all, last } = serviceRecord(t.p);
+    assert.deepEqual(last!.saves, ['101', '102']);
+    assert.equal(all.at(-2)!.line, sha(check.ticket));
+    assert.equal(t.text().includes(check.ticket), false);
   });
 
   it('a question is answered by a look that began after it', async () => {

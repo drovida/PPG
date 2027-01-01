@@ -98,15 +98,28 @@ node scripts/pg-groups-test.ts               # does the runner itself keep its p
 
 ```powershell
 node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg            # PPG itself with the real watcher
-node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg --only T   # only the stop tests; C: only the 11 cases of ppg_watch
+node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg --only T   # only the stop tests; C: only the cases of ppg_watch; G: only the guard; K: only PPG's test databases
+node scripts/pg-watch-test.ts --throwaway <new folder in PPG_TierC> --ppg --speed    # speed and false refusals, without the guard and then with it
 ```
 
+- **`--throwaway new`** makes up the folder's name. Claude Code saves an approval for the exact text of a command, so agents always use these forms, character for character, with nothing added:
+  - `& "C:/Users/HP/.tools/node-v26.13.1-win-x64/node.exe" --disable-warning=ExperimentalWarning scripts/pg-watch-test.ts --throwaway new <part>`
+  - `<part>` is one of: `--ppg --only T`, `--ppg --only C`, `--ppg --only G`, `--ppg --only K`, `--ppg --speed`, `--in-flight`, `--in-flight --quick`, `--damage`, `--slow-disk`, `--stopped`, `--option-b`, `--door`, `--failsafe`, `--self`, or nothing for the watcher itself.
+  - Only one at a time, because all of them use the same port. A part takes 1 to 23 minutes, so agents run it in the background and start the next one when it has ended.
+- The last lines say whether the PC lost its charger or slept during the run. PPG stops after a second without an answer, so such a run can fail although PPG is right. It stays a FAIL until a later run passes.
 - On PostgreSQL PPG asks a separate program, the watcher (`scripts/pg-watch.ts`), before every request under `/api/`, before every save and before every answer. With each question it also looks itself at the account `ppg_watch` and at the log of structure changes (`src/stop.ts`).
 - **Without a clean answer within a second PPG stops:** it ends its database connections, writes why into the service record, and answers every request with `503 service_stopped`. The program goes on running, only to say so.
+- **On 31 March 2027 at 00:00 UTC PPG on PostgreSQL stops by itself and doesn't start any more** (PO-R4-19, the temporary exception for this one PC). The date stands in `src/stop.ts`. From then on the tests that start PPG with the real watcher fail too, and only a new decision of the Product Owner changes that.
 - **It stays stopped,** also after a restart, a repair or a crash. There is no way back yet (M3 part 2, not authorized). A test installation is then left as it is, and a new one is made.
 - An orderly end (Ctrl+C) with nothing new in the watcher's record needs no approval for the next start. The very first start needs a signed one. The tests make it up.
 - These tests aren't part of `node --run check` or of `pg-groups.ts`. `test/stop.test.ts` checks the rules without PostgreSQL, and is part of `check`.
-- **Not in there:** the guard inside the database, and protection against a superuser or a Windows administrator. SQLite has no stop.
+- **The guard in the database** (`db/install/save_guard.sql`, disposable installations only, accepted on 1 Jan 2027) is on in all of these tests. At the end of every save PostgreSQL itself refuses it unless PPG asked the watcher within the last half second, PPG serves, the watcher is clear, and the save shows PPG's ticket: a random text that only the running PPG and the watcher know. So PPG's password alone is not enough to save. PPG then does the whole step once more with a new question; the second time the answer is `503 busy`. Nothing was saved in either case.
+- The watcher is never clear while the guard is missing or switched off on a table that PPG can write, so PPG doesn't start then. Made-up users are added before the guard: afterwards, from a second after PPG's end, the guard also refuses a superuser's change of a row, until the superuser switches it off.
+- **The account `ppg_watch` may have six connections, and the watcher always holds all six.** So nobody else can sign in with its password while PPG serves. If the watcher loses one or doesn't get all of them, it isn't clear, and PPG stops or doesn't start. PPG also remembers which six the watcher named first.
+- **A stop writes down which saves got no answer:** the line `stopped` in the service record lists their transaction numbers (`saves`). A superuser can ask PostgreSQL what became of each: `SELECT pg_xact_status('<number>'::xid8)`. If PPG itself is ended by force, nothing is written.
+- **The guard doesn't stop** a superuser, who can switch it off, or whoever controls this Windows account.
+- **The groups (`pg-groups.ts`) run without the watcher and without the guard** (RVD-07, open).
+- **Not in there:** protection against a superuser or a Windows administrator. SQLite has no stop and no guard.
 
 ## API
 
@@ -147,7 +160,7 @@ Requests send `Authorization: Bearer <token>`. Sessions last 8 hours.
 - No MFA, password policy, login rate limiting or account lockout (`OI-021` open).
 - The country catalogue is updated by hand. Its count (249) was confirmed on ISO's website on 14 Dec 2026; the code-by-code comparison with ISO's own list is still outstanding (`DECISION_LOG.md` §2.16).
 - The database checks the country of an organization but not its code format: a format written directly by another program is not refused. PPG then adds no FCPs to that organization.
-- TypeScript types are stripped but **not type-checked** by any of the commands above. By hand: `& "$HOME\.tools\ppg-typecheck\node_modules\@typescript\typescript-win32-x64\lib\tsc.exe" -p "$HOME\.tools\ppg-typecheck\tsconfig.json"` (a compiler outside this repository, allowed by the Product Owner on 30 Dec 2026). Known: 7 errors in the D-056 prototypes in `scripts/`. The setting `queryMode` of `pg`, which its type definitions don't list, is described beside the compiler in `pg-query-mode.d.ts`. Lint, type checking and CI are still missing (Blueprint Gate 6).
+- TypeScript types are stripped but **not type-checked** by any of the commands above. By hand: `& "$HOME\.tools\ppg-typecheck\node_modules\@typescript\typescript-win32-x64\lib\tsc.exe" -p "$HOME\.tools\ppg-typecheck\tsconfig.json"` (a compiler outside this repository, allowed by the Product Owner on 30 Dec 2026). No errors since 1 Jan 2027. The setting `queryMode` of `pg`, which its type definitions don't list, is described beside the compiler in `pg-query-mode.d.ts`. Lint, type checking and CI are still missing (Blueprint Gate 6).
 - SQLite is for local development only. It is **not approved for pilot or production deployment**. The approved database is PostgreSQL 18 (ADR-001); hosting is not decided (`OI-124`).
 - No offline support yet. The established offline requirement still has to be designed (scope is open).
 

@@ -13,7 +13,9 @@ END $do$;
 
 BEGIN;
 -- Not a superuser, no BYPASSRLS, no table of ppg, no write right. Its password is set separately, as a SCRAM hash.
-CREATE ROLE ppg_watch LOGIN INHERIT CONNECTION LIMIT 10; -- 5 for the watcher, 6 if PPG uses a test database; the rest for a watcher that was just ended
+-- The limit is exactly what the watcher holds all the time (SLOTS in pg-watch.ts). So while it runs, PostgreSQL itself refuses everybody else
+-- who signs in with this password, also for a moment. If one of the six is missing, the watcher isn't clear.
+CREATE ROLE ppg_watch LOGIN INHERIT CONNECTION LIMIT 6;
 -- PostgreSQL lets every account change its own password and default settings. One setting of its own in every place where it may sign in,
 -- so that a change that is put back leaves a trace: without a row there would be nothing to compare.
 ALTER ROLE ppg_watch SET search_path = pg_catalog, pg_temp;

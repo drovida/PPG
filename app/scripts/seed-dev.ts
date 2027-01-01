@@ -56,7 +56,7 @@ function openSqlite() {
 async function openPostgresWindow(database: string) {
   const { openPostgres } = await import('../src/postgres.ts');
   // Not covered by PPG's own stop (stop.ts): it runs as ppg_migrator, in a change window, while PPG is ended (RVD-06, open).
-  const unchecked = { ask: async () => {}, stopped: () => false, onStop: () => {} };
+  const unchecked = { ask: async () => {}, stopped: () => false, onStop: () => {}, ticket: '', saving: () => () => {} };
   const { transaction, close } = await openPostgres({ port: Number(process.env.PPG_PG_PORT), database, password: process.env.PPG_PG_MIGRATOR_PASSWORD ?? '' }, 'ppg_migrator', unchecked)
     .catch((err: Error & { code?: string }): never => {
       console.error(`No users were created: PostgreSQL ${database} was refused (${err.code ?? err.message}). Is a change window open?`);

@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
+import { hashPassword } from '../src/auth.ts';
 import * as L from './pg-lifecycle.ts';
 import * as W from './pg-watch.ts';
 
@@ -16,29 +17,40 @@ export type Place = {
   root: string; runs: string; port: number; c: pg.Client; profile: L.Profile; superPw: string; watchPw: string; hba: string; reload: () => Promise<void>;
   result: (id: string, ok: boolean, detail: string) => void; record: (id: string, detail: string) => void;
 };
-export type PpgDatabase = { inside: string; other: string; appPw: string; loginPw: string; changed: { [account: string]: { more: string[]; less: string[] } } };
+export type PpgDatabase = { inside: string; other: string; appPw: string; loginPw: string; guarded: boolean; changed: { [account: string]: { more: string[]; less: string[] } } };
 
-/** Runs one of the two files of db/install that give rights. */
-const install = (x: Place, file: string, db: string, options?: string) =>
+/** The password of the three made-up users. */
+export const PASSWORD = 'synthetic-test-password-123';
+
+/** Runs one of the files of db/install that give rights. */
+export const install = (x: Pick<Place, 'root' | 'port'>, file: string, db: string, options?: string) =>
   L.psql({ ...L.pgEnv(join(x.root, 'secrets'), x.port), ...(options ? { PGOPTIONS: options } : {}) }, ['-d', db, '-f', join(L.INSTALL, file)]);
 const minus = (a: string[], b: string[]) => a.filter((l) => !b.includes(l));
 
-/** The database PPG uses in these tests: a registered test database with migrations 0001 to 0006. And a second one that is none of the watcher's business. */
-export async function ppgDatabase(x: Place): Promise<PpgDatabase> {
+/**
+ * The database PPG uses in these tests: a registered test database with migrations 0001 to 0006, three made-up users, and then the guard at
+ * the end of every save. Nobody can add a user after that while PPG doesn't serve. And a second one that is none of the watcher's business.
+ */
+export async function ppgDatabase(x: Place, guarded = true): Promise<PpgDatabase> {
   await L.buildTemplate(x.c, x.profile, L.pgEnv(join(x.root, 'secrets'), x.port), true);
   const { database: inside } = await L.provisionTestDb(x.c, x.profile, x.runs, L.TEMPLATE);
   const { database: other } = await L.provisionTestDb(x.c, x.profile, x.runs, L.TEMPLATE);
   const s = await L.connect(x.port, x.superPw, inside);
+  for (const n of ['admin', 'alice', 'bob']) await s.query('INSERT INTO ppg_identity.users (email, display_name, password_hash, is_platform_admin) VALUES ($1, $2, $3, $4)', [`${n}@example.test`, `${n} (synthetic)`, hashPassword(PASSWORD), n === 'admin']);
+  // A session that has ended by itself, for PPG to clean up.
+  await s.query("INSERT INTO ppg_identity.sessions (token_hash, user_id, created_at, expires_at) SELECT repeat('0', 64), id, now() - interval '2 hours', now() - interval '1 hour' FROM ppg_identity.users WHERE email = 'bob@example.test'");
   const accounts = ['ppg_app', 'ppg_login'];
   const before = await Promise.all(accounts.map((a) => rightsOf(s, a, inside)));
-  const r = install(x, 'watch_database.sql', inside);
-  if (r.status !== 0) throw new Error(`watch_database.sql: ${L.lastLine(r.stderr)}`);
+  for (const file of ['watch_database.sql', ...(guarded ? ['save_guard.sql'] : [])]) {
+    const r = install(x, file, inside);
+    if (r.status !== 0) throw new Error(`${file}: ${L.lastLine(r.stderr)}`);
+  }
   const after = await Promise.all(accounts.map((a) => rightsOf(s, a, inside)));
   await s.end();
   writeFileSync(x.hba, readFileSync(x.hba, 'utf8').replaceAll('host     ppg,postgres,template1      ppg_watch', `host     ppg,postgres,template1,${inside}      ppg_watch`));
   await x.reload();
   const [appPw, loginPw] = accounts.map((a) => readFileSync(join(x.root, 'secrets', `${a}.env`), 'utf8').trim().split('=')[1]);
-  return { inside, other, appPw, loginPw, changed: Object.fromEntries(accounts.map((a, i) => [a, { more: minus(after[i], before[i]), less: minus(before[i], after[i]) }])) };
+  return { inside, other, appPw, loginPw, guarded, changed: Object.fromEntries(accounts.map((a, i) => [a, { more: minus(after[i], before[i]), less: minus(before[i], after[i]) }])) };
 }
 
 /**
@@ -81,7 +93,7 @@ export async function rightsOf(s: pg.Client, account: string, inside: string): P
 
 /** The approved rights of ppg_watch (watch_role.sql, watch_database.sql). One line too many or too few fails. */
 const EVERYWHERE = [
-  'account: login t, superuser f, inherit t, create role f, create db f, replication f, bypass rls f, connections 10, until ever',
+  'account: login t, superuser f, inherit t, create role f, create db f, replication f, bypass rls f, connections 6, until ever',
   'is in pg_read_all_settings: admin f, inherit t, set f',
   ...['everywhere', 'in postgres', 'in template1', 'in ppg', "in PPG's test database"].map((p) => `setting ${p}: search_path=pg_catalog, pg_temp`),
   ...['ppg', "PPG's test database"].map((d) => `given database ${d}: CONNECT`),
@@ -97,6 +109,8 @@ const APPROVED: Record<string, string[]> = {
   ppg: EVERYWHERE,
   inside: EVERYWHERE,
 };
+/** The guard gives it one right more: to read the list of ways to save without the guard, which has to be empty. */
+const GUARD = ['given schema ppg_guard: USAGE', 'may USAGE on schema ppg_guard', 'given view ppg_guard.ways_around: SELECT', 'may SELECT on ppg_guard.ways_around'];
 
 /** What condition 2 and 3 forbid, for one database. Every one of these has to end with "permission denied". */
 function forbidden(db: string, relations: { name: string; kind: string; column: string }[], functions: string[], pid: number) {
@@ -126,6 +140,7 @@ export async function rights(x: Place, d: PpgDatabase): Promise<boolean> {
   const result = (id: string, ok: boolean, detail: string) => { if (!ok) failed++; x.result(id, ok, detail); };
   const databases = ['postgres', 'template1', 'ppg', d.inside];
   const label = (db: string) => (db === d.inside ? 'inside' : db);
+  const approved = (db: string) => [...APPROVED[label(db)], ...(db === d.inside && d.guarded ? GUARD : [])];
   const said = (db: string) => (db === d.inside ? "PPG's test database" : db);
   const as = async (database: string, more: object = {}) => {
     const c = new pg.Client({ host: '127.0.0.1', port: x.port, user: 'ppg_watch', password: x.watchPw, database, connectionTimeoutMillis: 10_000, ...more } as pg.ClientConfig);
@@ -137,7 +152,7 @@ export async function rights(x: Place, d: PpgDatabase): Promise<boolean> {
   // ---------------------------------------------------------------- condition 1: the whole list
   for (const [i, db] of databases.entries()) {
     const list = await rightsOf(admins[i], 'ppg_watch', d.inside);
-    const [more, less] = [minus(list, APPROVED[label(db)]), minus(APPROVED[label(db)], list)];
+    const [more, less] = [minus(list, approved(db)), minus(approved(db), list)];
     result(`RIGHTS.whole_list.${label(db)}`, !more.length && !less.length, more.length || less.length ? `too many: ${more.join('; ') || 'none'}. Missing: ${less.join('; ') || 'none'}` : `${list.length} lines, exactly the approved ones`);
   }
   {
@@ -169,7 +184,7 @@ export async function rights(x: Place, d: PpgDatabase): Promise<boolean> {
   const otherPid = Number((await x.c.query('SELECT pg_backend_pid() AS n')).rows[0].n);
   for (const [i, db] of databases.entries()) {
     const relations = (await admins[i].query(`SELECT c.oid::regclass::text AS name, c.relkind::text AS kind, (SELECT quote_ident(attname) FROM pg_attribute WHERE attrelid = c.oid AND attnum > 0 AND NOT attisdropped ORDER BY attnum LIMIT 1) AS column
-      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'v', 'm', 'p') AND n.nspname LIKE 'ppg%'`)).rows;
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'v', 'm', 'p') AND n.nspname LIKE 'ppg%' AND n.nspname <> 'ppg_guard'`)).rows; // the guard's two lists: RIGHTS.the_guard
     const functions = (await admins[i].query(`SELECT format('SELECT %s(%s)', p.oid::regproc, (SELECT string_agg('NULL::' || format_type(t, NULL), ', ' ORDER BY o) FROM unnest(p.proargtypes) WITH ORDINALITY a(t, o))) AS text
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname LIKE 'ppg%' AND n.nspname <> 'ppg_watch' AND p.prokind = 'f' AND p.prorettype NOT IN ('trigger'::regtype, 'event_trigger'::regtype)`)).rows.map((r) => r.text);
     const w = await as(db);
@@ -189,8 +204,20 @@ export async function rights(x: Place, d: PpgDatabase): Promise<boolean> {
       result('RIGHTS.six_settings_hold_no_secret', ok, `ppg_watch can read ${secrets.length} settings that could hold a password or a command. ${ok ? 'None of them is set, and none stands in a settings file' : `SET: ${secrets.filter((s) => s.source !== 'default').map((s) => s.name).join(', ')} ${files.map((f) => f.name).join(', ')}`}`);
     }
     await w.end();
-    const [more, less] = [minus(await rightsOf(admins[i], 'ppg_watch', d.inside), APPROVED[label(db)]), minus(APPROVED[label(db)], await rightsOf(admins[i], 'ppg_watch', d.inside))];
+    const [more, less] = [minus(await rightsOf(admins[i], 'ppg_watch', d.inside), approved(db)), minus(approved(db), await rightsOf(admins[i], 'ppg_watch', d.inside))];
     result(`RIGHTS.refused.${label(db)}`, wrong.length + more.length + less.length === 0, `in ${said(db)}: ${more.length + less.length ? `ITS RIGHTS CHANGED: ${[...more, ...less].join('; ')}. ` : ''}${wrong.length ? `NOT "permission denied": ${wrong.join('; ')}` : `${[...count].map(([what, n]) => `${what} (${n})`).join(', ')}: all refused, and its rights are still the same`}`);
+  }
+  if (d.guarded) {
+    const w = await as(d.inside) as pg.Client;
+    const list = await w.query('SELECT * FROM ppg_guard.ways_around').then((r) => `${r.rowCount} lines`, (e) => e.message);
+    const can: string[] = [];
+    // PostgreSQL says of both lists that they can't be written at all (55000), before it looks at rights. Everything else has to end with "permission denied".
+    const written = ['ways_around', 'unguarded_tables'].flatMap((v) => [`INSERT INTO ppg_guard.${v} DEFAULT VALUES`, `DELETE FROM ppg_guard.${v}`]);
+    const tried = [...written, 'CREATE OR REPLACE VIEW ppg_guard.ways_around AS SELECT 1', 'DROP VIEW ppg_guard.ways_around', 'SELECT * FROM ppg_guard.unguarded_tables', 'SELECT ppg_guard.save_guard()', 'DROP FUNCTION ppg_guard.save_guard() CASCADE',
+      'ALTER TABLE ppg.units DISABLE TRIGGER save_guard', 'DROP TRIGGER save_guard ON ppg.units', "SET session_replication_role = 'replica'"];
+    for (const text of tried) await w.query(text).then(() => can.push(text), (e) => { if (e.code !== '42501' && !(e.code === '55000' && written.includes(text))) can.push(`${text}: ${e.code}`); });
+    await w.end();
+    result('RIGHTS.the_guard', list === '0 lines' && can.length === 0, `ppg_watch reads the list of ways to save without the guard: ${list}. ${can.length ? `It MAY ALSO: ${can.join('; ')}` : `Refused: ${tried.length} ways to change that list, or to switch off, remove or run the guard`}`);
   }
   {
     const doors: [string, string, object][] = [['template0', 'template0', {}], ['another test database', d.other, {}], ['the template of the test databases', L.TEMPLATE, {}], ['replication', 'ppg', { replication: 'true' }], ['replication of one database', d.inside, { replication: 'database' }],
@@ -265,7 +292,7 @@ export async function rights(x: Place, d: PpgDatabase): Promise<boolean> {
     const now = async () => JSON.stringify((await whole()).map((l) => [...l]));
     const was = await now();
     const refused: string[] = [];
-    for (const file of ['watch_role.sql', 'watch_database.sql']) for (const o of ['-c ppg.disposable_instance=off', '-c ppg.instance_purpose=development']) {
+    for (const file of ['watch_role.sql', 'watch_database.sql', 'save_guard.sql']) for (const o of ['-c ppg.disposable_instance=off', '-c ppg.instance_purpose=development']) {
       const r = install(x, file, file === 'watch_role.sql' ? 'postgres' : d.other, o);
       refused.push(`${file} with ${o.slice(3)}: ${r.status !== 0 && /this is not a throwaway instance/.test(r.stderr) ? 'refused' : 'NOT REFUSED'}`);
     }

@@ -1,13 +1,16 @@
--- PROPOSED, NOT APPROVED: the guard at the end of every save (Decision 1, for B6). Run as the superuser in "ppg", on a throwaway
--- instance only; for the development instance it would be a reviewed migration, and it isn't one. scripts/pg-watch.ts holds the
--- two locks it asks about, scripts/pg-gate.ts plays PPG's part, scripts/pg-inflight-test.ts tests all three.
+-- The guard at the end of every save (Decision 1, for B6). Accepted by the Product Owner on 1 January 2027 for disposable test
+-- installations with made-up data only; what was added since (lock 3) isn't accepted yet. Run as the superuser in PPG's database; for the
+-- development instance it would be a reviewed migration, and it isn't one. scripts/pg-watch.ts holds the three locks it asks about,
+-- src/postgres.ts asks for every save, scripts/pg-guard-test.ts tests it with PPG itself.
 --
 -- PostgreSQL runs it by itself when a transaction that wrote a row wants to commit, whatever program or command wrote it. It
 -- refuses the save unless PPG asked the watcher during the last half second, and the watcher itself looked during the last half
--- second and found everything clear.
+-- second and found everything clear. And the save has to show that PPG makes it, not another program that knows PPG's password.
 -- Lock 1: the watcher holds it alone while it looks, a save holds it with others until it is over. So no save ends during a look.
 -- Lock 2: the watcher holds it only while its last look was clear and PPG serves. Its second number is the time of that look by
 -- PostgreSQL's own clock, in milliseconds. It vanishes with the watcher's connection, and it grows too old when the watcher hangs.
+-- Lock 3: held together with lock 2. Its number is a part of the fingerprint of PPG's first question to the watcher (the ticket), a
+-- random text that only the running PPG and the watcher know. Everybody may see the number; nobody can find the text that gives it.
 --
 -- What it can't do: it doesn't protect itself. The owner of the tables and a superuser can switch it off, change or remove it, and
 -- then it refuses nothing. The watcher sees that at its next quick look and PPG stops. PostgreSQL's very last step, writing the
@@ -28,6 +31,9 @@ CREATE FUNCTION ppg_guard.save_guard() RETURNS trigger LANGUAGE plpgsql SECURITY
 AS $fn$
 DECLARE
   v_asked timestamptz := nullif(current_setting('ppg.asked', true), '')::timestamptz;
+  v_ticket bigint := ('x' || left(encode(sha256(convert_to(coalesce(current_setting('ppg.ticket', true), ''), 'UTF8')), 'hex'), 16))::bit(64)::bigint;
+  v_clear boolean;
+  v_ours boolean;
 BEGIN
   -- From here PostgreSQL itself ends the transaction after half a second. A limit that already runs keeps its old end when only
   -- its value is changed, so it is switched off first. Whether one runs can't be read: its value may stand there without it.
@@ -40,12 +46,16 @@ BEGIN
   END IF;
   PERFORM pg_advisory_xact_lock_shared(7300118, 1);
   -- Whose lock it is counts too: PPG's own account can't take the watcher's place.
-  IF NOT EXISTS (SELECT FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-                 WHERE l.locktype = 'advisory' AND l.database = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database())
-                   AND l.classid = 7300119 AND l.objsubid = 2 AND l.mode = 'ExclusiveLock' AND l.granted AND a.usename = 'ppg_watch'
-                   -- The time starts again at 0 every 24.8 days, hence the second %.
-                   AND ((extract(epoch FROM clock_timestamp()) * 1000)::bigint % 2147483647 - l.objid::bigint + 2147483647) % 2147483647 <= 500) THEN
+  -- The time starts again at 0 every 24.8 days, hence the second %. objsubid: 2 for a lock with two numbers, 1 for one with a single long number.
+  SELECT bool_or(l.objsubid = 2 AND l.classid = 7300119 AND ((extract(epoch FROM clock_timestamp()) * 1000)::bigint % 2147483647 - l.objid::bigint + 2147483647) % 2147483647 <= 500),
+      bool_or(l.objsubid = 1 AND ((l.classid::bigint << 32) | l.objid::bigint) = v_ticket)
+    INTO v_clear, v_ours FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+    WHERE l.locktype = 'advisory' AND l.database = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database())
+      AND l.mode = 'ExclusiveLock' AND l.granted AND a.usename = 'ppg_watch';
+  IF v_clear IS NOT TRUE THEN
     RAISE EXCEPTION 'watcher_not_clear' USING ERRCODE = '42501';
+  ELSIF v_ours IS NOT TRUE THEN
+    RAISE EXCEPTION 'save_not_from_ppg' USING ERRCODE = '42501';
   END IF;
   RETURN NULL;
 END $fn$;

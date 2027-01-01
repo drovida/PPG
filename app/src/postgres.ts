@@ -1,5 +1,5 @@
 import type { PostgresSettings } from './config.ts';
-import { DatabaseBusy, SaveUnclear, ServiceStopped } from './errors.ts';
+import { DatabaseBusy, postgresCode, refusedByGuard, SaveUnclear, ServiceStopped } from './errors.ts';
 import { createPool, withAnonymous, withTenant } from './pg.ts';
 import type { Check, Seen } from './stop.ts';
 
@@ -10,6 +10,15 @@ export type Context = { token: string; organizationId?: string; unitId?: string 
 export type Query = (sql: string, values?: unknown[]) => Promise<any[]>;
 export type Postgres = Awaited<ReturnType<typeof openPostgres>>;
 type Settings = Pick<PostgresSettings, 'port' | 'database' | 'password'>;
+
+/**
+ * For the guard at the end of every save (db/install/save_guard.sql): when PPG asks the watcher, by PostgreSQL's own clock, and the
+ * ticket that only the running PPG knows. It goes as a parameter, so that it stands in no list of running statements. And one second for
+ * the rest of the save, in case the guard was taken away since; the guard itself allows half a second. A limit that already runs keeps
+ * its old end when only its value changes, so it is switched off first. A transaction that wrote nothing needs none of this.
+ */
+const ASKING = `SELECT pg_current_xact_id_if_assigned()::text AS id, set_config('ppg.asked', clock_timestamp()::text, true), set_config('ppg.ticket', $1, true),
+  set_config('transaction_timeout', '0', true), set_config('transaction_timeout', '1s', true) WHERE pg_current_xact_id_if_assigned() IS NOT NULL`;
 
 /**
  * Connects only to a test database in a disposable installation: PostgreSQL is not approved for anything else yet (M1).
@@ -63,7 +72,7 @@ async function open({ port, database, password }: Settings, account: string, max
  * `check` decides whether PPG may work at all (D-056, stop.ts): it is asked before every save, and a stop ends every connection at once.
  * It is no option: whoever opens a connection has to say what checks it.
  */
-export async function openPostgres(settings: Settings, account: string, check: Pick<Check, 'ask' | 'stopped' | 'onStop'>) {
+export async function openPostgres(settings: Settings, account: string, check: Omit<Check, 'stop' | 'close'>) {
   // ppg_app: four here and one for PPG's own look, so five as approved (ADR-001 §10).
   const { pool, cut, close } = await open(settings, account, account === 'ppg_app' ? 4 : 2);
   const running = new Set<() => void>();
@@ -72,10 +81,24 @@ export async function openPostgres(settings: Settings, account: string, check: P
     for (const stop of running) stop();
   });
 
-  /** Runs one request in one transaction. `work` returns: saved. `work` throws: nothing is saved. */
+  /**
+   * Runs one request in one transaction. `work` returns: saved. `work` throws: nothing is saved. If the guard in the database refuses
+   * the save, nothing was saved either: all of it is done once more, with a new question to the watcher. So `work` can run twice.
+   */
   async function transaction<T>(context: Context, work: (query: Query) => Promise<T>): Promise<T> {
+    try {
+      return await once(context, work);
+    } catch (err) {
+      if (!refusedByGuard(err)) throw err;
+      console.error(`The guard in the database refused a save (${postgresCode(err)}). PPG tries it once more.`);
+      return once(context, work);
+    }
+  }
+
+  async function once<T>(context: Context, work: (query: Query) => Promise<T>): Promise<T> {
     let step = 'connect';
     let stop = () => {};
+    let over = () => {};
     const halted = new Promise<never>((_, reject) => { stop = () => reject(new ServiceStopped()); });
     running.add(stop);
     try {
@@ -83,20 +106,25 @@ export async function openPostgres(settings: Settings, account: string, check: P
       return await Promise.race([halted, withTenant(pool, context, async (db) => {
         step = 'work';
         const value = await work(async (sql, values) => (await db.query(sql, values)).rows);
+        step = 'ask';
+        const [save] = (await db.query(ASKING, [check.ticket])).rows; // none: nothing was written
         await check.ask(); // the last thing before the save
         step = 'save';
+        if (save) over = check.saving(save.id);
         return value;
       })]);
     } catch (err) {
       if (step !== 'save' && check.stopped()) throw new ServiceStopped();
-      const { message, severity } = err as Error & { severity?: string };
+      const { message, severity, code } = err as Error & { severity?: string; code?: string };
       if (step === 'connect' && /timeout/.test(message)) throw new DatabaseBusy();
+      // 25P02: `work` swallowed a database error, and PostgreSQL has given the transaction up.
+      if (step === 'ask' ? code === '25P02' : step === 'save' && /nothing was saved/.test(message)) throw new Error('The database did not save the transaction');
       if (step !== 'save') throw err;
-      if (/nothing was saved/.test(message)) throw new Error('The database did not save the transaction');
       // Only a plain error says for certain that nothing was saved. Never reported as done (SD3.1 rule 5).
       throw severity === 'ERROR' ? err : new SaveUnclear(err);
     } finally {
       running.delete(stop);
+      over();
     }
   }
 

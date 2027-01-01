@@ -262,5 +262,6 @@ it('the cause of a failure is a word from a fixed list, never the message', () =
     [database('57P01'), 'connection_lost'], [database('XX000'), 'other'], [new DatabaseBusy(), 'timeout'], [new SaveUnclear(database('57P01')), 'connection_lost'],
     [driver('read ECONNRESET', 'ECONNRESET'), 'connection_lost'], [driver('connect', 'ECONNREFUSED'), 'connection_lost'],
     [driver('Connection terminated unexpectedly'), 'connection_lost'], [new Error(TEXT), 'other'], [null, 'other'], [undefined, 'other'],
+    [Object.assign(database('42501'), { message: 'watcher_not_clear' }), 'timeout'], // the guard at the end of a save: too late, and nothing was saved
   ] as const) assert.equal(causeGroup(err), group);
 });

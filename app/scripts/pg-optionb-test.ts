@@ -144,9 +144,7 @@ export async function run(x: Context, other?: (t: Tools) => Promise<void>) {
         `no answer ${ms} ms after the connection was open; the record says: ${last?.reasons?.join(' / ')}`);
       if (database === 'ppg') {
         await sleep(500);
-        const w = await superuser('postgres', {}, 'ppg_watch', x.options.password);
-        const left = (await w.query("SELECT count(*)::int AS n FROM ppg_watch.sessions() WHERE account = 'ppg_app'")).rows[0].n;
-        await w.end();
+        const left = (await c.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename = 'ppg_app'")).rows[0].n;
         result('OB.its_connections_are_closed', left === 0, `${left} connections of ppg_app are left`);
         await c.end();
         const answered: boolean[] = [];
@@ -209,7 +207,8 @@ export async function run(x: Context, other?: (t: Tools) => Promise<void>) {
     const from = recordLines().length;
     const base = new Map(Object.entries(JSON.parse(readFileSync(at(`baseline-${status().baseline}.json`), 'utf8')).lines)) as W.Lines;
     const id = await openWindow();
-    result('OB.window_is_seen', await until(() => now().window === id, 3000) !== null && status().clear === false, `${id}, signed and open: the watcher is not clear as long as it lasts`);
+    // Both, because the watcher writes its record first and its status file right after it.
+    result('OB.window_is_seen', await until(() => now().window === id && status().clear === false, 3000) !== null, `${id}, signed and open: the watcher is not clear as long as it lasts`);
     ppg = await startPpg();
     result('OB.no_start_during_a_window', ppg.code === 4 && service().last?.kind === 'closed', ppg.why);
     process.env.PGAPPNAME = badge; // psql, pg_dump and PPG's own tools pass it on

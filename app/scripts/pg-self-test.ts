@@ -9,6 +9,9 @@
 //
 // Two watchers are used. The real one shows what the watcher notices. The false one, made only here, always says "clear" and names
 // whatever connections the test wants: what stops PPG then is PPG's own look and nothing else.
+//
+// The approved account has as many connections as the watcher always holds, so nobody else gets in (C13). To show that the two looks would
+// notice a stranger all the same, everything after C13 runs with room for four more connections, and with a baseline made for that.
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
@@ -22,25 +25,42 @@ import type { Tools } from './pg-optionb-test.ts';
 import * as W from './pg-watch.ts';
 
 type Client = pg.Client & { processID: number };
+const sha256 = (x: string) => createHash('sha256').update(x).digest('hex');
 const args = process.argv;
 const REPEAT = Number(args.includes('--repeat') ? args[args.indexOf('--repeat') + 1] : 10);
 const SOME = Math.ceil(REPEAT / 2);
 export const ONLY = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['']; // for a part of the cases: --only C6,C9
 export const wanted = (id: string) => ONLY.some((x) => id.startsWith(x));
 
-/** A watcher that always says it is clear. It has a key of its own, so PPG must have been started with it. */
-export function falseWatcher(folder: string, baseline: string, named: () => number[]) {
+/**
+ * A watcher that always says it is clear. It has a key of its own, so PPG must have been started with it. own: its connection to PPG's database.
+ * With that it also tells the guard (save_guard.sql) all the time that it just looked, and that PPG's ticket is the right one. Whoever has the
+ * password of ppg_watch and takes the watcher's place before PPG starts can do all of that.
+ */
+export function falseWatcher(folder: string, baseline: string, named: () => number[], own?: pg.Client) {
   const k = generateKeyPairSync('ed25519');
   const watcher = k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-  const head = createHash('sha256').update(readFileSync(join(folder, 'record.jsonl'), 'utf8').split('\n').filter(Boolean).at(-1)!).digest('hex');
+  const head = sha256(readFileSync(join(folder, 'record.jsonl'), 'utf8').split('\n').filter(Boolean).at(-1)!);
   const state = () => { const now = new Date().toISOString(); return { at: now, glance: now, watcher, baseline, clear: true, findings: 0, maintenance: 0, unjudged: 0, head, connections: named() }; };
   const write = () => { try { writeFileSync(join(folder, 'status.json.new'), JSON.stringify(state())); renameSync(join(folder, 'status.json.new'), join(folder, 'status.json')); } catch { /* in use: at the next tick */ } };
+  let held = 0;
+  const tellGuard = () => void own?.query('SELECT ((extract(epoch FROM clock_timestamp()) * 1000)::bigint % 2147483647)::int AS ms').then(async ({ rows: [{ ms }] }) => {
+    await own.query(`SELECT pg_advisory_lock(7300119, ${ms})${held ? `, pg_advisory_unlock(7300119, ${held})` : ''}`);
+    held = ms;
+  }).catch(() => {}); // its connection is gone
   write();
-  const timer = setInterval(write, 200);
+  tellGuard();
+  const timer = setInterval(() => { write(); tellGuard(); }, 200);
   const open = new Set<Socket>();
   const server = createServer((s) => {
+    let ticket: Promise<unknown> | undefined; // PPG's first question
     open.add(s);
-    s.on('error', () => {}).on('close', () => open.delete(s)).on('data', (d) => { for (const question of String(d).split('\n').filter(Boolean)) s.write(`${W.sign({ question, ...state() }, k.privateKey)}\n`); });
+    s.on('error', () => {}).on('close', () => open.delete(s)).on('data', async (d) => {
+      for (const question of String(d).split('\n').filter(Boolean)) {
+        await (ticket ??= own?.query('SELECT pg_advisory_lock($1)', [W.ticketLock(sha256(question))]).catch(() => {}));
+        s.write(`${W.sign({ question, ...state() }, k.privateKey)}\n`);
+      }
+    });
   });
   server.listen(W.pipeOf(folder));
   return { watcher, close: async () => { clearInterval(timer); for (const s of open) s.destroy(); await new Promise((done) => server.close(done)); } };
@@ -161,7 +181,66 @@ export async function self(t: Tools) {
     } catch (e) { result(id, false, `the test itself failed after ${all.length} rounds: ${(e as Error).message}`); throw e; }
   }
 
-  await back('first');
+  // ---------------------------------------------------------------- the approved account: no place for anybody else
+  if (wanted('C13')) {
+    await back('first');
+    const dbs = ['postgres', 'ppg', 'template1', ...(P ? [DB] : [])];
+    const PLACES_HELD = 6;
+    {
+      const got = new Map<string, number>();
+      // Windows may cut the connection before the refusal arrives, so PostgreSQL's own log has the last word: every attempt stands there as refused.
+      const REFUSED = 'too many connections for role "ppg_watch"';
+      const logged = () => readFileSync(t.x.options.log, 'utf8').split(REFUSED).length - 1;
+      const [before, TRIES] = [logged(), REPEAT * 20];
+      let [on, saved] = [true, 0];
+      const work = (async () => { while (on) if (await post(ppg, 'limit')) saved++; else await sleep(5); })();
+      await Promise.all([0, 1].map(async (k) => {
+        for (let i = 0; i < REPEAT * 10; i++) { const how = await come(dbs[(i + k) % dbs.length]).then(() => 'SIGNED IN', (e: Error) => e.message); got.set(how, (got.get(how) ?? 0) + 1); }
+      }));
+      on = false;
+      await work;
+      for (let i = 0; i < 20 && logged() - before < TRIES; i++) await sleep(100);
+      const inLog = logged() - before;
+      result('C13.no_place_for_somebody_else', [...got.keys()].every((how) => how === REFUSED || how === 'read ECONNRESET') && inLog === TRIES && ppg.code === null && t.status().clear === true && saved > 0,
+        `somebody with the right password tries to sign in as ppg_watch while PPG serves, in ${dbs.length} databases and under the watcher's own application name: ${[...got].map(([how, n]) => `${n} x ${how}`).join(', ')}. PostgreSQL's own log: ${inLog} of ${TRIES} refused. So nobody but the watcher can change that account with this password. ${saved} saves meanwhile, and PPG goes on: ${ppg.code === null}`);
+      await leave();
+      if (ppg.code !== null) { await stays(); await back(); }
+    }
+    {
+      // pg_ctl ends one connection without signing in, so no superuser is there who would stop PPG by being there.
+      const all: Seen[] = [];
+      let came = 0;
+      for (let i = 0; i < PLACES_HELD; i++) {
+        let waits = true;
+        let inside = false;
+        const waiting = (async () => { while (waits) await come(dbs[i % dbs.length]).then(() => { inside = true; }, () => {}); })();
+        all.push(await round(async () => { if (t.x.pgCtl('kill', 'TERM', String((t.status().connections as number[])[i])) !== 0) throw new Error('the connection was not ended'); }));
+        waits = false;
+        await waiting;
+        if (inside) came++;
+        await leave();
+        await stays();
+        await back();
+      }
+      tell('C13.a_place_that_is_lost', `One of the watcher's ${PLACES_HELD} connections is ended, each of them once, while somebody with the right password tries to sign in all the time. They got the place ${came} of ${PLACES_HELD} times`, all);
+    }
+    {
+      await t.killWatcher();
+      await t.until(() => ppg.code !== null, 5000);
+      if (await t.until(() => come().then(() => true, () => false), 5000) === null) throw new Error('nobody can sign in as ppg_watch');
+      await t.newWatcher();
+      await sleep(12_000); // two complete comparisons
+      const { clear, connections } = t.status();
+      const no = await t.approveAgain('recovery');
+      await startIsRefused();
+      result('C13.somebody_came_first', clear === false && no !== null && wrongStarts === 0, `somebody signs in as ppg_watch before the watcher starts: the watcher has ${connections.length} of its ${PLACES_HELD} connections and isn't clear after 12 s: ${t.now().findings.join(' / ')}. An approval is refused (${no}), and a start too`);
+      await leave();
+      await back();
+    }
+    await down();
+  }
+  await t.sql('ALTER ROLE ppg_watch CONNECTION LIMIT 10');
+  await back(wanted('C13') ? 'recovery' : 'first');
   t.x.mark();
   // ---------------------------------------------------------------- the real watcher
   const OWN = /^role\|ppg_watch: /;
@@ -266,9 +345,9 @@ export async function self(t: Tools) {
     try {
       for (let i = 0; i < times; i++) {
         const sha = await t.propose('a false watcher');
-        const own = await t.superuser('postgres', { application_name: 'ppg_watch' }, 'ppg_watch', PW) as Client;
+        const own = await t.superuser(DB, { application_name: 'ppg_watch' }, 'ppg_watch', PW) as Client;
         const c = guest ? await come(guest) : own;
-        const w = falseWatcher(t.x.watch, sha, () => named?.(own) ?? (guest ? [own.processID, c.processID] : [own.processID]));
+        const w = falseWatcher(t.x.watch, sha, () => named?.(own) ?? (guest ? [own.processID, c.processID] : [own.processID]), own);
         try {
           await sleep(300);
           const no = await t.approveAgain('recovery');
@@ -293,6 +372,8 @@ export async function self(t: Tools) {
   await lied('C9.new_default', 'A default setting of ppg_watch is changed, in general and for each database in turn', Math.max(SOME, PLACES.length), 'postgres', (c, i) => c.query(`ALTER ROLE ppg_watch ${place(i)} SET statement_timeout = '1h'`));
   await lied('C9.default_put_back', 'The same, and it is put back in the same command', Math.max(SOME, PLACES.length), 'postgres', (c, i) => c.query(`DO $$ BEGIN ALTER ROLE ppg_watch ${place(i)} SET statement_timeout = '1h'; ALTER ROLE ppg_watch ${place(i)} RESET statement_timeout; END $$`));
   await lied('C9.somebody_else', 'Somebody else signs in as ppg_watch, and it keeps silent about that', SOME, '', (_, i) => come(['postgres', 'ppg', 'template1'][i % 3]));
+  await lied('C9.names_it_later', 'Somebody else signs in as ppg_watch, and from then on it names that connection as its own. PPG still goes by the first answer', SOME, '', (_, i) => come(['postgres', 'ppg', 'template1'][i % 3]), undefined, /connections of ppg_watch/,
+    (own) => [own, ...guests].map((c) => c.processID));
   await lied('C9.no_connection_left', "It has no connection any more, but still names the old one", SOME, '', (c) => c.end());
   if (wanted('C9')) {
     let none = false; // names none, and has none
@@ -371,7 +452,7 @@ export async function self(t: Tools) {
     const times: number[] = [];
     for (let i = 0; i < 100 && ppg.code === null; i++) { const s = performance.now(); if (await post(ppg, 'one')) times.push(performance.now() - s); }
     times.sort((a, b) => a - b);
-    record('C11.time_of_one_save', `one person, ${times.length} saves without the guard: middle value ${times[times.length >> 1]?.toFixed(1)} ms; 8 people: ${Math.round(n / seconds)} saves per second`);
+    record('C11.time_of_one_save', `one person, ${times.length} saves ${P ? `with the guard, which refused ${ppg.out.match(/^The guard in the database refused/gm)?.length ?? 0} saves of this whole part, each tried once more by PPG` : 'without the guard'}: middle value ${times[times.length >> 1]?.toFixed(1)} ms; 8 people: ${Math.round(n / seconds)} saves per second`);
   }
 
   // ---------------------------------------------------------------- the one new right of ppg_app

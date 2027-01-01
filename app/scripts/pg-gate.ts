@@ -55,6 +55,9 @@ export function approve(p: Place, signed: string): string | null {
   return null;
 }
 
+/** For the tests: what the stand-in that wrote `out` says before a COMMIT. The ticket is the one it tells when it begins to serve. */
+export const asked = (out: string) => `SELECT set_config('ppg.asked', clock_timestamp()::text, true), set_config('ppg.ticket', '${/TICKET (\S+)/.exec(out)?.[1] ?? ''}', true)`;
+
 // ---------------------------------------------------------------- the connection rules without a door for the superuser
 /** pg_hba.conf without the two lines that let postgres in. The rule for everything else then rejects it. */
 export const closedRules = (hba: string) => hba.split('\n').filter((l) => !/^host\s+all\s+postgres\s/.test(l)).join('\n');
@@ -81,7 +84,8 @@ if (import.meta.main) {
     process.exit(3);
   }
   const line = lineTo(p, watcher!, () => stop('the line to the watcher is cut'), first);
-  const why = runningProblem(p, own, await line.ask()); // before that, PPG doesn't even connect
+  const named = await line.ask();
+  const why = runningProblem(p, own, named); // before that, PPG doesn't even connect
   if (why) stop(why);
   const account = approvedAccount(p, baseline) ?? stop("the approved state of the account ppg_watch can't be read");
   const asPpg = { host: '127.0.0.1', port: 55433, user: 'ppg_app', password: readFileSync(join(root, 'secrets', 'app.pw'), 'utf8').trim(), database: 'ppg' };
@@ -92,7 +96,7 @@ if (import.meta.main) {
   /** Returns only after a clean answer to a question asked now, and a clean look of its own begun now. Otherwise PPG ends here. */
   const allowed = async () => {
     const [answer, seen] = await Promise.all([line.ask(), look()]);
-    const why = [runningProblem(p, own, answer), accountProblem(account, seen, answer)].filter((x) => x !== null); // both are written down
+    const why = [runningProblem(p, own, answer), accountProblem(account, seen, named)].filter((x) => x !== null); // both are written down
     if (why.length) stop(...why);
   };
   await allowed();
@@ -115,6 +119,7 @@ if (import.meta.main) {
       // PostgreSQL's own clock, before the question. A limit that already runs (15 s, D-103) keeps its old end when only its value is
       // changed, so it is switched off first. The guard shortens the second again.
       await c.query(`SET LOCAL transaction_timeout = 0; SET LOCAL transaction_timeout = '${bare === null || bare === 'own' ? '1s' : '0'}'; SELECT set_config('ppg.asked', clock_timestamp()::text, true)`);
+      await c.query("SELECT set_config('ppg.ticket', $1, true)", [first]);
       await allowed();
       await c.query('COMMIT');
       if (url.pathname === '/write') refusals = 0;
@@ -124,10 +129,11 @@ if (import.meta.main) {
       res.writeHead(503).end('busy');
       c.release(true);
       // One slow moment can refuse a save on each of the 8 connections, and once more. More than that means the guard doesn't work any more.
-      if (/save_not_checked|watcher_not_clear|transaction timeout/.test((e as Error).message) && ++refusals === MAX_REFUSALS) stop(`the guard in the database refused ${MAX_REFUSALS} saves in a row`);
+      if (/save_not_checked|watcher_not_clear|save_not_from_ppg|transaction timeout/.test((e as Error).message) && ++refusals === MAX_REFUSALS) stop(`the guard in the database refused ${MAX_REFUSALS} saves in a row`);
     }
   });
-  server.listen(0, '127.0.0.1', () => console.log(`SERVING ${(server.address() as { port: number }).port}`));
+  // The tests need the ticket, to make a save at the edge of a time limit. PPG itself tells it to nobody.
+  server.listen(0, '127.0.0.1', () => console.log(`SERVING ${(server.address() as { port: number }).port} TICKET ${first}`));
   process.stdin.on('data', async () => { // an orderly end: what has begun is finished first
     ending = true;
     await pool.end();
